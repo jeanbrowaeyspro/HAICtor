@@ -4,6 +4,10 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 (livraison). Le workflow de publication refuse une étiquette sans rubrique et en reprend le texte comme notes de la
 Release.
 
+## [2.0.1] - 2026-12-02
+
+- Aucun changement de l'application. Première version d'essai publiée depuis le poste.
+
 ## [2.0.0] - 2026-12-02
 
 - HAIC devient HAICtor, publié en dépôt public sous licence MIT. Mise à jour sans jeton depuis les Releases publiques.
