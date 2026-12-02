@@ -91,7 +91,7 @@ public sealed class ChatSearchHighlighter : FrameworkElement
             return;
         if (_thread.ItemContainerGenerator.ContainerFromIndex(index) is not FrameworkElement container)
         {
-            if (ItemsPanel() is VirtualizingStackPanel panel)
+            if (ThreadLayout.Panel(_thread) is { } panel)
                 panel.BringIndexIntoViewPublic(index);
             _thread.UpdateLayout();
             if (_thread.ItemContainerGenerator.ContainerFromIndex(index) is not FrameworkElement realized)
@@ -161,55 +161,14 @@ public sealed class ChatSearchHighlighter : FrameworkElement
     }
 
     /// <summary>Zone visible du fil (contenu de la barre de défilement), dans les coordonnées du calque.</summary>
-    private Rect? Viewport()
-    {
-        if (_scroller?.Template?.FindName("PART_ScrollContentPresenter", _scroller) is not FrameworkElement presenter
-            || presenter.ActualHeight <= 0)
-            return null;
-        return presenter.TransformToVisual(this).TransformBounds(new Rect(presenter.RenderSize));
-    }
-
-    private Panel? ItemsPanel() => _thread is null ? null : Descendants(_thread).OfType<VirtualizingStackPanel>().FirstOrDefault();
+    private Rect? Viewport() =>
+        ThreadLayout.Viewport(_scroller) is { } presenter ? presenter.TransformToVisual(this).TransformBounds(new Rect(presenter.RenderSize)) : null;
 
     /// <summary>Conteneurs réalisés du fil, dans l'ordre.</summary>
-    private IEnumerable<FrameworkElement> Containers()
-    {
-        if (ItemsPanel() is not { } panel)
-            yield break;
-        foreach (UIElement child in panel.Children)
-            if (child is FrameworkElement { Visibility: Visibility.Visible } container)
-                yield return container;
-    }
+    private IEnumerable<FrameworkElement> Containers() => _thread is null ? [] : ThreadLayout.Containers(_thread);
 
     /// <summary>Textes marqués à l'écran sous <paramref name="root"/> : les parties masquées (repliées) sont sautées.</summary>
-    private static IEnumerable<FrameworkElement> Searchables(DependencyObject root)
-    {
-        var count = VisualTreeHelper.GetChildrenCount(root);
-        for (var i = 0; i < count; i++)
-        {
-            if (VisualTreeHelper.GetChild(root, i) is not UIElement { Visibility: Visibility.Visible } child)
-                continue;
-            if (child is FrameworkElement element && GetIsSearchable(element))
-            {
-                yield return element;
-                continue;
-            }
-            foreach (var descendant in Searchables(child))
-                yield return descendant;
-        }
-    }
-
-    private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
-    {
-        var count = VisualTreeHelper.GetChildrenCount(root);
-        for (var i = 0; i < count; i++)
-        {
-            var child = VisualTreeHelper.GetChild(root, i);
-            yield return child;
-            foreach (var descendant in Descendants(child))
-                yield return descendant;
-        }
-    }
+    private static IEnumerable<FrameworkElement> Searchables(DependencyObject root) => ThreadLayout.Marked(root, GetIsSearchable);
 
     /// <summary>
     /// Texte d'un élément tel que <see cref="ChatSearchText"/> le lit : celui d'un TextBox, ou celui d'un document

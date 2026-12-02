@@ -425,6 +425,46 @@ public sealed class ChatViewRenderTests
         });
     }
 
+    [Fact]
+    public void Selection_across_bubbles_highlights_each_one_and_copies_the_displayed_text()
+    {
+        UiThread.Run(() =>
+        {
+            var chat = new ChatViewModel(new RecordingConsole(), new RecordingResponder());
+            chat.Apply(new[]
+            {
+                Prompt("Première question", 1),
+                Assistant("end_turn", 100, 2, blocks: [TextBlock("Réponse **en gras**.\n\nSecond paragraphe.")]),
+                Prompt("Deuxième question", 3),
+                Assistant("end_turn", 100, 4, blocks: [TextBlock("Dernière réponse.")]),
+            }.SelectMany(line => TranscriptEntries.Parse(line, mainConversation: true)).ToList(), restarted: true);
+            var view = new ChatView { DataContext = chat };
+            UiThread.Render(new Border { Child = view }, 640, 700);
+
+            var prompts = chat.Items.OfType<ChatPromptItem>().ToList();
+            var replies = chat.Items.OfType<ChatReplyItem>().ToList();
+            var last = Descendants<MarkdownViewer>(view).Single(viewer => viewer.DataContext == replies[1]);
+            var lastOffset = last.Document.ContentStart.GetOffsetToPosition(
+                last.Document.ContentStart.GetInsertionPosition(System.Windows.Documents.LogicalDirection.Forward).GetPositionAtOffset("Dernière".Length)!);
+            view.Selection.Select(prompts[0], "Première ".Length, replies[1], lastOffset);
+
+            Assert.True(view.Selection.SpansItems);
+            Assert.Equal("question\r\n\r\nRéponse en gras.\r\nSecond paragraphe.\r\n\r\nDeuxième question\r\n\r\nDernière",
+                view.Selection.Text());
+            // Chaque bulle montre sa part, même sans le focus.
+            var firstBox = Descendants<TextBox>(view).Single(box => box.DataContext == prompts[0] && box.Text == "Première question");
+            Assert.Equal("question", firstBox.SelectedText);
+            Assert.True(firstBox.IsInactiveSelectionHighlightEnabled);
+            var middle = Descendants<MarkdownViewer>(view).Single(viewer => viewer.DataContext == replies[0]);
+            Assert.Equal("Réponse en gras.\r\nSecond paragraphe.", middle.Selection.Text.TrimEnd('\r', '\n'));
+            Assert.Equal("Dernière", last.Selection.Text);
+
+            // Sélection dans l'autre sens : même texte.
+            view.Selection.Select(replies[1], lastOffset, prompts[0], "Première ".Length);
+            Assert.Equal("question", firstBox.SelectedText);
+        });
+    }
+
     internal static IEnumerable<T> Descendants<T>(System.Windows.DependencyObject parent) where T : System.Windows.DependencyObject
     {
         for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); i++)

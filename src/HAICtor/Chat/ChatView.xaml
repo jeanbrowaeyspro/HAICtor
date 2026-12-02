@@ -125,7 +125,7 @@
                                 <sys:Double x:Key="AttachmentPreviewHeight">160</sys:Double>
                             </ItemsControl.Resources>
                         </ItemsControl>
-                        <TextBox local:ChatSearchHighlighter.IsSearchable="True" Style="{StaticResource ChatPlainText}" Text="{Binding DisplayText, Mode=OneWay}"
+                        <TextBox local:ChatSearchHighlighter.IsSearchable="True" local:ThreadSelection.IsSelectable="True" Style="{StaticResource ChatPlainText}" Text="{Binding DisplayText, Mode=OneWay}"
                                  Visibility="{Binding HasText, Converter={StaticResource Visible}}" />
                         <!-- Message de plus de 20 lignes : coupé, à déplier. -->
                         <Button x:Name="ExpandButton" HorizontalAlignment="Left" Margin="0,4,0,0" Template="{StaticResource BareButton}"
@@ -222,7 +222,7 @@
 
         <!-- Réponse de Claude, en Markdown. -->
         <DataTemplate DataType="{x:Type chat:ChatReplyItem}">
-            <local:MarkdownViewer local:ChatSearchHighlighter.IsSearchable="True" Markdown="{Binding Markdown}" Margin="0,4" FontSize="{x:Static local:ChatText.Size}"
+            <local:MarkdownViewer local:ChatSearchHighlighter.IsSearchable="True" local:ThreadSelection.IsSelectable="True" Markdown="{Binding Markdown}" Margin="0,4" FontSize="{x:Static local:ChatText.Size}"
                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
         </DataTemplate>
 
@@ -727,7 +727,8 @@
                         ContentTemplate="{StaticResource TaskCardTemplate}" />
 
         <!-- Fil de la conversation : reste en bas tant que l'utilisateur n'est pas remonté. Recherche (Ctrl+F) en
-             haut à droite, occurrences surlignées par un calque posé sur le fil. -->
+             haut à droite, occurrences surlignées par un calque posé sur le fil. Sélection possible d'une bulle à
+             l'autre (ThreadSelection). -->
         <Grid>
         <ItemsControl x:Name="Thread" Focusable="False" ItemsSource="{Binding Items}"
                       VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel">

@@ -17,11 +17,13 @@ namespace HAICtor.Chat;
 public partial class ChatView : UserControl
 {
     private readonly ScrollFollower _follower;
+    private readonly ThreadSelection _selection;
 
     public ChatView()
     {
         InitializeComponent();
         _follower = new ScrollFollower(Thread, "Scroller", BottomButton);
+        _selection = new ThreadSelection(Thread, () => Scroller);
         CommandManager.AddPreviewCanExecuteHandler(InputBox, OnInputCanPaste);
         CommandManager.AddPreviewExecutedHandler(InputBox, OnInputPaste);
         // Bouton scindé Envoyer | flèche : coins arrondis et bordure seulement à l'extérieur (propriété jointe lue par le gabarit Fluent).
@@ -50,6 +52,9 @@ public partial class ChatView : UserControl
             ImageViewer.Request((UIElement)sender, attachment.Path);
         }
     }
+
+    /// <summary>Sélection du texte à travers les bulles du fil.</summary>
+    internal ThreadSelection Selection => _selection;
 
     /// <summary>Barre de défilement du fil, créée avec son gabarit.</summary>
     internal ScrollViewer? Scroller => _follower.Scroller;
