@@ -203,11 +203,11 @@ internal sealed class SessionManager : IDisposable
     public void Start(Session session) => Start(session, null);
 
     /// <param name="prompt">Message envoyé à Claude Code dès qu'il accepte la saisie (<see cref="SendWhenReady"/>).</param>
-    /// <param name="earlierFrom">
-    /// Chat de la conversation d'avant un compactage, repris tel quel en tête du fil ; null : les conversations d'avant
-    /// sont lues dans leur fichier .jsonl.
+    /// <param name="justStopped">
+    /// Claude Code de la session arrêté à l'instant par HAICtor (bascule d'un compactage) : son processus peut encore
+    /// être listé, la session n'est pas cherchée ailleurs.
     /// </param>
-    internal void Start(Session session, string? prompt, ChatViewModel? earlierFrom = null)
+    internal void Start(Session session, string? prompt, bool justStopped = false)
     {
         if (Find(session) is { } running)
         {
@@ -226,7 +226,7 @@ internal sealed class SessionManager : IDisposable
         if (info.Resume && !File.Exists(transcript))
             info = info with { Resume = false };
         // Une même session ne tourne jamais à deux endroits : les deux écriraient dans le même fichier .jsonl.
-        if (info.Resume && ExternalSessions.IsRunningElsewhere(info.ClaudeSessionId, transcript, session.LastActiveAt))
+        if (info.Resume && !justStopped && ExternalSessions.IsRunningElsewhere(info.ClaudeSessionId, transcript, session.LastActiveAt))
         {
             _dialogs.ShowError(Localizer.Instance["Start"], Localizer.Instance.Format(
                 "\"{0}\" is already open in the Claude app or in another terminal. Close it there, then open it again here.", session.Name));
@@ -291,10 +291,7 @@ internal sealed class SessionManager : IDisposable
                 active.Controls.ReportLoggedIn(DateTimeOffset.Now);
         };
         _active.Add(session.Id, active);
-        if (earlierFrom is null)
-            ShowEarlier(session, info, active.Chat);
-        else
-            active.Chat.TakeEarlierFrom(earlierFrom);
+        ShowEarlier(session, info, active.Chat);
         active.Chat.Starting(prompt);
         // Message saisi pendant le démarrage, ou parti : la pastille suit.
         active.Chat.PropertyChanged += (_, e) =>
@@ -617,7 +614,7 @@ internal sealed class SessionManager : IDisposable
     {
         var compaction = new BackgroundCompaction(BackgroundClaude, () => SourceOf(active, info), AutoCompact,
             () => active.Activity.State is SessionState.Idle or SessionState.Finished);
-        compaction.SwitchRequested += (_, prompt) => SwitchToCompacted(active, prompt);
+        compaction.SwitchRequested += (_, compacted) => SwitchToCompacted(active, compacted);
         active.Chat.Switch = compaction.TrySwitch;
         return compaction;
     }
@@ -634,11 +631,12 @@ internal sealed class SessionManager : IDisposable
     }
 
     /// <summary>
-    /// Bascule sur place après un compactage : la conversation d'avant part dans les sessions archivées, la session
-    /// garde sa ligne de l'arbre et ses choix, et Claude Code y est relancé sur un nouvel identifiant avec le résumé.
-    /// La saisie en cours est gardée ; la session regardée reste affichée.
+    /// Bascule après un compactage : Claude Code est arrêté, le résumé est écrit dans le fichier .jsonl de la session
+    /// comme un /compact (<see cref="CompactionLines"/>), puis la session est reprise sous le même identifiant et le
+    /// message de l'utilisateur part ensuite. Ce qui est lié à l'identifiant (groupe d'onglets Claude in Chrome) est
+    /// gardé. La saisie en cours et la position de lecture sont gardées ; la session regardée reste affichée.
     /// </summary>
-    private void SwitchToCompacted(ActiveSession active, string prompt)
+    private void SwitchToCompacted(ActiveSession active, CompactionSwitch compacted)
     {
         var session = active.Session;
         if (Find(session) != active)
@@ -646,10 +644,19 @@ internal sealed class SessionManager : IDisposable
         var shown = _shown;
         var draft = active.Chat.DraftMessage;
         var distance = shown?.Id == session.Id ? active.View.DistanceFromBottom : 0;
-        _store.ArchiveBeforeCompaction(session);
         End(active);
-        // Fil d'avant repris tel quel au-dessus de la nouvelle conversation, à la même position de lecture.
-        Start(session, prompt, active.Chat);
+        try
+        {
+            CompactionLines.Append(TranscriptPath(_store.GetLaunchInfo(session)), compacted.Summary);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Session reprise sans compactage : le message de l'utilisateur part quand même.
+            Log.Error("Écriture du compactage dans la session en échec", exception);
+            _dialogs.ShowError(Localizer.Instance["Compact"],
+                Localizer.Instance.Format("The summary could not be written to the session: {0}", exception.Message));
+        }
+        Start(session, compacted.Message, justStopped: true);
         if (distance > 0)
             Find(session)?.View.KeepDistanceFromBottom(distance);
         if (draft is not null)

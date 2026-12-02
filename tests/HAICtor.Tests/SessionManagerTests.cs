@@ -1047,8 +1047,8 @@ public sealed class SessionManagerTests
 
             // Bouton Compacter : rien n'est tapé dans le terminal, le résumé est fait à part, sans bandeau. Résumé
             // prêt, la session reste telle quelle jusqu'au message suivant tapé dans HAICtor, qui la fait basculer sur
-            // place : même ligne de l'arbre, même nom, nouvel identifiant. La conversation d'avant part dans les
-            // archives, ses processus sont tués, le message part dans la nouvelle session avec le résumé.
+            // place : ses processus sont tués, le résumé est écrit dans son .jsonl comme un /compact, Claude Code est
+            // repris sous le même identifiant (le groupe d'onglets Chrome lui reste lié) et reçoit le message seul.
             fixture.Manager.Bar.Current!.CompactCommand.Execute(null);
             var compaction = old.Controls.Compaction!;
             Assert.False(old.Controls.CanCompact);
@@ -1065,29 +1065,26 @@ public sealed class SessionManagerTests
             Assert.NotEqual(oldClaudeId.ToString("D"), FakeBackgroundClaude.CopyId(request));
             Assert.Equal("Chantier", session.Name);
             Assert.False(session.IsArchived);
-            Assert.NotEqual(oldClaudeId, session.ClaudeSessionId);
-            var archived = fixture.Store.Sessions.Single(s => s.Name == "Chantier (before compaction)");
-            Assert.True(archived.IsArchived);
-            Assert.Equal(oldClaudeId, archived.ClaudeSessionId);
-            Assert.False(launched[^1].Resume);
-            Assert.Equal(session.ClaudeSessionId, launched[^1].ClaudeSessionId);
+            Assert.Equal(oldClaudeId, session.ClaudeSessionId);
+            Assert.DoesNotContain(fixture.Store.Sessions, s => s.IsArchived);
+            Assert.Empty(session.EarlierClaudeSessionIds);
+            Assert.Empty(fixture.Dialogs.Errors);
+            Assert.True(launched[^1].Resume);
+            Assert.Equal(oldClaudeId, launched[^1].ClaudeSessionId);
             AssertAllExited(oldProcesses);
             var active = fixture.Manager.Find(session)!;
             Assert.Same(active.View, fixture.Host.Content);
             Assert.Same(active.Controls, fixture.Manager.Bar.Current);
             Assert.Equal("", active.Chat.DraftMessage ?? "");
-            // Le fil d'avant reste en tête du nouveau chat, sans retour en arrière ; la conversation d'avant est
-            // retenue pour les affichages suivants, la session archivée n'en a pas d'autre.
-            var earlier = Assert.IsType<ChatPromptItem>(active.Chat.Items[0]);
-            Assert.Equal("Bonjour", earlier.Text);
-            Assert.False(earlier.CanRewind);
-            Assert.Equal([oldClaudeId], session.EarlierClaudeSessionIds);
-            Assert.Empty(archived.EarlierClaudeSessionIds);
+            // Le fil relu du .jsonl : la conversation d'avant, puis le résumé écrit par la bascule.
+            PumpUntil(() => active.Chat.Items.OfType<ChatSummaryItem>().Any());
+            Assert.Equal("Bonjour", active.Chat.Items.OfType<ChatPromptItem>().First().Text);
+            Assert.Contains("HAICTOR_RESUME_FAUX", active.Chat.Items.OfType<ChatSummaryItem>().Single().Text);
 
-            // Claude Code prêt (hook SessionStart et invite) : le résumé et le message lui sont envoyés.
-            fixture.WriteSessionStart(session, "startup");
-            PumpUntil(() => ScreenText(active.Terminal).Contains("recu:") && ScreenText(active.Terminal).Contains("HAICTOR_RESUME_FAUX"));
+            // Claude Code prêt (hook SessionStart et invite) : le message seul lui est envoyé.
+            fixture.WriteSessionStart(session, "resume");
             PumpUntil(() => ScreenText(active.Terminal).Contains("recu:encoursdesaisie"));
+            Assert.DoesNotContain("HAICTOR_RESUME_FAUX", ScreenText(active.Terminal));
         });
     }
 
@@ -1140,7 +1137,7 @@ public sealed class SessionManagerTests
                 && compacting.Activity.State is SessionState.Idle or SessionState.Finished);
             compacting.Chat.SetDraft("Suite");
             compacting.Chat.SendCommand.Execute(null);
-            PumpUntil(() => fixture.Store.Sessions.Any(s => s.Name == "Chantier (before compaction)"));
+            PumpUntil(() => fixture.Manager.Find(first) is { } current && current != compacting);
             var request = Assert.Single(claude.Requests);
             Assert.True(copyInFolder);
             Assert.Equal(fixture.Project.Folder, request.WorkingDirectory);

@@ -10,9 +10,6 @@ public static partial class SessionNames
     public static string Compacted(string name) =>
         CompactedSuffix().IsMatch(name) ? name : Localizer.Instance.Format("{0} (compacted)", name);
 
-    /// <summary>Nom de la conversation d'avant un compactage, rangée dans les sessions archivées.</summary>
-    public static string BeforeCompaction(string name) => Localizer.Instance.Format("{0} (before compaction)", name);
-
     /// <summary>Titre de Claude donné à une session, avec le suffixe "(compactée)" si elle l'a.</summary>
     public static string WithTitle(string name, string title) => CompactedSuffix().IsMatch(name) ? Compacted(title) : title;
 

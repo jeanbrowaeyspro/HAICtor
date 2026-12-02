@@ -780,7 +780,7 @@ public class ChatViewModelTests
     /// <summary>
     /// Conversations d'avant les compactages : la plus récente en tête du fil, sans retour en arrière, les plus
     /// anciennes une à une par la ligne d'affichage (une conversation disparue est sautée) ; une relecture complète
-    /// de la conversation en cours les garde, une bascule les reprend telles quelles.
+    /// de la conversation en cours les garde.
     /// </summary>
     [Fact]
     public async Task Earlier_conversations_stay_above_the_current_one()
@@ -803,11 +803,5 @@ public class ChatViewModelTests
         await chat.ShowEarlierAsync();
         Assert.IsNotType<ChatEarlierItem>(chat.Items[0]);
         Assert.Equal(["Bien avant", "Avant", "Maintenant", "Ensuite"], chat.Items.OfType<ChatPromptItem>().Select(p => p.Text));
-
-        var (next, _, _) = Create();
-        next.TakeEarlierFrom(chat);
-        next.Apply(Entries(Prompt("Après", 11, uuid: "u9")), restarted: true);
-        Assert.Equal(["Bien avant", "Avant", "Maintenant", "Ensuite", "Après"], next.Items.OfType<ChatPromptItem>().Select(p => p.Text));
-        Assert.Single(next.Items.OfType<ChatPromptItem>(), p => p.CanRewind);
     }
 }

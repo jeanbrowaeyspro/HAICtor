@@ -301,10 +301,10 @@ public static class FrenchCatalog
             "Derniers échanges d'avant le résumé, gardés tels quels :",
         ["Exchanges made while the summary was being prepared:"] = "Échanges faits pendant la préparation du résumé :",
         ["User"] = "Utilisateur",
+        ["The summary could not be written to the session: {0}"] = "Le résumé n'a pas pu être écrit dans la session : {0}",
         ["Take this context into account, then reply to my message below:"] =
             "Tiens compte de ce contexte, puis réponds à mon message ci-dessous :",
         ["{0} (compacted)"] = "{0} (compactée)",
-        ["{0} (before compaction)"] = "{0} (avant compactage)",
         ["Compact sessions in the background when the context reaches"] =
             "Compacter les sessions en arrière-plan quand le contexte atteint",
         ["Changes"] = "Modifications",

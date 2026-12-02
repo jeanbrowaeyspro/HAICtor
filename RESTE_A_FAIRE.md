@@ -120,6 +120,24 @@
   "<nom> (avant compactage)", reprenable. Le texte de reprise (résumé et échanges faits pendant le résumé) est collé
   au premier hook SessionStart. Avant : nouvelle session "<nom> (compactée)" à côté, nom encore géré pour les
   anciennes sessions (SessionNames.Compacted).
+- Bascule par reprise (depuis le 2026-12-02) : Claude Code est arrêté, HAICtor écrit à la fin du .jsonl de la
+  session une ligne `compact_boundary` puis une ligne `isCompactSummary` (CompactionLines), puis relance `--resume`
+  sur le **même** identifiant. Le message de l'utilisateur part seul, le résumé n'est plus collé. Plus d'archive
+  "<nom> (avant compactage)" ni de nouvel identifiant pour les nouvelles bascules. Raison : le groupe d'onglets
+  Claude in Chrome est lié à l'identifiant de session, la relance sur un nouvel identifiant le perdait en pleine
+  session de debug.
+- Essais du 2026-12-02 (Claude Code 2.1.334, pseudo-console, sessions jetables) : `/clear` perd le groupe Chrome
+  (nouvel identifiant), `/compact` et arrêt puis `--resume` du même identifiant le gardent. Reprise avec les deux
+  lignes écrites à la main : contexte de 132 800 à 61 700 jetons, contenu d'avant oublié, résumé lu. Claude Code
+  ajoute à la reprise un assistant `<synthetic>` "No response requested.", déjà masqué par le chat.
+- Lignes minimales acceptées : frontière avec `parentUuid` null, `logicalParentUuid` = uuid de la dernière ligne,
+  `compactMetadata` {trigger "manual", preTokens}. Résumé avec `parentUuid` = uuid de la frontière,
+  `isCompactSummary` et `isVisibleInTranscriptOnly`. cwd, sessionId, version, gitBranch, userType, entrypoint repris
+  de la dernière ligne de la conversation. Format non documenté : à revérifier à chaque nouvelle version de Claude Code.
+- La relance suit l'arrêt sans attendre la fin des processus : le contrôle "session ouverte ailleurs" est sauté pour
+  cette relance (le processus arrêté peut encore être listé). Écriture du .jsonl réessayée 2 s s'il reste verrouillé.
+  Échec d'écriture : message d'erreur, la session est reprise sans compactage.
+- A vérifier en vrai : bascule dans HAICtor sur une session avec un groupe Chrome ouvert.
 - Depuis le 2026-11-19, comme le compactage automatique de Claude Code : aucune question ni bandeau pendant le
   résumé, bouton Compacter grisé, bascule d'elle-même dès que la session est au repos (fin du tour en cours), chat
   de la nouvelle session ouvert sur "Conversation compactée". Seul un échec s'affiche (bandeau avec Ignorer). La
@@ -136,10 +154,11 @@
 - Un /clear dans la session change son identifiant Claude : HAICtor l'enregistre, le compactage part du nouveau
   fichier.
 - Historique gardé (depuis le 2026-11-30, 1.4.1) : la session retient les identifiants de ses conversations d'avant
-  (EarlierClaudeSessionIds). A la bascule, le fil lu passe tel quel dans le nouveau chat, à la même distance du bas.
-  Au lancement et dans l'historique, la plus récente est relue de son .jsonl, les autres par la ligne "Afficher la
-  conversation précédente". Fil d'avant sans retour en arrière. Un /clear vide la liste, la session archivée garde
-  celles d'avant elle. A vérifier en vrai : position de lecture rétablie quand l'utilisateur était remonté.
+  (EarlierClaudeSessionIds), remplis par les bascules d'avant le 2026-12-02. Au lancement et dans l'historique, la
+  plus récente est relue de son .jsonl, les autres par la ligne "Afficher la conversation précédente". Fil d'avant
+  sans retour en arrière. Un /clear vide la liste. Depuis la bascule par reprise, le chat relit le même .jsonl,
+  conversation d'avant comprise, à la même distance du bas. A vérifier en vrai : position de lecture rétablie quand
+  l'utilisateur était remonté.
 - Format actuel de /compact : ligne `compact_boundary` dont `compactMetadata.preservedMessages.uuids` désigne les
   derniers messages gardés tels quels, puis la ligne `isCompactSummary`. HAICtor reprend ces messages dans le texte de
   reprise et remplace dans le résumé l'identifiant de la copie par celui de la session.

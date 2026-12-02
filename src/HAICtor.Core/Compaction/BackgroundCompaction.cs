@@ -16,7 +16,7 @@ public enum CompactionState
     /// <summary>Claude Code invisible en train de résumer la copie de l'historique.</summary>
     Running,
 
-    /// <summary>Résumé prêt : la bascule vers une nouvelle session se fait au prochain message tapé dans HAICtor, session au repos.</summary>
+    /// <summary>Résumé prêt : la bascule se fait au prochain message tapé dans HAICtor, session au repos.</summary>
     Ready,
 
     /// <summary>Le résumé n'a pas pu être obtenu ; le message reste affiché jusqu'à ce qu'il soit écarté.</summary>
@@ -42,10 +42,16 @@ public sealed record CompactionSource(
     string Model = "");
 
 /// <summary>
+/// Bascule d'une session compactée : résumé à écrire dans son fichier .jsonl (<see cref="CompactionLines"/>) avant de
+/// la reprendre, puis message de l'utilisateur à lui envoyer (null pour le bouton Compacter).
+/// </summary>
+public sealed record CompactionSwitch(string Summary, string? Message);
+
+/// <summary>
 /// Compactage d'une session en arrière-plan, pendant qu'elle continue : l'historique est copié sous un autre
 /// identifiant, un Claude Code invisible y lance /compact (à défaut, répond à une demande de résumé explicite), puis
-/// le message suivant tapé dans HAICtor, session au repos, part dans une nouvelle session avec le résumé et les échanges
-/// faits entre-temps (<see cref="TrySwitch"/>) : la session en cours n'est jamais coupée et sa dernière réponse reste
+/// au message suivant tapé dans HAICtor, session au repos, le résumé et les échanges faits entre-temps sont écrits dans
+/// la session, reprise ensuite sous le même identifiant (<see cref="TrySwitch"/>) : la session en cours n'est jamais coupée et sa dernière réponse reste
 /// lisible jusque-là. Rien n'est demandé ni affiché pendant ce temps (bouton Compacter grisé), seul un échec
 /// s'affiche dans un bandeau. Déclenché par le bouton Compacter ou, une fois par passage, quand le contexte atteint
 /// le seuil réglé.
@@ -129,8 +135,8 @@ public sealed class BackgroundCompaction : ObservableObject, IDisposable
     /// <summary>Lancement en cours (pour attendre sa fin).</summary>
     public Task Completion { get; private set; } = Task.CompletedTask;
 
-    /// <summary>Bascule vers la nouvelle session : texte de reprise (résumé, échanges faits entre-temps et message) à lui donner.</summary>
-    public event EventHandler<string>? SwitchRequested;
+    /// <summary>Bascule : résumé à écrire dans la session, et message de l'utilisateur à lui envoyer ensuite.</summary>
+    public event EventHandler<CompactionSwitch>? SwitchRequested;
 
     /// <summary>Écarte l'échec affiché.</summary>
     public ICommand DismissCommand { get; }
@@ -181,21 +187,21 @@ public sealed class BackgroundCompaction : ObservableObject, IDisposable
     public const string MessageIntroduction = "Take this context into account, then reply to my message below:";
 
     /// <summary>
-    /// Texte donné à la nouvelle session : le résumé, les derniers échanges qu'il garde tels quels, les demandes et
-    /// réponses ajoutées à l'historique depuis la copie, puis le message de l'utilisateur qui déclenche la bascule
-    /// (aucun pour une bascule par le bouton Compacter).
+    /// Résumé écrit dans la session : le résumé de /compact, les derniers échanges qu'il garde tels quels, puis les
+    /// demandes et réponses ajoutées à l'historique depuis la copie.
     /// </summary>
-    public string BuildResumePrompt(string? message)
+    public string BuildSummary()
     {
         var text = new StringBuilder(Localizer.Instance[ResumeIntroduction]).Append("\n\n").Append(_summary?.Text);
         AppendExchanges(text, "Most recent exchanges before the summary, kept as they were:", _summary?.Kept ?? []);
         AppendExchanges(text, "Exchanges made while the summary was being prepared:", LaterExchanges());
-        if (message is not null)
-            text.Append("\n\n").Append(Localizer.Instance[MessageIntroduction]).Append("\n\n").Append(message);
         return text.ToString();
     }
 
-    /// <summary>Texte de reprise d'une session compactée, dans l'une ou l'autre langue.</summary>
+    /// <summary>
+    /// Texte de reprise d'une session compactée par les versions précédentes (relance sur un nouvel identifiant),
+    /// dans l'une ou l'autre langue : reconnu pour l'affichage des anciennes conversations.
+    /// </summary>
     public static bool IsResumePrompt(string text) =>
         text.StartsWith(ResumeIntroduction, StringComparison.Ordinal)
         || text.StartsWith(FrenchCatalog.Texts[ResumeIntroduction], StringComparison.Ordinal);
@@ -312,8 +318,8 @@ public sealed class BackgroundCompaction : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Message envoyé depuis la saisie de HAICtor : résumé prêt et session au repos, il part dans la nouvelle session avec
-    /// le texte de reprise, et rend vrai. Une commande (/, !) reste dans la session en cours, comme tout message
+    /// Message envoyé depuis la saisie de HAICtor : résumé prêt et session au repos, il part dans la session reprise
+    /// après l'écriture du résumé, et rend vrai. Une commande (/, !) reste dans la session en cours, comme tout message
     /// envoyé pendant un tour. Un résumé que Claude Code a rendu inutile en compactant lui-même est écarté.
     /// </summary>
     public bool TrySwitch(string message)
@@ -346,11 +352,11 @@ public sealed class BackgroundCompaction : ObservableObject, IDisposable
     {
         if (_state != CompactionState.Ready || !_canSwitch())
             return false;
-        var prompt = _transcript is { } transcript && CompactedMeanwhile(transcript) ? null : BuildResumePrompt(message);
-        if (prompt is null)
+        if (_transcript is { } transcript && CompactedMeanwhile(transcript))
             return false;
+        var summary = BuildSummary();
         State = CompactionState.Idle;
-        SwitchRequested?.Invoke(this, prompt);
+        SwitchRequested?.Invoke(this, new CompactionSwitch(summary, message));
         return true;
     }
 

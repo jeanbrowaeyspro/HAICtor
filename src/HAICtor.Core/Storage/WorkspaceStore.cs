@@ -464,39 +464,6 @@ public sealed class WorkspaceStore
     /// <summary>Choix d'une nouvelle session de l'environnement : son dernier choix, sinon le réglage général.</summary>
     public SessionOptions LaunchOptionsOf(EnvironmentProfile environment) => environment.LaunchOptions ?? DefaultLaunchOptions();
 
-    /// <summary>
-    /// Compactage : la conversation d'avant est rangée dans les sessions archivées sous "&lt;nom&gt; (avant compactage)",
-    /// reprenable par son identifiant ; la session garde sa place, son nom (figé : le titre de la nouvelle conversation
-    /// ne le remplace pas) et ses choix, et repart d'un nouvel identifiant. La conversation d'avant s'ajoute à celles
-    /// que la session affiche au-dessus de la nouvelle ; la session archivée garde celles d'avant elle. Renvoie la
-    /// session archivée.
-    /// </summary>
-    public Session ArchiveBeforeCompaction(Session session)
-    {
-        var archived = new Session
-        {
-            Name = SessionNames.BeforeCompaction(session.Name),
-            NameChosen = true,
-            ProjectId = session.ProjectId,
-            EnvironmentId = session.EnvironmentId,
-            ClaudeSessionId = session.ClaudeSessionId,
-            RemoteControl = session.RemoteControl,
-            CreatedAt = session.CreatedAt,
-            LastActiveAt = DateTime.Now,
-            NeverStarted = false,
-            IsArchived = true,
-            LaunchOptions = session.LaunchOptions,
-            Summary = session.Summary,
-            EarlierClaudeSessionIds = [.. session.EarlierClaudeSessionIds],
-        };
-        Sessions.Add(archived);
-        session.EarlierClaudeSessionIds.Add(session.ClaudeSessionId);
-        session.ClaudeSessionId = Guid.NewGuid();
-        session.NameChosen = true;
-        SaveSessions();
-        return archived;
-    }
-
     /// <summary>Range la session dans les sessions archivées, ou la remet à sa place dans l'arbre.</summary>
     public void SetArchived(Session session, bool archived)
     {

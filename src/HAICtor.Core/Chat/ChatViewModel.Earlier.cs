@@ -36,20 +36,6 @@ public sealed partial class ChatViewModel
     }
 
     /// <summary>
-    /// Bascule après un compactage : le fil lu du chat d'avant, ses propres conversations d'avant comprises, passe tel
-    /// quel en tête de ce fil, sans relecture ; les conversations qu'il n'affichait pas encore restent à afficher.
-    /// </summary>
-    public void TakeEarlierFrom(ChatViewModel previous)
-    {
-        ClearEarlier();
-        var items = previous.Items.Take(previous.ReadCount).Where(item => item is not ChatEarlierItem).ToList();
-        foreach (var prompt in items.OfType<ChatPromptItem>())
-            prompt.DisableRewind();
-        _earlier = [.. previous._earlier];
-        InsertEarlier(items);
-    }
-
-    /// <summary>
     /// Conversation suivante lue hors du fil de l'interface et ajoutée au-dessus des autres ; une conversation
     /// introuvable ou vide est sautée.
     /// </summary>

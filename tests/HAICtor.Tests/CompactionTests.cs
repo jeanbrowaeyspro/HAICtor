@@ -1,6 +1,7 @@
 using System.Text.Json;
 using HAICtor.Core.Compaction;
 using HAICtor.Core.Sessions;
+using HAICtor.Core.Transcripts;
 
 namespace HAICtor.Tests;
 
@@ -54,8 +55,8 @@ public sealed class CompactionTests : IDisposable
             return Task.FromResult(new BackgroundClaudeResult(0, "", ""));
         });
         using var compaction = Create(claude);
-        string? prompt = null;
-        compaction.SwitchRequested += (_, text) => prompt = text;
+        CompactionSwitch? switched = null;
+        compaction.SwitchRequested += (_, compacted) => switched = compacted;
         _idle = false;
 
         await compaction.StartAsync();
@@ -64,7 +65,7 @@ public sealed class CompactionTests : IDisposable
         Assert.Equal(CompactionState.Ready, compaction.State);
         Assert.True(compaction.IsBusy);
         Assert.False(compaction.IsBannerVisible);
-        Assert.Null(prompt);
+        Assert.Null(switched);
         var request = Assert.Single(claude.Requests);
         var copyId = Path.GetFileNameWithoutExtension(CopyPath(request));
         Assert.Equal(["-p", "/compact", "--resume", copyId, "--model", "opus"], request.Arguments);
@@ -80,16 +81,13 @@ public sealed class CompactionTests : IDisposable
         Assert.False(compaction.TrySwitch("/model sonnet"));
         Assert.Equal(CompactionState.Ready, compaction.State);
 
-        // Session au repos : le message tapé dans HAICtor part dans la nouvelle session avec le résumé.
+        // Session au repos : la bascule écrit le résumé dans la session, le message tapé dans HAICtor part ensuite.
         Assert.True(compaction.TrySwitch("Et maintenant ?"));
         Assert.Equal(CompactionState.Idle, compaction.State);
-        Assert.Equal(
+        Assert.Equal(new CompactionSwitch(
             "This conversation continues an earlier session. Summary of that session:\n\nRésumé de la session\n\n" +
-            "Exchanges made while the summary was being prepared:\n\nUser: Ajoute un test\n\nClaude: Test ajouté.\n\n" +
-            "Take this context into account, then reply to my message below:\n\nEt maintenant ?", prompt);
-        Assert.Equal(("This conversation continues an earlier session. Summary of that session:\n\nRésumé de la session\n\n" +
-            "Exchanges made while the summary was being prepared:\n\nUser: Ajoute un test\n\nClaude: Test ajouté.", "Et maintenant ?"),
-            BackgroundCompaction.SplitResumePrompt(prompt!));
+            "Exchanges made while the summary was being prepared:\n\nUser: Ajoute un test\n\nClaude: Test ajouté.",
+            "Et maintenant ?"), switched);
     }
 
     /// <summary>
@@ -109,8 +107,8 @@ public sealed class CompactionTests : IDisposable
         });
         using var compaction = Create(claude);
         var controls = new SessionControls(new NullConsole(), new SessionOptions()) { Compaction = compaction };
-        string? prompt = null;
-        compaction.SwitchRequested += (_, text) => prompt = text;
+        CompactionSwitch? switched = null;
+        compaction.SwitchRequested += (_, compacted) => switched = compacted;
         _idle = false;
 
         var running = compaction.StartAsync();
@@ -122,13 +120,13 @@ public sealed class CompactionTests : IDisposable
         Assert.True(controls.CanCompact);
         Assert.Equal(HAICtor.Core.Model.SessionState.Finished, controls.CompactionDot);
         controls.CompactCommand.Execute(null);
-        Assert.Null(prompt);
+        Assert.Null(switched);
         Assert.False(controls.CanCompact);
         Assert.True(compaction.IsSwitchRequested);
 
         _idle = true;
         compaction.SwitchIfRequested();
-        Assert.Equal("This conversation continues an earlier session. Summary of that session:\n\nRésumé", prompt);
+        Assert.Equal(new CompactionSwitch("This conversation continues an earlier session. Summary of that session:\n\nRésumé", null), switched);
         Assert.Equal(CompactionState.Idle, compaction.State);
         Assert.True(controls.CanCompact);
         Assert.Null(controls.CompactionDot);
@@ -137,6 +135,53 @@ public sealed class CompactionTests : IDisposable
     private sealed class NullConsole : ISessionConsole
     {
         public Task SendTextAsync(string text, bool submit) => Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Compactage écrit dans le .jsonl, comme /compact : coupure rattachée à la dernière ligne de la conversation
+    /// (sous-agents exclus), résumé rattaché à la coupure, champs de session repris, contexte d'avant, dernière ligne
+    /// incomplète retirée ; relu comme un résumé de /compact.
+    /// </summary>
+    [Fact]
+    public void CompactionLines_AppendBoundaryAndSummary_LikeCompact()
+    {
+        string Line(object value) => JsonSerializer.Serialize(value);
+        File.WriteAllText(TranscriptPath, string.Join("\n",
+            Line(new { type = "user", uuid = "u1", parentUuid = (string?)null, sessionId = "s1", cwd = "C:\\Chantier", version = "2.1.334",
+                gitBranch = "main", userType = "external", entrypoint = "cli", timestamp = "2026-12-02T10:00:00.000Z",
+                message = new { role = "user", content = "Bonjour" } }),
+            Line(new { type = "assistant", uuid = "a1", parentUuid = "u1", sessionId = "s1", cwd = "C:\\Chantier", version = "2.1.334",
+                timestamp = "2026-12-02T10:00:01.000Z", message = new { role = "assistant", model = "claude-opus-5-5",
+                    content = new[] { new { type = "text", text = "Salut" } },
+                    usage = new { input_tokens = 10, cache_read_input_tokens = 1000, cache_creation_input_tokens = 200 } } }),
+            Line(new { type = "assistant", uuid = "x1", isSidechain = true, sessionId = "s1",
+                message = new { role = "assistant", usage = new { input_tokens = 99 } } }))
+            + "\n{\"type\":\"user\",\"uuid\":\"coup");
+
+        CompactionLines.Append(TranscriptPath, "Résumé \"cité\"");
+
+        var lines = File.ReadAllText(TranscriptPath).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(5, lines.Length);
+        using var boundary = JsonDocument.Parse(lines[3]);
+        using var summary = JsonDocument.Parse(lines[4]);
+        var b = boundary.RootElement;
+        var s = summary.RootElement;
+        Assert.Equal(JsonValueKind.Null, b.GetProperty("parentUuid").ValueKind);
+        Assert.Equal("a1", b.GetProperty("logicalParentUuid").GetString());
+        Assert.Equal(("system", "compact_boundary"), (b.GetProperty("type").GetString(), b.GetProperty("subtype").GetString()));
+        Assert.Equal(1210, b.GetProperty("compactMetadata").GetProperty("preTokens").GetInt64());
+        Assert.Equal(("s1", "C:\\Chantier", "2.1.334"),
+            (b.GetProperty("sessionId").GetString(), b.GetProperty("cwd").GetString(), b.GetProperty("version").GetString()));
+        Assert.Equal(b.GetProperty("uuid").GetString(), s.GetProperty("parentUuid").GetString());
+        Assert.True(s.GetProperty("isCompactSummary").GetBoolean());
+        Assert.Equal("Résumé \"cité\"", s.GetProperty("message").GetProperty("content").GetString());
+        Assert.Equal("s1", s.GetProperty("sessionId").GetString());
+        Assert.Contains("Résumé", lines[4]);
+        Assert.EndsWith("\n", File.ReadAllText(TranscriptPath));
+
+        var entry = Assert.Single(TranscriptEntries.ReadFile(TranscriptPath), e => e.Kind == TranscriptEntryKind.Summary);
+        Assert.Equal(TranscriptEntries.CompactedNotice, entry.Title);
+        Assert.Equal("Résumé \"cité\"", entry.Text);
     }
 
     /// <summary>Message identifié par son uuid, comme Claude Code l'écrit.</summary>
@@ -165,19 +210,19 @@ public sealed class CompactionTests : IDisposable
             return Task.FromResult(new BackgroundClaudeResult(0, "", ""));
         });
         using var compaction = Create(claude);
-        string? prompt = null;
-        compaction.SwitchRequested += (_, text) => prompt = text;
+        CompactionSwitch? switched = null;
+        compaction.SwitchRequested += (_, compacted) => switched = compacted;
 
         // Session au repos : le résumé prêt attend le prochain message, sans couper la session.
         await compaction.StartAsync();
-        Assert.Null(prompt);
+        Assert.Null(switched);
         Assert.True(compaction.TrySwitch("Suite"));
 
-        Assert.Equal(
+        Assert.Equal(new CompactionSwitch(
             "This conversation continues an earlier session. Summary of that session:\n\n" +
             $"Résumé. Historique complet : {TranscriptPath}\n\n" +
-            "Most recent exchanges before the summary, kept as they were:\n\nUser: Dernière demande\n\nClaude: Dernière réponse\n\n" +
-            "Take this context into account, then reply to my message below:\n\nSuite", prompt);
+            "Most recent exchanges before the summary, kept as they were:\n\nUser: Dernière demande\n\nClaude: Dernière réponse",
+            "Suite"), switched);
     }
 
     [Fact]
@@ -191,8 +236,8 @@ public sealed class CompactionTests : IDisposable
             return Task.FromResult(new BackgroundClaudeResult(0, "", ""));
         });
         using var compaction = Create(claude);
-        string? prompt = null;
-        compaction.SwitchRequested += (_, text) => prompt = text;
+        CompactionSwitch? switched = null;
+        compaction.SwitchRequested += (_, compacted) => switched = compacted;
 
         // Compactage de Claude Code après le résumé prêt : la bascule est abandonnée au message suivant.
         await compaction.StartAsync();
@@ -200,7 +245,7 @@ public sealed class CompactionTests : IDisposable
         File.AppendAllText(TranscriptPath, boundary + "\n");
         Assert.False(compaction.TrySwitch("Suite"));
         Assert.Equal(CompactionState.Idle, compaction.State);
-        Assert.Null(prompt);
+        Assert.Null(switched);
 
         // Compactage de Claude Code pendant la préparation du résumé : il n'est jamais proposé.
         using var during = Create(new FakeBackgroundClaude((request, _) =>
