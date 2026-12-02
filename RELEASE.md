@@ -19,16 +19,26 @@
 1. Sur la branche (`essai` ou `main`), `Versions.props` porte le numéro à publier et `CHANGELOG.md` a sa rubrique
    (`## [0.0.2] - AAAA-MM-JJ`), tout est commité et poussé, la compilation et les tests passent sur le poste. Le
    workflow ne lance aucun test : ce contrôle local est le seul.
-2. Créer et pousser l'étiquette de la version :
+2. Version d'essai : sur la branche `essai`, lancer depuis le poste
 
    ```
-   git tag v0.0.2
-   git push origin v0.0.2
+   powershell -ExecutionPolicy Bypass -File publier-essai.ps1
    ```
 
-3. Le workflow `Release` (onglet Actions du dépôt) vérifie que l'étiquette correspond à `Versions.props` et que
-   `CHANGELOG.md` a la rubrique, compile HAICtor, construit `HAICtor-Setup-0.0.2.exe` et crée la Release avec
-   l'installeur en pièce jointe et la rubrique du CHANGELOG comme notes.
+   Le script fait les contrôles du workflow, compile HAICtor et le relais (relais en .NET normal, pas en natif :
+   le linker C++ de l'AOT n'est pas installé sur le poste), construit l'installeur avec Inno Setup dans
+   `build\essai`, pousse `essai` et l'étiquette `vX.Y.n`, puis crée la préversion. À la fin, la mise à jour est
+   disponible tout de suite. Le workflow ne part pas sur une étiquette d'essai.
+3. Livraison : sur `main`, créer et pousser l'étiquette :
+
+   ```
+   git tag v0.1
+   git push origin v0.1
+   ```
+
+   Le workflow `Release` (onglet Actions du dépôt) vérifie que l'étiquette correspond à `Versions.props` et que
+   `CHANGELOG.md` a la rubrique, compile HAICtor (relais natif), construit `HAICtor-Setup-0.1.0.exe` et crée la
+   Release avec l'installeur en pièce jointe et la rubrique du CHANGELOG comme notes.
 4. Vérifier la Release, puis installer ou laisser HAICtor proposer la mise à jour au démarrage.
 
 Après le push de main, de essai et de l'étiquette, s'arrêter là : ne pas suivre le workflow (ni `gh run watch`, ni

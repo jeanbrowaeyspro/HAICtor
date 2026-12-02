@@ -1,5 +1,6 @@
-# Publication d'une version de HAICtor : pousser une étiquette vX.Y.n (version d'essai, branche essai, Release
-# marquée préversion) ou vX.Y (livraison, branche main).
+# Publication d'une livraison de HAICtor : pousser une étiquette vX.Y (branche main). Les versions d'essai vX.Y.n
+# se publient depuis le poste (publier-essai.ps1), le workflow ne part pas sur leur étiquette (relance manuelle
+# possible, Release marquée préversion).
 # L'étiquette doit correspondre à Versions.props (vX.Y.n -> X.Y.n, vX.Y -> X.Y.0) et CHANGELOG.md doit avoir la
 # rubrique de la version, reprise comme notes de la Release. Compilation, installeur, puis Release GitHub.
 # Pas de tests ici : la suite complète passe sur le poste avant chaque étiquette (RELEASE.md), et les tests qui
@@ -8,8 +9,10 @@ name: Release
 
 on:
   push:
+    # Livraisons seulement : les versions d'essai se publient depuis le poste (publier-essai.ps1).
     tags:
       - "v*.*"
+      - "!v*.*.*"
   # Relance manuelle sur une étiquette déjà poussée : gh workflow run Release --ref vX.Y
   workflow_dispatch:
 
