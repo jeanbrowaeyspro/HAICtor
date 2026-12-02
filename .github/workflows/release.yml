@@ -10,6 +10,8 @@ on:
   push:
     tags:
       - "v*.*"
+  # Relance manuelle sur une étiquette déjà poussée : gh workflow run Release --ref vX.Y
+  workflow_dispatch:
 
 permissions:
   contents: write
