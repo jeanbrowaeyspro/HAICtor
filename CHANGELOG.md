@@ -4,6 +4,12 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 (livraison). Le workflow de publication refuse une étiquette sans rubrique et en reprend le texte comme notes de la
 Release.
 
+## [2.1.0] - 2026-12-02
+
+- Chat : sélection du texte d'une bulle à l'autre (glisser, Maj+clic, Ctrl+C ou "Copier").
+- Compactage : la session reprend sous le même identifiant, le groupe d'onglets Claude in Chrome reste lié. Plus
+  d'archive "(avant compactage)".
+
 ## [2.0.2] - 2026-12-02
 
 - Chat : sélection du texte d'une bulle à l'autre (glisser, Maj+clic, Ctrl+C ou "Copier").
