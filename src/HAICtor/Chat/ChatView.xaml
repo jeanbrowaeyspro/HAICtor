@@ -1,0 +1,807 @@
+<UserControl x:Class="HAICtor.Chat.ChatView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:HAICtor.Localization"
+             xmlns:theming="clr-namespace:HAICtor.Theming"
+             xmlns:chat="clr-namespace:HAICtor.Core.Chat;assembly=HAICtor.Core"
+             xmlns:local="clr-namespace:HAICtor.Chat"
+             xmlns:coreloc="clr-namespace:HAICtor.Core.Localization;assembly=HAICtor.Core"
+             xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <UserControl.Resources>
+        <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="/HAICtor;component/Chat/ChatResources.xaml" />
+        </ResourceDictionary.MergedDictionaries>
+
+        <!-- Texte du fil : taille de base du chat. -->
+        <Style x:Key="ChatPlainText" TargetType="TextBox" BasedOn="{StaticResource PlainText}">
+            <Setter Property="FontSize" Value="{x:Static local:ChatText.Size}" />
+            <Setter Property="TextBlock.LineHeight" Value="{x:Static local:ChatText.LineHeight}" />
+        </Style>
+
+        <!-- Option de la recherche dans le fil (casse, mot entier, accents) : cadre bleu quand elle est prise. -->
+        <Style x:Key="SearchOption" TargetType="ToggleButton">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Margin" Value="2,0,0,0" />
+            <Setter Property="Foreground" Value="{DynamicResource HaictorMutedTextBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Frame" MinWidth="24" Padding="4,2" CornerRadius="3" BorderThickness="1"
+                                Background="Transparent" BorderBrush="Transparent">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Frame" Property="Background" Value="{DynamicResource HaictorCodeBackgroundBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Frame" Property="Background" Value="{DynamicResource HaictorChatUserBubbleBrush}" />
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Bouton glyphe de la barre de recherche (précédente, suivante, fermer). -->
+        <Style x:Key="SearchGlyphButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Margin" Value="2,0,0,0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Frame" Width="24" Height="22" CornerRadius="3" Background="Transparent">
+                            <TextBlock FontFamily="{StaticResource IconFont}" FontSize="11" Text="{TemplateBinding Content}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Frame" Property="Background" Value="{DynamicResource HaictorCodeBackgroundBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Sortie d'une commande de Claude Code dans le fil. -->
+        <Style x:Key="ChatCodeText" TargetType="TextBox" BasedOn="{StaticResource CodeText}">
+            <Setter Property="FontSize" Value="{x:Static local:ChatText.CodeSize}" />
+            <Setter Property="TextBlock.LineHeight" Value="{x:Static local:ChatText.CodeLineHeight}" />
+        </Style>
+
+        <!-- Pièce jointe : vignette d'une image, nom d'un autre fichier ; croix tant qu'elle est dans la saisie.
+             Hauteur de la vignette donnée par la liste (AttachmentPreviewHeight). -->
+        <DataTemplate x:Key="AttachmentTemplate" DataType="{x:Type chat:ChatAttachment}">
+            <Border Margin="0,0,6,6" Padding="4" CornerRadius="6" BorderThickness="1" ToolTip="{Binding Path}" VerticalAlignment="Bottom"
+                    Background="{DynamicResource HaictorCodeBackgroundBrush}" BorderBrush="{DynamicResource HaictorBorderBrush}">
+                <DockPanel>
+                    <Button x:Name="RemoveButton" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="4,0,0,0"
+                            Command="{Binding RemoveCommand}" ToolTip="{l:Tr 'Remove'}" Style="{StaticResource CloseGlyphButton}" />
+                    <Image x:Name="Preview" Height="{DynamicResource AttachmentPreviewHeight}" MaxWidth="240" Stretch="Uniform"
+                           Cursor="Hand" MouseLeftButtonUp="OnAttachmentPreviewClick"
+                           Source="{Binding Path, Converter={x:Static local:ThumbnailConverter.Instance}}" />
+                    <StackPanel x:Name="FileLabel" Orientation="Horizontal" VerticalAlignment="Center" Margin="2,0">
+                        <TextBlock VerticalAlignment="Center" Margin="0,0,6,0" FontFamily="{StaticResource IconFont}"
+                                   FontSize="14" Text="&#xE8A5;" Foreground="{DynamicResource HaictorMutedTextBrush}" />
+                        <TextBlock VerticalAlignment="Center" MaxWidth="220" TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="{Binding Name, Mode=OneWay}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding RemoveCommand}" Value="{x:Null}">
+                    <Setter TargetName="RemoveButton" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding HasPreview}" Value="True">
+                    <Setter TargetName="FileLabel" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding HasPreview}" Value="False">
+                    <Setter TargetName="Preview" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <ItemsPanelTemplate x:Key="AttachmentPanel">
+            <WrapPanel />
+        </ItemsPanelTemplate>
+
+        <!-- Message de l'utilisateur : bulle à droite, pièces jointes au-dessus du texte. Bulle provisoire, en attente
+             de Claude Code : atténuée, état d'envoi en dessous. -->
+        <DataTemplate DataType="{x:Type chat:ChatPromptItem}">
+            <StackPanel x:Name="PromptRoot" HorizontalAlignment="Right" Margin="80,8,0,8" Background="Transparent">
+                <Border x:Name="Bubble" HorizontalAlignment="Right" Padding="12,8" CornerRadius="8" Background="{DynamicResource HaictorChatUserBubbleBrush}">
+                    <StackPanel>
+                        <ItemsControl x:Name="BubbleAttachments" Focusable="False" HorizontalAlignment="Right"
+                                      ItemsSource="{Binding Attachments}" ItemTemplate="{StaticResource AttachmentTemplate}"
+                                      ItemsPanel="{StaticResource AttachmentPanel}">
+                            <ItemsControl.Resources>
+                                <sys:Double x:Key="AttachmentPreviewHeight">160</sys:Double>
+                            </ItemsControl.Resources>
+                        </ItemsControl>
+                        <TextBox local:ChatSearchHighlighter.IsSearchable="True" Style="{StaticResource ChatPlainText}" Text="{Binding DisplayText, Mode=OneWay}"
+                                 Visibility="{Binding HasText, Converter={StaticResource Visible}}" />
+                        <!-- Message de plus de 20 lignes : coupé, à déplier. -->
+                        <Button x:Name="ExpandButton" HorizontalAlignment="Left" Margin="0,4,0,0" Template="{StaticResource BareButton}"
+                                Cursor="Hand" Focusable="False" Command="{Binding ToggleExpandCommand}"
+                                Visibility="{Binding IsLong, Converter={StaticResource Visible}}">
+                            <TextBlock x:Name="ExpandText" FontSize="{x:Static local:ChatText.SmallSize}"
+                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Text="{l:Tr 'Show more'}" />
+                        </Button>
+                    </StackPanel>
+                </Border>
+                <StackPanel x:Name="PendingStatus" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,3,4,0"
+                            Visibility="{Binding IsPending, Converter={StaticResource Visible}}">
+                    <TextBlock FontStyle="Italic" VerticalAlignment="Center" Style="{StaticResource MutedWrapText}"
+                               FontSize="{x:Static local:ChatText.SmallSize}" Text="{l:TrData Status}">
+                    </TextBlock>
+                    <!-- Envoyer maintenant (message en file d'attente), Renvoyer (message non reçu). -->
+                    <Button x:Name="ActionButton" Margin="10,0,0,0" VerticalAlignment="Center" Template="{StaticResource BareButton}"
+                            Cursor="Hand" Focusable="False" Command="{Binding ActionCommand}">
+                        <TextBlock FontSize="{x:Static local:ChatText.SmallSize}" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Text="{l:TrData Action}">
+                        </TextBlock>
+                    </Button>
+                    <Button Margin="8,0,0,0" VerticalAlignment="Center" Command="{Binding RemoveCommand}" ToolTip="{l:Tr 'Remove'}"
+                            Visibility="{Binding CanRemove, Converter={StaticResource Visible}}" Style="{StaticResource CloseGlyphButton}" />
+                </StackPanel>
+                <local:UnderBubblePanel Margin="0,3,4,0" BubbleWidth="{Binding ActualWidth, ElementName=Bubble}"
+                                        ActionsVisibility="{Binding Visibility, ElementName=RewindActions}">
+                <!-- Heure du message, sous la bulle, à partir de son bord gauche. -->
+                <TextBlock x:Name="SentTime" Margin="4,0,0,0" VerticalAlignment="Center"
+                           FontSize="{x:Static local:ChatText.SmallSize}" Foreground="{DynamicResource HaictorMutedTextBrush}">
+                    <TextBlock.Text>
+                        <MultiBinding Converter="{x:Static local:ActivityTimeConverter.Instance}">
+                            <Binding Path="Time" />
+                            <Binding Path="Now" Source="{x:Static coreloc:ActivityClock.Instance}" />
+                            <Binding Path="Revision" Source="{x:Static coreloc:Localizer.Instance}" />
+                        </MultiBinding>
+                    </TextBlock.Text>
+                </TextBlock>
+                <!-- Message lu dans la session, au survol : le modifier, ou revenir juste avant lui (/rewind). -->
+                <WrapPanel x:Name="RewindActions" HorizontalAlignment="Right" Visibility="Collapsed">
+                    <Button x:Name="CreateCommandButton" Margin="0,0,10,0" Template="{StaticResource BareButton}" Cursor="Hand" Focusable="False"
+                            ToolTip="{l:Tr 'Save this message as a command of the quick actions'}" Click="OnCreateCommandFromMessageClick">
+                        <TextBlock FontSize="{x:Static local:ChatText.SmallSize}" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                   Text="{l:Tr 'Create a command'}" />
+                    </Button>
+                    <Button x:Name="DuplicateButton" Margin="0,0,10,0" Template="{StaticResource BareButton}" Cursor="Hand" Focusable="False"
+                            Command="{Binding DuplicateCommand}"
+                            ToolTip="{l:Tr 'New session that takes up the conversation up to the answer to this message'}">
+                        <TextBlock FontSize="{x:Static local:ChatText.SmallSize}" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                   Text="{l:Tr 'Duplicate here'}" />
+                    </Button>
+                    <Button x:Name="EditButton" Template="{StaticResource BareButton}" Cursor="Hand" Focusable="False"
+                            Command="{Binding EditCommand}" ToolTip="{l:Tr 'Edit this message: the conversation goes back to just before it'}">
+                        <TextBlock FontSize="{x:Static local:ChatText.SmallSize}" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                   Text="{l:Tr 'Edit'}" />
+                    </Button>
+                    <Button x:Name="RewindButton" Margin="10,0,0,0" Template="{StaticResource BareButton}" Cursor="Hand" Focusable="False"
+                            ToolTip="{l:Tr 'Go back to just before this message'}" Click="OnRewindClick">
+                        <TextBlock FontSize="{x:Static local:ChatText.SmallSize}" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                   Text="{l:Tr 'Go back here'}" />
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="{l:Tr 'Conversation only'}" Icon="{theming:Glyph E8BD}" Command="{Binding RewindConversationCommand}" />
+                                <MenuItem Header="{l:Tr 'Code only'}" Icon="{theming:Glyph E943}" Command="{Binding RewindCodeCommand}" />
+                                <MenuItem Header="{l:Tr 'Conversation and code'}" Icon="{theming:Glyph E7A7}" Command="{Binding RewindBothCommand}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                </WrapPanel>
+                </local:UnderBubblePanel>
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsPending}" Value="True">
+                    <Setter TargetName="Bubble" Property="Opacity" Value="0.6" />
+                    <Setter TargetName="SentTime" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                    <Setter TargetName="ExpandText" Property="Text" Value="{l:Tr 'Show less'}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding CanRewind}" Value="True">
+                    <Setter TargetName="RewindActions" Property="Visibility" Value="Hidden" />
+                </DataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding CanRewind}" Value="True" />
+                        <Condition Binding="{Binding IsMouseOver, ElementName=PromptRoot}" Value="True" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter TargetName="RewindActions" Property="Visibility" Value="Visible" />
+                </MultiDataTrigger>
+                <DataTrigger Binding="{Binding Action}" Value="{x:Null}">
+                    <Setter TargetName="ActionButton" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- Réponse de Claude, en Markdown. -->
+        <DataTemplate DataType="{x:Type chat:ChatReplyItem}">
+            <local:MarkdownViewer local:ChatSearchHighlighter.IsSearchable="True" Markdown="{Binding Markdown}" Margin="0,4" FontSize="{x:Static local:ChatText.Size}"
+                                  Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+        </DataTemplate>
+
+        <!-- Fichiers envoyés par Claude (SendUserFile) : légende, images comme dans une réponse, nom des autres
+             fichiers ; un clic ouvre le fichier. -->
+        <DataTemplate DataType="{x:Type chat:ChatFilesItem}">
+            <StackPanel Margin="0,4">
+                <TextBlock Style="{StaticResource MutedWrapText}" FontStyle="Italic" FontSize="{x:Static local:ChatText.Size}"
+                           Text="{Binding Caption}" local:ChatSearchHighlighter.IsSearchable="True" Margin="0,0,0,4" Visibility="{Binding HasCaption, Converter={StaticResource Visible}}" />
+                <ItemsControl Focusable="False" ItemsSource="{Binding Files}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type chat:ChatAttachment}">
+                            <Grid HorizontalAlignment="Left">
+                                <ContentControl x:Name="SentPicture" Focusable="False" Margin="0,0,0,6"
+                                                Content="{Binding Path, Converter={x:Static local:PictureConverter.Instance}}" />
+                                <ContentPresenter x:Name="SentFile" Content="{Binding}" ContentTemplate="{StaticResource AttachmentTemplate}"
+                                                  Cursor="Hand" MouseLeftButtonUp="OnSentFileClick" />
+                            </Grid>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding HasPreview}" Value="True">
+                                    <Setter TargetName="SentFile" Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding HasPreview}" Value="False">
+                                    <Setter TargetName="SentPicture" Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- Ligne de Claude Code : commande locale, sa sortie, interruption, compactage. -->
+        <DataTemplate DataType="{x:Type chat:ChatNoticeItem}">
+            <StackPanel Margin="0,4">
+                <TextBlock Style="{StaticResource MutedWrapText}" FontStyle="Italic" FontSize="{x:Static local:ChatText.Size}" Text="{l:TrData Label}">
+                </TextBlock>
+                <Border Style="{StaticResource CodeBlock}" Visibility="{Binding HasDetail, Converter={StaticResource Visible}}">
+                    <TextBox local:ChatSearchHighlighter.IsSearchable="True" Style="{StaticResource ChatCodeText}" Text="{Binding Detail, Mode=OneWay}" />
+                </Border>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- Ligne en tête du fil : affiche la conversation d'avant le compactage précédent, grisée pendant sa lecture. -->
+        <DataTemplate DataType="{x:Type chat:ChatEarlierItem}">
+            <Button x:Name="Show" Margin="0,4" HorizontalAlignment="Center" Template="{StaticResource BareButton}" Cursor="Hand"
+                    Focusable="False" Command="{Binding ShowCommand}">
+                <TextBlock Style="{StaticResource MutedWrapText}" FontSize="{x:Static local:ChatText.Size}"
+                           TextDecorations="Underline" Text="{l:Tr 'Show the previous conversation'}" />
+            </Button>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsLoading}" Value="True">
+                    <Setter TargetName="Show" Property="IsEnabled" Value="False" />
+                    <Setter TargetName="Show" Property="Opacity" Value="0.5" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- Résumé d'une session (compactage, reprise) : libellé puis début du texte sur deux lignes terminées par "...",
+             tout le texte au clic. -->
+        <DataTemplate DataType="{x:Type chat:ChatSummaryItem}">
+            <Border Margin="0,4" Padding="12,8" CornerRadius="8" BorderThickness="1"
+                    Background="{DynamicResource HaictorCodeBackgroundBrush}" BorderBrush="{DynamicResource HaictorBorderBrush}">
+                <StackPanel>
+                    <Button x:Name="Toggle" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                            Template="{StaticResource BareButton}" Cursor="Hand" Focusable="False"
+                            Command="{Binding ToggleCommand}" ToolTip="{l:Tr 'Click to show the whole summary'}">
+                        <StackPanel>
+                            <DockPanel>
+                                <TextBlock x:Name="Chevron" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0"
+                                           FontFamily="{StaticResource IconFont}" FontSize="10" Text="&#xE70D;"
+                                           Foreground="{DynamicResource HaictorMutedTextBrush}" />
+                                <TextBlock Style="{StaticResource MutedWrapText}" FontStyle="Italic" FontSize="{x:Static local:ChatText.Size}" Text="{l:TrData Label}">
+                                </TextBlock>
+                            </DockPanel>
+                            <TextBlock x:Name="Preview" Margin="0,4,0,0" Text="{Binding Preview, Mode=OneWay}"
+                                       TextWrapping="Wrap" TextTrimming="WordEllipsis" FontSize="{x:Static local:ChatText.Size}"
+                                       LineHeight="{x:Static local:ChatText.LineHeight}" LineStackingStrategy="BlockLineHeight"
+                                       MaxHeight="{x:Static local:ChatText.SummaryPreviewHeight}"
+                                       Foreground="{DynamicResource HaictorMutedTextBrush}" />
+                        </StackPanel>
+                    </Button>
+                    <TextBox x:Name="Full" local:ChatSearchHighlighter.IsSearchable="True" Margin="0,4,0,0" Style="{StaticResource ChatPlainText}" Text="{Binding Text, Mode=OneWay}"
+                             Visibility="Collapsed" />
+                </StackPanel>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                    <Setter TargetName="Preview" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="Full" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="Chevron" Property="Text" Value="&#xE70E;" />
+                    <Setter TargetName="Toggle" Property="ToolTip" Value="{l:Tr 'Click to fold the summary'}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- Réponse de l'utilisateur à une question ou à un plan : bulle à droite, titre de chaque question et réponse. -->
+        <DataTemplate DataType="{x:Type chat:ChatAnswerItem}">
+            <Border HorizontalAlignment="Right" Margin="80,8,0,8" Padding="12,8" CornerRadius="8"
+                    Background="{DynamicResource HaictorChatUserBubbleBrush}">
+                <ItemsControl Focusable="False" ItemsSource="{Binding Lines}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type chat:ChatAnswerLine}">
+                            <StackPanel Margin="0,0,0,2">
+                                <TextBlock FontWeight="SemiBold" FontSize="{x:Static local:ChatText.SmallSize}" TextWrapping="Wrap"
+                                           Text="{Binding Header}" Visibility="{Binding HasHeader, Converter={StaticResource Visible}}" />
+                                <TextBox local:ChatSearchHighlighter.IsSearchable="True" Style="{StaticResource ChatPlainText}" Text="{Binding Answer, Mode=OneWay}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+        </DataTemplate>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <DockPanel>
+        <!-- Saisie : Entrée envoie, Maj+Entrée passe à la ligne. Fichiers et images collés ou déposés : joints. -->
+        <Border DockPanel.Dock="Bottom" Padding="16,8,16,12">
+            <DockPanel AllowDrop="True" PreviewDragEnter="OnInputDragOver" PreviewDragOver="OnInputDragOver" PreviewDrop="OnInputDrop">
+                <!-- Question posée dans le terminal seulement. -->
+                <Border DockPanel.Dock="Top" Margin="0,0,0,8" Padding="12,8" CornerRadius="6" BorderThickness="1"
+                        Background="{DynamicResource HaictorPermissionBrush}" BorderBrush="{DynamicResource HaictorPermissionBorderBrush}"
+                        Visibility="{Binding TerminalQuestion, Converter={StaticResource Visible}}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{DynamicResource AccentButtonStyle}" Content="{l:Tr 'Show terminal'}"
+                                Command="{Binding ShowTerminalCommand}" />
+                        <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                   Text="{l:Tr 'Claude Code is asking a question in the terminal.'}" />
+                    </DockPanel>
+                </Border>
+
+                <!-- Autre menu du terminal (confiance du dossier, /model...) : texte de l'écran, un bouton par choix. -->
+                <ContentControl x:Name="TerminalMenuCard" DockPanel.Dock="Top" Focusable="False" Content="{Binding MenuCard}" />
+
+                <!-- Question rapide (/btw) : réponse à part, hors du fil et de la session ; la croix ferme la carte. -->
+                <Border x:Name="SideQuestionCard" DockPanel.Dock="Top" Margin="0,0,0,8" Padding="12,8" CornerRadius="6" BorderThickness="1"
+                        Background="{DynamicResource HaictorChatUserBubbleBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                        DataContext="{Binding SideQuestion}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Style.Triggers>
+                                <Trigger Property="DataContext" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top">
+                            <Button DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding CloseCommand}" ToolTip="{l:Tr 'Close'}" Style="{StaticResource CloseGlyphButton}" />
+                            <TextBlock Style="{StaticResource MutedWrapText}" TextWrapping="Wrap" Margin="0,0,8,4"
+                                       FontSize="{x:Static local:ChatText.SmallSize}">
+                                <Run Text="{l:Tr 'Quick question'}" FontWeight="SemiBold" /><Run Text=" : " /><Run Text="{Binding Question, Mode=OneWay}" />
+                            </TextBlock>
+                        </DockPanel>
+                        <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                            <StackPanel>
+                                <TextBlock FontStyle="Italic" Style="{StaticResource MutedWrapText}" Text="{l:Tr 'Claude is thinking...'}"
+                                           Visibility="{Binding IsBusy, Converter={StaticResource Visible}}" />
+                                <TextBlock x:Name="SideQuestionError" Style="{StaticResource CollapsedWhenEmpty}" Text="{Binding Error}"
+                                           Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+                                <local:MarkdownViewer x:Name="SideQuestionAnswer" Markdown="{Binding Answer}" FontSize="{x:Static local:ChatText.Size}"
+                                                      Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+
+                <!-- Retour en arrière en cours, ou impossible pendant que Claude travaille. -->
+                <TextBlock x:Name="RewindHint" DockPanel.Dock="Top" Margin="0,0,0,6" Style="{StaticResource CollapsedWhenEmpty}" FontStyle="Italic" Text="{l:TrData RewindNotice}">
+                </TextBlock>
+
+                <!-- Session arrêtée : le message la relance ; démarrage : le message attend Claude Code. -->
+                <TextBlock x:Name="EndedHint" DockPanel.Dock="Top" Margin="0,0,0,6" Style="{StaticResource MutedWrapText}"
+                           Text="{l:Tr 'Claude Code is not running: sending a message starts it.'}"
+                           Visibility="{Binding IsEnded, Converter={StaticResource Visible}}" />
+                <TextBlock x:Name="StartingHint" DockPanel.Dock="Top" Margin="0,0,0,6" Style="{StaticResource MutedWrapText}"
+                           FontStyle="Italic" Text="{l:Tr 'Starting Claude Code, the message will be sent as soon as it is ready.'}"
+                           Visibility="{Binding IsStarting, Converter={StaticResource Visible}}" />
+
+                <ItemsControl x:Name="PermissionList" DockPanel.Dock="Top" Focusable="False" ItemsSource="{Binding Permissions}"
+                              ItemTemplate="{StaticResource PermissionTemplate}" />
+
+                <!-- Pièces jointes du message en cours. -->
+                <ItemsControl x:Name="AttachmentList" DockPanel.Dock="Top" Focusable="False" ItemsSource="{Binding Attachments}"
+                              ItemTemplate="{StaticResource AttachmentTemplate}" ItemsPanel="{StaticResource AttachmentPanel}">
+                    <ItemsControl.Resources>
+                        <sys:Double x:Key="AttachmentPreviewHeight">56</sys:Double>
+                    </ItemsControl.Resources>
+                </ItemsControl>
+
+                <!-- Actions rapides (bouton éclair) : question rapide, commandes personnalisées par origine, nouvelle
+                     commande. Dans la page comme les propositions de la saisie ; Échap ou un clic dans la saisie le ferme. -->
+                <Border x:Name="QuickActionsPanel" DockPanel.Dock="Top" Margin="0,0,0,6" Padding="8" CornerRadius="6" BorderThickness="1"
+                        Background="{DynamicResource HaictorChatUserBubbleBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                        DataContext="{Binding QuickActions}" Visibility="{Binding IsOpen, Converter={StaticResource Visible}}">
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
+                            <TextBox x:Name="QuickActionsSearch" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}"
+                                     PreviewKeyDown="OnQuickActionsKeyDown" />
+                            <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                       Foreground="{DynamicResource HaictorMutedTextBrush}" Text="{l:Tr 'Search a command'}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Query}" Value="">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                        <Button x:Name="NewCommandButton" DockPanel.Dock="Bottom" Margin="8,6,0,0" HorizontalAlignment="Left"
+                                Template="{StaticResource BareButton}" Cursor="Hand" Focusable="False" Click="OnNewCommandClick">
+                            <TextBlock Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Text="{l:Tr 'New command...'}" />
+                        </Button>
+                        <ListBox x:Name="QuickActionList" ItemContainerStyle="{StaticResource CompactListItem}" MaxHeight="280" Focusable="False" SelectedIndex="{Binding SelectedIndex}"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" Background="Transparent" BorderThickness="0"
+                                 SelectionChanged="OnQuickActionSelectionChanged" PreviewMouseLeftButtonUp="OnQuickActionClick"
+                                 PreviewMouseRightButtonUp="OnQuickActionRightClick">
+                            <ListBox.GroupStyle>
+                                <GroupStyle>
+                                    <GroupStyle.HeaderTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Margin="8,6,0,2" FontWeight="SemiBold" Foreground="{DynamicResource HaictorMutedTextBrush}"
+                                                       Text="{Binding Name}" />
+                                        </DataTemplate>
+                                    </GroupStyle.HeaderTemplate>
+                                </GroupStyle>
+                            </ListBox.GroupStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel ToolTip="{l:Tr 'Click: send. Shift+click: put in the input. Right click: edit, open, delete.'}">
+                                        <TextBlock Text="{Binding Invocation}" FontFamily="{StaticResource MonospaceFont}" />
+                                        <TextBlock Text="{Binding Description}" Margin="12,0,0,0" TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource HaictorMutedTextBrush}" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </Border>
+
+                <!-- Propositions de la saisie : commandes après "/", fichiers après "@", messages avec Ctrl+R.
+                     Liste dans la page plutôt qu'en fenêtre surgissante, choisie au clavier depuis la saisie. -->
+                <ListBox x:Name="Completions" ItemContainerStyle="{StaticResource CompactListItem}" DockPanel.Dock="Top" Margin="0,0,0,6" MaxHeight="240" Focusable="False"
+                         DataContext="{Binding Input.Completion}" ItemsSource="{Binding Items}" SelectedIndex="{Binding SelectedIndex}"
+                         Visibility="{Binding IsOpen, Converter={StaticResource Visible}}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         SelectionChanged="OnCompletionSelectionChanged" PreviewMouseLeftButtonUp="OnCompletionClick">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel>
+                                <TextBlock Text="{Binding Name}" FontFamily="{StaticResource MonospaceFont}" />
+                                <TextBlock Text="{Binding Description}" Margin="12,0,0,0" TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource HaictorMutedTextBrush}" />
+                            </DockPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <Button x:Name="AttachButton" DockPanel.Dock="Left" VerticalAlignment="Bottom" Margin="0,0,8,0" MinHeight="36"
+                        ToolTip="{l:Tr 'Attach files (or paste an image, or drop files on the input)'}" Click="OnAttachClick">
+                    <TextBlock FontFamily="{StaticResource IconFont}" FontSize="16" Text="&#xE723;" />
+                </Button>
+                <Button x:Name="QuickActionsButton" DockPanel.Dock="Left" VerticalAlignment="Bottom" Margin="0,0,8,0" MinHeight="36"
+                        ToolTip="{l:Tr 'Quick actions: custom commands, sent in one click'}"
+                        Click="OnQuickActionsClick">
+                    <TextBlock FontFamily="{StaticResource IconFont}" FontSize="16" Text="&#xE945;" />
+                </Button>
+
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="8,0,0,0">
+                    <!-- Bouton scindé : Envoyer | flèche du menu des envois (normal, question rapide /btw). -->
+                    <Grid x:Name="SendSplit">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="SendButton" Style="{DynamicResource AccentButtonStyle}" Content="{l:Tr 'Send'}" MinHeight="36"
+                                ToolTip="{l:Tr 'Send to Claude (Enter). Shift+Enter: new line.'}" Command="{Binding SendCommand}" />
+                        <Button x:Name="SendOptionsButton" Grid.Column="1" Style="{DynamicResource AccentButtonStyle}" Padding="8,0" MinHeight="36"
+                                ToolTip="{l:Tr 'Send differently'}" Click="OnSendOptionsClick" ContextMenuOpening="OnSendOptionsMenuOpening">
+                            <TextBlock FontFamily="{StaticResource IconFont}" FontSize="10" Text="&#xE70D;" />
+                            <Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem x:Name="SendNormallyItem" Header="{l:Tr 'Send normally'}" Icon="{theming:Glyph E724}" InputGestureText="Enter"
+                                              Command="{Binding SendCommand}" />
+                                    <MenuItem x:Name="SideQuestionItem" Header="{l:Tr 'Send as a quick question (/btw)'}" Icon="{theming:Glyph E8F2}"
+                                              ToolTip="{l:Tr 'Ask the input as a quick question: Claude answers aside, without adding it to the session (/btw)'}"
+                                              Click="OnSideQuestionItemClick" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                        <!-- Séparateur : fine barre verticale entre les deux zones, sans toucher les bords. -->
+                        <Rectangle Grid.Column="1" HorizontalAlignment="Left" Width="1" Margin="0,8" IsHitTestVisible="False"
+                                   Fill="{DynamicResource TextOnAccentFillColorPrimaryBrush}" Opacity="0.4" />
+                    </Grid>
+                    <!-- Pause pendant que Claude travaille (atténué une fois demandée, un clic annule), Reprendre sinon. -->
+                    <Button x:Name="PauseButton" Margin="8,0,0,0" MinHeight="36" Command="{Binding PauseCommand}">
+                        <TextBlock x:Name="PauseIcon" FontFamily="{StaticResource IconFont}" FontSize="14"
+                                   Text="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}" />
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                <Setter Property="ToolTip" Value="{l:Tr 'Resume: restarts a stopped session and sends the resume message set in the settings, if any. The input is kept.'}" />
+                                <Setter Property="Tag" Value="&#xE768;" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                        <Setter Property="ToolTip" Value="{l:Tr 'Pause: Claude stops as soon as it can, without cutting off the current action (Shift+Esc)'}" />
+                                        <Setter Property="Tag" Value="&#xE769;" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsPauseRequested}" Value="True">
+                                        <Setter Property="ToolTip" Value="{l:Tr 'Pause requested: Claude stops after the current action. Click to cancel.'}" />
+                                        <Setter Property="Tag" Value="&#xE769;" />
+                                        <Setter Property="Opacity" Value="0.5" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button x:Name="InterruptButton" Margin="8,0,0,0" MinHeight="36"
+                            ToolTip="{l:Tr 'Interrupt Claude (Esc in the terminal)'}" Command="{Binding InterruptCommand}">
+                        <TextBlock FontFamily="{StaticResource IconFont}" FontSize="14" Text="&#xE71A;" />
+                    </Button>
+                </StackPanel>
+
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <!-- Marge droite : place du bouton micro. En lecture seule pendant la dictée, qui réécrit le passage dicté. -->
+                    <TextBox x:Name="InputBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="36" MaxHeight="220" Padding="10,6,36,6"
+                             VerticalScrollBarVisibility="Auto" SpellCheck.IsEnabled="False" FontSize="{x:Static local:ChatText.Size}"
+                             IsReadOnly="{Binding Dictation.IsActive, Mode=OneWay}"
+                             Text="{Binding Draft, UpdateSourceTrigger=PropertyChanged}" PreviewKeyDown="OnInputKeyDown"
+                             GotKeyboardFocus="OnInputFocused"
+                             TextChanged="OnInputChanged" SelectionChanged="OnInputChanged">
+                        <!-- Fond et bordure propres à la saisie, au repos comme au survol et pendant la frappe
+                             (la bordure de la frappe reste celle du thème, soulignée de la couleur d'accent).
+                             Une brosse par clé : un alias StaticResource n'est pas vu par les styles Fluent. -->
+                        <TextBox.Resources>
+                            <SolidColorBrush x:Key="TextControlBackground" Color="{DynamicResource HaictorInputColor}" />
+                            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="{DynamicResource HaictorInputColor}" />
+                            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{DynamicResource HaictorInputColor}" />
+                            <SolidColorBrush x:Key="TextControlElevationBorderBrush" Color="{DynamicResource HaictorInputBorderColor}" />
+                            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="{DynamicResource HaictorInputBorderColor}" />
+                        </TextBox.Resources>
+                    </TextBox>
+                    <!-- Saisie vide : invitation, ou suggestion de réponse de Claude Code (Tab la prend). -->
+                    <TextBlock x:Name="InputHint" Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                               FontSize="{x:Static local:ChatText.Size}" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource HaictorMutedTextBrush}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Setter Property="Text" Value="{l:Tr 'Message to Claude'}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Draft}" Value="">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding HasSuggestion}" Value="True">
+                                        <Setter Property="Text" Value="{Binding Suggestion}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <!-- Dictée de Claude Code : rouge avec le niveau du micro pendant l'enregistrement, attente du texte
+                         final ensuite, grisé quand Claude Code n'écoute pas sa saisie ou que le compte n'a pas la dictée. -->
+                    <Button x:Name="MicButton" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,4,4"
+                            Width="28" Height="28" Padding="0" Focusable="False" ToolTipService.ShowOnDisabled="True"
+                            IsEnabled="{Binding Dictation.IsAvailable}"
+                            PreviewMouseLeftButtonDown="OnMicDown" PreviewMouseLeftButtonUp="OnMicUp" LostMouseCapture="OnMicCaptureLost">
+                        <Grid>
+                            <TextBlock x:Name="MicIcon" FontFamily="{StaticResource IconFont}" FontSize="14"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="&#xE720;" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Dictation.State}" Value="Waiting">
+                                                <Setter Property="Text" Value="&#xE916;" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <TextBlock x:Name="MicLevel" Text="{Binding Dictation.LevelGlyph}" FontSize="9" Margin="0,0,-2,-2"
+                                       HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                       Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+                        </Grid>
+                        <!-- Bulle : geste ou état (Tag du bouton), puis le raccourci clavier réglé. -->
+                        <Button.ToolTip>
+                            <ToolTip>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource AncestorType=ToolTip}}" />
+                                    <TextBlock Text="{Binding DictationShortcutHint, Source={x:Static chat:ChatDisplay.Instance}}"
+                                               Visibility="{Binding DictationShortcutHint, Source={x:Static chat:ChatDisplay.Instance}, Converter={StaticResource VisibleIfSet}}" />
+                                </StackPanel>
+                            </ToolTip>
+                        </Button.ToolTip>
+                        <Button.Style>
+                            <Style TargetType="Button">
+                                <Setter Property="Template" Value="{StaticResource BareButton}" />
+                                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                                <Setter Property="VerticalContentAlignment" Value="Center" />
+                                <Setter Property="Cursor" Value="Hand" />
+                                <Setter Property="Foreground" Value="{DynamicResource HaictorMutedTextBrush}" />
+                                <Setter Property="Tag" Value="{l:Tr 'Hold down to dictate'}" />
+                                <Style.Triggers>
+                                    <Trigger Property="IsEnabled" Value="False">
+                                        <Setter Property="Opacity" Value="0.4" />
+                                        <Setter Property="Cursor" Value="Arrow" />
+                                    </Trigger>
+                                    <DataTrigger Binding="{Binding DictationGesture, Source={x:Static chat:ChatDisplay.Instance}}" Value="Toggle">
+                                        <Setter Property="Tag" Value="{l:Tr 'Click to dictate, click again to stop'}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Dictation.State}" Value="Recording">
+                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Dictation.State}" Value="Waiting">
+                                        <Setter Property="Tag" Value="{l:Tr 'Waiting for the dictated text'}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Dictation.NeedsClaudeAiAccount}" Value="True">
+                                        <Setter Property="Tag" Value="{l:Tr 'Dictation requires a Claude.ai account'}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <!-- Échec de la dictée : message sous la saisie. -->
+                    <TextBlock x:Name="DictationMessage" Grid.Row="1" Margin="2,4,0,0" TextWrapping="Wrap"
+                               Text="{Binding Dictation.Message}" Foreground="{DynamicResource HaictorMutedTextBrush}"
+                               Visibility="{Binding Dictation.Message, Converter={StaticResource VisibleIfSet}}" />
+                </Grid>
+            </DockPanel>
+        </Border>
+
+        <!-- Ligne d'activité sous la dernière bulle pendant que Claude travaille : étoile animée, mot de Claude Code
+             (sinon "Claude travaille…"), temps écoulé et jetons, ce qu'il fait dessous. -->
+        <Border x:Name="WorkingBar" DockPanel.Dock="Bottom" Padding="16,6,16,0"
+                Visibility="{Binding Work.IsWorking, Converter={StaticResource Visible}}">
+            <StackPanel>
+                <DockPanel>
+                    <TextBlock x:Name="WorkStar" DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,8,0" Text="✻"
+                               FontSize="{x:Static local:ChatText.Size}" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                               RenderTransformOrigin="0.5,0.5">
+                        <TextBlock.RenderTransform>
+                            <RotateTransform />
+                        </TextBlock.RenderTransform>
+                        <!-- Tourne seulement pendant que la ligne est visible, à cadence réduite (redessin de la fenêtre). -->
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding Work.IsWorking}" Value="True" />
+                                            <Condition Binding="{Binding IsVisible, RelativeSource={RelativeSource Self}}" Value="True" />
+                                        </MultiDataTrigger.Conditions>
+                                        <MultiDataTrigger.EnterActions>
+                                            <BeginStoryboard x:Name="StarSpin">
+                                                <Storyboard Timeline.DesiredFrameRate="12">
+                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                                     From="0" To="360" Duration="0:0:2" RepeatBehavior="Forever" />
+                                                </Storyboard>
+                                            </BeginStoryboard>
+                                        </MultiDataTrigger.EnterActions>
+                                        <MultiDataTrigger.ExitActions>
+                                            <RemoveStoryboard BeginStoryboardName="StarSpin" />
+                                        </MultiDataTrigger.ExitActions>
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="{x:Static local:ChatText.Size}">
+                        <Run x:Name="WorkMessageText" Text="{Binding Work.Message, Mode=OneWay}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <Run x:Name="WorkDetailsText" Text="{Binding Work.Details, Mode=OneWay}" Foreground="{DynamicResource HaictorMutedTextBrush}" />
+                    </TextBlock>
+                </DockPanel>
+                <TextBlock x:Name="WorkTaskText" Margin="24,2,0,0" TextTrimming="CharacterEllipsis"
+                           FontSize="{x:Static local:ChatText.SmallSize}" Text="{Binding Work.TaskText, Mode=OneWay}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource MutedWrapText}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Work.TaskText}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+        </Border>
+
+        <!-- Liste des tâches de Claude, entre le fil et la ligne d'activité. -->
+        <ContentControl x:Name="TaskCard" DockPanel.Dock="Bottom" Focusable="False" Content="{Binding TaskList}"
+                        ContentTemplate="{StaticResource TaskCardTemplate}" />
+
+        <!-- Fil de la conversation : reste en bas tant que l'utilisateur n'est pas remonté. Recherche (Ctrl+F) en
+             haut à droite, occurrences surlignées par un calque posé sur le fil. -->
+        <Grid>
+        <ItemsControl x:Name="Thread" Focusable="False" ItemsSource="{Binding Items}"
+                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel">
+            <ItemsControl.Template>
+                <ControlTemplate TargetType="ItemsControl">
+                    <ScrollViewer x:Name="Scroller" Focusable="False" CanContentScroll="True" Padding="16,8"
+                                  HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                        <ItemsPresenter />
+                    </ScrollViewer>
+                </ControlTemplate>
+            </ItemsControl.Template>
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <VirtualizingStackPanel />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+        </ItemsControl>
+        <local:ChatSearchHighlighter x:Name="SearchMarks" />
+        <Button x:Name="BottomButton" Style="{StaticResource ScrollToBottomButton}" />
+        <Border x:Name="SearchBar" DataContext="{Binding Search}" HorizontalAlignment="Right" VerticalAlignment="Top"
+                Margin="0,6,22,0" Padding="4" CornerRadius="6" BorderThickness="1"
+                Visibility="{Binding IsOpen, Converter={StaticResource Visible}}"
+                Background="{DynamicResource HaictorPanelBrush}" BorderBrush="{DynamicResource HaictorBorderBrush}">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="8" ShadowDepth="1" Opacity="0.25" />
+            </Border.Effect>
+            <StackPanel Orientation="Horizontal">
+                <Grid Width="220">
+                    <TextBox x:Name="SearchBox" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}"
+                             PreviewKeyDown="OnSearchKeyDown" />
+                    <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                               Foreground="{DynamicResource HaictorMutedTextBrush}" Text="{l:Tr 'Search in conversation'}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Query}" Value="">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+                <TextBlock x:Name="SearchCounter" MinWidth="64" Margin="8,0,4,0" VerticalAlignment="Center" TextAlignment="Center"
+                           FontSize="{x:Static local:ChatText.SmallSize}" Text="{Binding Counter}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource HaictorMutedTextBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasNoResults}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource HaictorDiffRemovedTextBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <ToggleButton Style="{StaticResource SearchOption}" IsChecked="{Binding MatchCase}" ToolTip="{l:Tr 'Match case'}">
+                    <TextBlock Text="Aa" FontWeight="SemiBold" />
+                </ToggleButton>
+                <ToggleButton Style="{StaticResource SearchOption}" IsChecked="{Binding WholeWord}" ToolTip="{l:Tr 'Whole word'}">
+                    <TextBlock Text="ab" FontWeight="SemiBold" TextDecorations="Underline" />
+                </ToggleButton>
+                <ToggleButton Style="{StaticResource SearchOption}" IsChecked="{Binding IgnoreAccents}" ToolTip="{l:Tr 'Ignore accents'}">
+                    <TextBlock Text="é" FontWeight="SemiBold" />
+                </ToggleButton>
+                <Button Style="{StaticResource SearchGlyphButton}" Margin="6,0,0,0" Content="&#xE70E;" Command="{Binding PreviousCommand}"
+                        ToolTip="{l:Tr 'Previous match (Shift+Enter)'}" />
+                <Button Style="{StaticResource SearchGlyphButton}" Content="&#xE70D;" Command="{Binding NextCommand}"
+                        ToolTip="{l:Tr 'Next match (Enter)'}" />
+                <Button Style="{StaticResource SearchGlyphButton}" Content="&#xE711;" Click="OnSearchCloseClick"
+                        ToolTip="{l:Tr 'Close (Esc)'}" />
+            </StackPanel>
+        </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

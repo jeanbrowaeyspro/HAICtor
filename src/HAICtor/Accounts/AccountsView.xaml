@@ -1,0 +1,46 @@
+<UserControl x:Class="HAICtor.Accounts.AccountsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:HAICtor.Localization"
+             Width="560">
+    <UserControl.Resources>
+        <!-- Section dont la connexion manque : bordure de la couleur d'accent. -->
+        <Style x:Key="Section" TargetType="Border">
+            <Setter Property="Padding" Value="12" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HaictorBorderBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+                    <Setter Property="BorderThickness" Value="2" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <Border x:Name="ClaudeSection" Style="{StaticResource Section}" Tag="{Binding NeedsClaude}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource SectionTitle}" Text="{l:Tr 'Claude account'}" />
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                        <Button x:Name="ClaudeConnectButton" MinWidth="110" Margin="8,0,0,0" Content="{l:Tr 'Connect'}"
+                                Click="OnConnectClaudeClick" Style="{DynamicResource AccentButtonStyle}"
+                                Visibility="{Binding CanConnectClaude, Converter={StaticResource Visible}}" />
+                        <Button MinWidth="110" Margin="8,6,0,0" Content="{l:Tr 'Open the sign-in page'}"
+                                Click="OnOpenLoginPageClick"
+                                Visibility="{Binding HasLoginUrl, Converter={StaticResource Visible}}" />
+                        <Button MinWidth="110" Margin="8,6,0,0" Content="{l:Tr 'Cancel'}" Click="OnCancelClaudeClick"
+                                Visibility="{Binding IsWaitingForClaude, Converter={StaticResource Visible}}" />
+                    </StackPanel>
+                    <TextBlock x:Name="ClaudeStatus" Text="{Binding ClaudeStatusText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                </DockPanel>
+            </StackPanel>
+        </Border>
+
+        <Border x:Name="GitHubSection" Style="{StaticResource Section}" Margin="0,12,0,0" Tag="{Binding NeedsGitHub}"
+                Visibility="{Binding Sync.IsGitHubCliAvailable, Converter={StaticResource Visible}, FallbackValue=Collapsed}">
+            <ContentPresenter x:Name="GitHubHost" />
+        </Border>
+    </StackPanel>
+</UserControl>

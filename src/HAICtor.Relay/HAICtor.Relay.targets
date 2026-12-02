@@ -1,0 +1,30 @@
+<Project>
+
+  <!--
+    Importé par les projets qui ont besoin de HAICtor.Relay.exe à côté de leur sortie (HAICtor, tests) : le relais est
+    compilé avant eux et ses fichiers copiés dans leur dossier de sortie. La publication de HAICtor n'en dépend pas :
+    le relais y est publié à part, en natif (AOT), par le workflow de release.
+  -->
+  <PropertyGroup>
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)HAICtor.Relay.csproj" ReferenceOutputAssembly="false" Private="false"
+      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishSingleFile" />
+  </ItemGroup>
+
+  <Target Name="CopyHaictorRelay" AfterTargets="Build">
+    <MSBuild Projects="$(MSBuildThisFileDirectory)HAICtor.Relay.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="HaictorRelayAssembly" />
+    </MSBuild>
+    <PropertyGroup>
+      <HaictorRelayDirectory>@(HaictorRelayAssembly->'%(RootDir)%(Directory)')</HaictorRelayDirectory>
+    </PropertyGroup>
+    <ItemGroup>
+      <HaictorRelayFile Include="$(HaictorRelayDirectory)HAICtor.Relay.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(HaictorRelayFile)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

@@ -1,0 +1,209 @@
+# HAICtor - reste à faire
+
+## Chat graphique
+- Attente d'une réponse dans HAICtor limitée à 59 min (délai du hook PermissionRequest 1 h) : ensuite Claude Code repose la question dans le terminal.
+- Message saisi pendant le démarrage : le premier attend, la suite reste dans la saisie tant qu'il n'est pas parti. Claude Code arrêté avant d'être prêt : le message revient dans la saisie.
+- Session de l'application Claude encore ouverte là-bas : le premier message est refusé par la détection habituelle et reste dans la saisie.
+- `/clear` : HAICtor suit le nouveau fichier .jsonl (identifiant reçu par le hook SessionStart de source "clear"), le chat repart vide. Voir la section "Réflexion, tâches et /clear".
+- Sous-agents : absents du fil (dans leur volet). Images et PDF venus de l'application Claude (blocs image du .jsonl) : absents de la bulle, seules les pièces jointes envoyées par HAICtor (mentions `@"chemin"`) y sont affichées.
+- Images collées gardées 14 jours dans %LOCALAPPDATA%\HAIC\attachments : au-delà, la bulle d'un ancien message n'affiche plus que le nom.
+- Déroulement d'un tour lu dans le .jsonl et les hooks, jamais sur l'écran du terminal (depuis le 2026-11-30) : étapes (une ligne par appel d'outil, sans paramètres ni résultat) groupées avec la réflexion entre deux textes de Claude, dépliées pendant le tour, repliées ensuite. La réponse s'affiche message par message, à son arrivée dans le .jsonl. Jetons de la ligne d'activité par paliers, à la fin de chaque message. L'écran ne sert plus qu'aux menus (/rewind, choix, premier lancement), à la dictée et à la suggestion.
+- "Dupliquer ici" : la copie garde tout ce qui suit le message jusqu'au message suivant (réponse, outils, fichiers modifiés), sans retour du code. Le code de la copie est celui du dossier du projet, partagé avec la session d'origine.
+
+## Mise en veille des sessions inactives (Paramètres, 5 min par défaut)
+- Claude Code est arrêté dans une session inactive (réponse vue, aucun sous-agent ni travail de fond, ni question, ni autorisation), non affichée, sans commande dans son terminal, compactage ni déplacement. Le premier message la reprend (--resume).
+- Remote Control : une session mise en veille n'est plus joignable depuis le téléphone ou claude.ai tant qu'elle n'est pas reprise dans HAICtor. Réglage "Ne jamais mettre en veille une session en Remote Control", désactivé par défaut (le Remote Control l'est par défaut, il exclurait toutes les sessions). Choix explicite de Jean : Remote Control actif par défaut dans les sessions lancées par HAICtor, ne jamais proposer de le désactiver par défaut pour corriger un effet de bord (doublons dans le groupe "Remote Control" de l'application Claude). Corriger autrement, par exemple par le lien `bridgeSessionIds` dans le fichier local_ de l'application.
+- Une session en veille s'affiche comme "Arrêtée" dans l'arbre, sans état propre.
+
+## Réglage des nouvelles sessions (Paramètres, rubrique "Nouvelles sessions")
+- Environnements dont les choix enregistrés sont exactement ceux par défaut (Manuel, modèle et effort par défaut) : traités comme sans choix propre, car les versions antérieures les écrivaient même sans choix fait. Un environnement réglé volontairement sur ces valeurs suit donc le réglage général.
+- Sessions déjà lancées avant cette version : leurs choix ne sont pas connus, leur reprise prend le dernier choix de l'environnement, sinon le réglage général.
+
+## Taille du texte et onglet Commandes
+- Historique d'une session arrêtée : un appel dont le résultat manque dans le .jsonl (session coupée pendant l'outil) garde la pastille "En cours".
+- Sous-agent lancé par la session : visible à la fois dans Sous-agents et, comme appel Agent / Task, dans Commandes.
+- Résultat en tableau ou en arbre seulement pour les outils MCP (outils mcp__), JSON de 1 Mo au plus, tableau limité aux 1000 premières lignes. Images d'un résultat en vignettes pour tous les outils, écrites dans %TEMP%\HAICtor\tool-images à l'ouverture (jamais nettoyé).
+
+## Éditeur des permissions de Claude Code
+- Fichiers de l'utilisateur pris dans le dossier de configuration par défaut depuis le détail du projet, dans celui de l'environnement de la session depuis une carte d'autorisation.
+- Fichier réécrit sans ses commentaires (JSON avec commentaires toléré à la lecture). Fichier qui n'est pas du JSON : jamais écrasé, message d'erreur.
+- Règles des réglages gérés (managed-settings) et des options de lancement non montrées.
+- Règle enregistrée depuis une carte : la demande reçoit Autoriser ou Refuser d'après les listes, rien si la règle est seulement "demandée" ou retirée.
+
+## Installeur, publication et mise à jour
+- Le workflow ne vérifie pas la branche d'origine de l'étiquette (essai ou main), seulement son accord avec
+  `Versions.props` et `CHANGELOG.md`.
+- Ne pas activer `EnableCompressionInSingleFile` : le workflow cherche `HaictorUpdateTokenCode` en clair dans `HAICtor.exe`.
+
+## Fichiers .jsonl de Claude Code (état, contexte, sous-agents)
+- Relié : état "en cours" / "en attente de réponse" et jauge de contexte de chaque session active, lus dans `<config>\projects\<dossier encodé>\<id>.jsonl` (`src\HAICtor.Core\Transcripts`). Dossier encodé : tout caractère autre qu'une lettre ASCII ou un chiffre devient `-`. Dossier de config : `CLAUDE_CONFIG_DIR` de l'environnement de la session, sinon `%USERPROFILE%\.claude`.
+- Sous-agents et tâches : affichés dans l'onglet Sous-agents du volet droit (`src\HAICtor\Panels\SubagentsPanel.xaml`). Le détail d'un sous-agent lit son fichier propre (`<id>\subagents\agent-*.jsonl`, `.meta.json`), retrouvé par l'identifiant d'agent ou, tant qu'il tourne, par l'outil qui l'a lancé (`toolUseId` du `.meta.json`).
+- Session arrêtée : volet rempli par le fichier .jsonl lu pour son historique. Un sous-agent encore en cours dans le fichier y est "Arrêté", à l'heure de la dernière ligne d'état.
+- Une demande d'autorisation d'outil en attente n'apparaît pas dans le fichier : elle est donnée par les hooks (voir "Jauges 5 h et semaine"). L'état affiché fusionne les deux sources (`src\HAICtor.Core\Activity\SessionActivity.cs`) : autorisation en attente, sinon la source la plus récente.
+
+## Jauges 5 h et semaine
+- Source confirmée dans Claude Code 2.1.260 (installé) : l'entrée JSON de la barre d'état (statusLine) contient `rate_limits.five_hour` et `rate_limits.seven_day`, chacun avec `used_percentage` (0 à 100) et `resets_at` (secondes Unix). Présent seulement pour un abonnement Claude.ai, après la première réponse, et seulement pour une fenêtre active. Elle contient aussi `context_window.used_percentage` (contexte exact).
+- Relié : chaque session lancée par HAICtor reçoit `--settings <dossier local>\claude-settings.json` (barre d'état et hooks qui appellent `HAICtor.Relay.exe`, livré à côté de HAICtor.exe) et les variables `HAICTOR_SESSION` / `HAICTOR_RELAY_DIR`. Le relais écrit `%LOCALAPPDATA%\HAIC\relay\<session>\status.json` et `events.jsonl`, suivis par `RelayMonitor`. La configuration de Claude Code de l'utilisateur n'est pas modifiée, la barre d'état de HAICtor remplace la sienne dans ces sessions seulement.
+- Jauges dans la barre d'état en bas de la fenêtre (`src\HAICtor\Panels\UsageBar.xaml`) : dernière lecture toutes sessions confondues, masquées tant qu'aucune n'est connue, remise à 0 % une fois l'heure de remise à zéro passée.
+- Source principale depuis 0.0.5 : service d'utilisation du compte, comme l'application Claude (`src\HAICtor.Core\Usage`). `GET https://api.anthropic.com/api/oauth/usage`, en-têtes `Authorization: Bearer <claudeAiOauth.accessToken de <config>\.credentials.json>` et `anthropic-beta: oauth-2025-04-20`. Réponse : `five_hour` et `seven_day` (et `seven_day_opus`, `seven_day_sonnet`, `extra_usage`... ignorés), chacun `{utilization (0 à 100), resets_at (ISO 8601 ou null)}` ou null. Point d'accès non documenté par Anthropic, format repris de projets open source (cship, claude-usage) : peut changer sans préavis. Interrogé à l'affichage de la fenêtre, toutes les 60 s et à la fin d'une réponse (passage "en cours" à "en attente" par les hooks, au plus un appel toutes les 10 s). Jeton absent ou expiré : aucun appel. Erreur (réseau, 401, 429, réponse illisible) : dernière valeur gardée, attente de 2 min doublée jusqu'à 30 min (ou le délai `Retry-After` s'il est plus long). La barre d'état du relais ne sert qu'en secours : avant la première lecture du compte réussie, ou si celle-ci date de plus de 10 min et que la barre d'état est plus récente.
+- Nettoyage des dossiers du relais (`src\HAICtor.Core\Relay\RelayCleaner.cs`) : dossier supprimé avec la session, et au démarrage dossiers orphelins supprimés et `events.jsonl` de plus de 1 Mo ramené à ses 256 derniers Ko (lignes entières). Un dossier écrit depuis moins de 10 minutes n'est jamais touché (session lancée par une autre instance de HAICtor, faute d'instance unique). Fichier verrouillé : laissé tel quel, repris au démarrage suivant.
+
+## Notifications des sessions en attente
+- Relié : notification Windows quand une session active passe d'"en cours" à "en attente" (autorisation, question, ou fin du tour), décidée par `src\HAICtor.Core\Notifications\WaitingNotifier.cs` (1,5 s de calme exigé, regroupement au plus 5 s après la première), affichée par l'icône de la zone de notification (`src\HAICtor\Notifications\TrayNotificationDisplay.cs`). Réglage dans Paramètres, activé par défaut.
+- Une question posée par Claude Code est reconnue par les hooks (outils AskUserQuestion / ExitPlanMode, notifications d'attente autres que idle_prompt) et par l'écran du terminal (menu qui remplace la saisie et finit par une ligne d'aide "... Esc to cancel") : sinon le texte dit "a terminé et attend votre réponse".
+
+## Prérequis
+- Claude Code : installation par le paquet winget officiel `Anthropic.ClaudeCode` (éditeur Anthropic PBC). Dernière version lue sur https://downloads.claude.ai/claude-code-releases/latest, car le paquet winget a du retard (2.1.318 contre 2.1.323 le 2026-11-13). Une installation faite hors winget (script d'Anthropic, dans `.local\bin`) se met à jour par `claude update`.
+- Git, Node.js et GitHub CLI s'installent pour la machine : la demande d'élévation de Windows (UAC) peut apparaître pendant l'installation.
+- Comparaison de versions : seuls les nombres présents dans les deux versions comptent (2.56.0 de `git --version` = 2.56.0.4 de winget).
+- Outil sans dernière version connue (ni winget ni adresse propre) : affiché "inconnue", état "Installé".
+
+## Barre de session (mode, modèle, effort, contexte)
+- Le nombre d'appuis suppose que le mode auto fait partie du cycle de Maj+Tab (manuel, accepter les modifications, plan, auto). Si un compte n'a pas le mode auto, le cycle est plus court et la barre se trompe jusqu'au prochain message, où le mode lu dans le .jsonl la corrige.
+- Un Maj+Tab tapé directement dans le terminal n'apparaît dans la barre qu'au message suivant (seules les lignes "user" du .jsonl portent le mode).
+- `--permission-mode` n'est pas passé en mode Manuel (valeur par défaut de HAICtor) : Claude Code garde le `defaultMode` de ses réglages. Si ce `defaultMode` n'est pas manuel, la barre affiche Manuel jusqu'au premier message (mode lu dans le .jsonl), et un choix Manuel fait exprès dans HAICtor ne le remplace pas.
+- Le modèle et l'effort changés par `/model` ou `/effort` tapés dans le terminal ne sont pas relus : la barre garde le dernier choix fait dans HAICtor.
+
+## Barre latérale : archivage des sessions
+- Une session restaurée dans HAICtor reste archivée dans l'application Claude (ses fichiers ne sont jamais modifiés).
+- L'état replié ou déplié de la rubrique "Archivées" n'est pas mémorisé : repliée à chaque démarrage.
+
+## Barre latérale : recherche dans les conversations
+- À valider par Jean dans l'application : affichage de l'extrait sous la session (italique atténué, une ligne coupée, texte entier en info-bulle).
+- Recherche par début de mot (FTS5) alors que celle des noms trouve n'importe quelle partie du nom : "voyeur" trouve une session nommée "Convoyeur" mais pas une conversation qui contient "convoyeur".
+- Seules les sessions encore présentes dans les dossiers lus par les statistiques sont trouvées. Un message reste trouvable tant que le .jsonl existe : un fichier supprimé par Claude Code (nettoyage des anciennes sessions) garde ses textes dans la base.
+- Message envoyé il y a moins de 30 s : trouvé au passage suivant de l'indexation (ou dès la fin de la réponse).
+- Textes des sous-agents et résultats d'outils non cherchés.
+
+## Barre latérale : pastilles d'état des sessions
+- Validé par Jean : un environnement replié montre aussi la pastille la plus urgente de ses sessions, comme un groupe ou un projet. Un élément sans session n'a pas de pastille, un élément déplié non plus (ses sessions sont visibles).
+
+## Vue des modifications (onglet "Modifications")
+- Fichiers non suivis lus par HAICtor (pas par `git diff --no-index`) : non affichés au-delà de 1 Mo ou s'ils sont binaires. Aucune limite de taille pour le diff des fichiers suivis.
+- Surveillance du dossier de la session seulement : un `.git` placé ailleurs (git-dir séparé) n'est pas surveillé, un commit fait hors du dossier ne relance pas la lecture (bouton Actualiser).
+- La lecture ne tourne que pour la session affichée. Les commentaires non envoyés sont perdus à l'arrêt de la session.
+
+## Onglet Fichiers (aperçu)
+- Markdown, PDF et HTML exigent le runtime WebView2 : sans lui, un message et le bouton Ouvrir.
+- Markdown de plus de 1,5 Mo affiché en texte brut.
+- Mermaid 11.4.1 livré dans Ressources\Preview : à mettre à jour à la main.
+- Changement de thème : la page Markdown affichée n'est reprise dans le nouveau thème qu'à la relecture suivante (autre fichier, changement d'onglet).
+- Lien Markdown avec ancre (#section) vers un autre fichier : le fichier s'ouvre en haut.
+- Fenêtre du navigateur (WebView2) au-dessus des éléments WPF : masquée pendant la visionneuse d'images.
+
+## Vue mémoire
+- Dossiers surveillés seulement s'ils existent à l'affichage ou à l'actualisation : un dossier `memory` créé ensuite n'est vu qu'à la relecture suivante (bouton Actualiser, ou changement d'un CLAUDE.md du projet).
+- Chemins de plus de 200 caractères (nom de dossier raccourci par Claude Code) : mémoire non recherchée.
+- L'onglet suit la session affichée en cours d'exécution seulement, comme Modifications.
+- Fichiers coupés au-delà de 1 000 000 de caractères.
+- Toute modification d'un autre `.md` du dossier de travail (README.md...) relance aussi la lecture, sans conséquence.
+- Après un changement de langue, le libellé du nœud "Mémoire" n'est mis à jour qu'à la relecture suivante.
+- L'ouverture d'un fichier passe par l'association de fichiers de Windows.
+- La fenêtre du CLAUDE.md global n'est pas modale : plusieurs peuvent être ouvertes.
+
+## Volet terminal (onglet "Terminal")
+- Une commande sur plusieurs lignes passe par le collage (bracketed paste) : PowerShell (PSReadLine) la reçoit en un bloc, Windows PowerShell sans PSReadLine récent peut l'exécuter ligne par ligne.
+- Le shell démarre en 80 x 24 tant que l'onglet n'a pas été affiché, puis prend la taille du volet.
+
+## Compactage en arrière-plan
+- Choix retenu : HAICtor copie le fichier .jsonl de la session sous un nouvel identifiant (dans le même dossier de
+  projet), puis lance sans fenêtre `claude -p /compact --resume <copie> --model <modèle>` dans le dossier et avec les
+  variables de la session. La session d'origine n'est jamais touchée et continue pendant ce temps. Le résumé est lu
+  dans la ligne `isCompactSummary` ajoutée à la copie. A défaut, un second lancement `-p` demande un résumé explicite
+  (sortie texte). La copie est supprimée à la fin.
+- Pourquoi : `/compact` dans la session elle-même la bloque pendant tout le résumé. `--fork-session` crée aussi une
+  nouvelle session mais laisse le choix de l'identifiant et du fichier à Claude Code, la copie garde tout sous le
+  contrôle de HAICtor (annulation, suppression, essais avec un faux Claude Code).
+- Bascule sur place (depuis le 2026-11-19) : la session garde sa ligne de l'arbre, son nom (figé, le titre de la
+  nouvelle conversation ne le remplace pas), ses choix et la saisie en cours. Claude Code y est arrêté (Job Object)
+  puis relancé sur un nouvel identifiant. La conversation d'avant est rangée dans les sessions archivées sous
+  "<nom> (avant compactage)", reprenable. Le texte de reprise (résumé et échanges faits pendant le résumé) est collé
+  au premier hook SessionStart. Avant : nouvelle session "<nom> (compactée)" à côté, nom encore géré pour les
+  anciennes sessions (SessionNames.Compacted).
+- Depuis le 2026-11-19, comme le compactage automatique de Claude Code : aucune question ni bandeau pendant le
+  résumé, bouton Compacter grisé, bascule d'elle-même dès que la session est au repos (fin du tour en cours), chat
+  de la nouvelle session ouvert sur "Conversation compactée". Seul un échec s'affiche (bandeau avec Ignorer). La
+  session regardée reste affichée quand la session compactée n'est pas celle-là. Plus d'annulation ni de refus de
+  la bascule. Raison : la question laissée sans réponse laissait la session grossir jusqu'au compactage bloquant de
+  Claude Code (autoCompactWindow 200 000, HAICtor à 70 %).
+- Depuis le 2026-12-01 : pastille d'état en haut à droite du bouton Compacter (verte pulsée pendant le résumé,
+  bleue résumé prêt). Résumé prêt, le bouton est réactivé et fait la bascule sans message, tout de suite si la
+  session est au repos, sinon à la fin du tour (bouton grisé en attendant). Raison : le bouton restait grisé tant
+  qu'aucun message n'était tapé dans HAICtor, sans rien qui l'explique.
+- Constaté le 2026-11-16 (session Machine du 16/11 08:32) : le compactage était parti tout seul, sur l'estimation du
+  contexte tirée de l'historique (145 804 jetons sur une fenêtre supposée de 200 000, soit 73 %, au lieu de 15 % sur
+  1 million). Corrigé : seul le remplissage mesuré par Claude Code (barre d'état) déclenche le compactage automatique.
+- Un /clear dans la session change son identifiant Claude : HAICtor l'enregistre, le compactage part du nouveau
+  fichier.
+- Historique gardé (depuis le 2026-11-30, 1.4.1) : la session retient les identifiants de ses conversations d'avant
+  (EarlierClaudeSessionIds). A la bascule, le fil lu passe tel quel dans le nouveau chat, à la même distance du bas.
+  Au lancement et dans l'historique, la plus récente est relue de son .jsonl, les autres par la ligne "Afficher la
+  conversation précédente". Fil d'avant sans retour en arrière. Un /clear vide la liste, la session archivée garde
+  celles d'avant elle. A vérifier en vrai : position de lecture rétablie quand l'utilisateur était remonté.
+- Format actuel de /compact : ligne `compact_boundary` dont `compactMetadata.preservedMessages.uuids` désigne les
+  derniers messages gardés tels quels, puis la ligne `isCompactSummary`. HAICtor reprend ces messages dans le texte de
+  reprise et remplace dans le résumé l'identifiant de la copie par celui de la session.
+- Hors périmètre : les balises `<pasted_content>` d'un long collage ordinaire restent affichées dans sa bulle.
+- Le Claude Code invisible est placé dans un Job Object juste après son démarrage (Process.Start ne crée pas le
+  processus suspendu) : un enfant créé dans les premières microsecondes échapperait au job, en pratique
+  l'interpréteur de commandes ne lance node qu'après son initialisation.
+
+## Synchronisation des réglages (onglet "Synchronisation" des Paramètres)
+- Git introuvable : la synchronisation échoue avec le message de git, sans test préalable dédié.
+
+## Connexions de Claude Code et de GitHub (écran Connexions, bandeau de session)
+- Fenêtre des prérequis non modale : après l'installation de Claude Code ou de GitHub CLI, rien ne propose la connexion avant le prochain démarrage de HAICtor.
+
+## Sessions partagées avec l'application Claude
+- Une session déplacée vers un autre projet dans HAICtor garde l'ancien dossier dans le fichier de l'application, qui n'est jamais réécrit.
+- Le dossier des sessions de l'application est celui qui contient la session la plus récente : avec plusieurs comptes sur le poste, les sessions de HAICtor sont inscrites dans le compte utilisé en dernier.
+- Seules les sessions du dossier de config par défaut (`%USERPROFILE%\.claude`) sont partagées : un environnement avec `CLAUDE_CONFIG_DIR` n'est ni inscrit ni utilisé pour ranger une session de l'application.
+
+## Sessions demandées par d'autres logiciels (CDC\CDC_Demandes_Session.md)
+- Fermeture par dossier : seules les sessions ouvertes sur demande depuis le dernier démarrage de HAICtor sont reconnues (liste en mémoire, perdue à la fermeture de HAICtor).
+
+## Réflexion, tâches et /clear
+- Après un /clear, le fichier de l'application Claude (sessions partagées) garde l'ancien identifiant : la session
+  s'y ouvre sur la conversation d'avant le /clear.
+- Lignes de l'ancien fichier .jsonl encore en lecture au moment du /clear : ignorées (moniteur remplacé).
+
+## Questions dans le chat (AskUserQuestion, ExitPlanMode)
+- Sens inverse non traité : une question répondue dans HAICtor reste affichée dans l'application Claude (Claude Code ne lui dit pas que le hook a répondu).
+
+## Sessions libres d'un groupe
+- Modèle : chaque groupe porte un projet caché (jamais enregistré dans workspace.json) dont l'identifiant et celui de son unique environnement sont ceux du groupe. Le fichier des sessions ne change pas de format, une session libre y est notée avec l'identifiant du groupe comme projet et comme environnement.
+- Messages de suppression d'un groupe : ils parlent encore des "dossiers de ses projets", y compris pour le dossier des sessions libres.
+- Filtres : le filtre par projet ou par environnement écarte les sessions libres, le filtre par groupe les garde.
+- Renommer un groupe ne déplace pas son dossier (nommé par l'identifiant du groupe, pas par son nom).
+
+## Rappels
+- Un changement de langue ne retraduit pas un bandeau déjà affiché (titre "Rappel de ..." calculé à la sonnerie).
+
+## Zone de saisie du chat : menu /, @fichier, historique, raccourcis
+- Liste des commandes intégrées écrite dans HAICtor (BuiltInCommands) : à tenir à jour avec les versions de Claude Code.
+- Listes "/" et "@" gardées 30 s : une commande, un skill ou un fichier ajouté entre-temps apparaît au plus 30 s après.
+- Parcours sans git limité à 20 000 entrées.
+- Ctrl+N, Ctrl+Tab, Ctrl+F et Ctrl+Maj+F sont pris par la fenêtre avant le terminal : ils n'arrivent plus à Claude Code dans le terminal affiché.
+- Recherche dans la session (Ctrl+F) : paramètres et résultats des outils (onglet Commandes) et messages antérieurs pas encore chargés non cherchés. Texte d'étape coupé par "..." surligné seulement dans sa partie visible.
+- Recherche dans la session : à essayer dans HAICtor sur une longue conversation (défilement vers une occurrence lointaine, blocs repliés, frappe pendant un tour).
+- Ctrl+Tab parcourt les sessions ouvertes dans l'ordre de l'arbre, pas dans l'ordre de leur dernière consultation.
+
+## Limites connues du terminal
+- Mémoire : la mémoire de conhost / OpenConsole (hôte de la pseudo-console) n'est pas comptée dans le job.
+- Le rapport des actions souris (modes 1000 à 1006) n'est pas géré : la souris sert seulement à la sélection.
+- Pas de réagencement (reflow) des lignes au redimensionnement : la pseudo-console redessine l'écran.
+- Curseur non clignotant.
+
+## Statistiques d'utilisation
+- Table des tarifs (`ModelPricing`) à tenir à jour à chaque nouveau modèle.
+
+## Journal (%LOCALAPPDATA%\HAIC\logs)
+- Tâches lancées sans attente : passées par `Forget()` (`src\HAICtor.Core\Diagnostics\TaskLogging.cs`), qui note leur échec dès qu'il se produit ("Tâche de fond en échec", au nom de l'appelant). Une annulation n'est pas notée.
+- Relais : erreurs notées dans `relay-AAAAMMJJ.log` du dossier racine du relais (%LOCALAPPDATA%\HAIC\relay).
+- Durées mesurées (lignes "début" / "fin (N ms)") : démarrage jusqu'à la fenêtre prête, lancement d'une session, premier passage de l'indexation des statistiques, synchronisation de la configuration, compactage, première lecture du .jsonl d'une session.
+
+## Dictée vocale (CDC\CDC_Dictee_Vocale.md)
+- À essayer dans HAICtor avec un vrai micro : bouton maintenu, clic / clic, raccourci, dictée pendant un tour, texte sur plusieurs lignes, fin sans parole.
+- Verr. Maj comme raccourci : vérifier à l'essai que l'appui simulé rend bien à la touche son état d'avant (voyant du clavier, majuscules dans un autre logiciel ensuite).
+- Micro refusé par Windows ou absent : relever le message réel de Claude Code pour le reprendre sous la saisie (aujourd'hui, message générique qui renvoie au terminal).
+- Pas de test automatique du raccourci clavier : l'appui simulé sur Verr. Maj toucherait le clavier du poste.

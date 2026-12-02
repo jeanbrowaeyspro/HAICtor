@@ -1,0 +1,56 @@
+<UserControl x:Class="HAICtor.Chat.CustomCommandsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:HAICtor.Localization"
+             Width="720">
+    <UserControl.Resources>
+        <Style x:Key="Action" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="MinWidth" Value="90" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+        </Style>
+    </UserControl.Resources>
+
+    <DockPanel Margin="0,12,0,0">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
+            <Button Style="{StaticResource Action}" Content="{l:Tr 'New'}" Click="OnNewClick" />
+            <Button Style="{StaticResource Action}" Content="{l:Tr 'Edit'}" Click="OnEditClick" IsEnabled="{Binding CanEdit}" />
+            <Button x:Name="MoveButton" Style="{StaticResource Action}" Content="{l:Tr 'Move to'}" Click="OnMoveClick"
+                    IsEnabled="{Binding CanEdit}" />
+            <Button Style="{StaticResource Action}" Content="{l:Tr 'Open file'}" Click="OnOpenClick" />
+            <Button Style="{StaticResource Action}" Content="{l:Tr 'Delete'}" Click="OnDeleteClick" IsEnabled="{Binding CanEdit}" />
+            <Button Style="{StaticResource Action}" Content="{l:Tr 'Refresh'}" Click="OnRefreshClick" />
+        </StackPanel>
+        <TextBox DockPanel.Dock="Top" Margin="0,0,0,10" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" />
+        <TextBlock DockPanel.Dock="Bottom" Margin="0,10,0,0" TextWrapping="Wrap"
+                   Foreground="{DynamicResource HaictorMutedTextBrush}"
+                   Text="{l:Tr 'To write into a plugin, connect to GitHub (Synchronization tab) with an account that can push to its repository.'}"
+                   Visibility="{Binding HasNoPluginTarget, Converter={StaticResource Visible}}" />
+        <ListView x:Name="List" SelectedItem="{Binding Selected}" MouseDoubleClick="OnEditClick"
+                  ContextMenuOpening="OnListContextMenuOpening">
+            <ListView.ContextMenu>
+                <ContextMenu />
+            </ListView.ContextMenu>
+            <ListView.GroupStyle>
+                <GroupStyle>
+                    <GroupStyle.HeaderTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,8,0,4" />
+                        </DataTemplate>
+                    </GroupStyle.HeaderTemplate>
+                </GroupStyle>
+            </ListView.GroupStyle>
+            <ListView.View>
+                <GridView>
+                    <GridViewColumn Header="{l:Tr 'Command'}" Width="220" DisplayMemberBinding="{Binding Invocation}" />
+                    <GridViewColumn Header="{l:Tr 'Description'}" Width="460">
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Description}" TextWrapping="Wrap" />
+                            </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                    </GridViewColumn>
+                </GridView>
+            </ListView.View>
+        </ListView>
+    </DockPanel>
+</UserControl>

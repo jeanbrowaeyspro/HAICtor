@@ -1,0 +1,46 @@
+<UserControl x:Class="HAICtor.Panels.CommandsPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:HAICtor.Localization">
+    <UserControl.Resources>
+        <ResourceDictionary Source="/HAICtor;component/Chat/ChatResources.xaml" />
+    </UserControl.Resources>
+
+    <Grid>
+        <!-- Appels d'outil de la session affichée, dans l'ordre ; la liste suit la fin tant qu'on n'est pas remonté. -->
+        <ItemsControl x:Name="List" Focusable="False" ItemsSource="{Binding Commands}"
+                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel">
+            <ItemsControl.Template>
+                <ControlTemplate TargetType="ItemsControl">
+                    <ScrollViewer x:Name="Scroller" Focusable="False" CanContentScroll="True" Padding="8,6"
+                                  HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                        <ItemsPresenter />
+                    </ScrollViewer>
+                </ControlTemplate>
+            </ItemsControl.Template>
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <VirtualizingStackPanel />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+        </ItemsControl>
+
+        <TextBlock x:Name="EmptyHint" Margin="12" Text="{l:Tr 'No command in this session.'}">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource MutedWrapText}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding}" Value="{x:Null}">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Commands.Count}" Value="0">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+
+        <Button x:Name="BottomButton" Style="{StaticResource ScrollToBottomButton}" />
+    </Grid>
+</UserControl>

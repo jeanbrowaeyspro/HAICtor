@@ -1,0 +1,123 @@
+using HAICtor.Core.Activity;
+using HAICtor.Core.ClaudeCode;
+using HAICtor.Core.Extensions;
+using HAICtor.Core.Model;
+using HAICtor.Core.Relay;
+using HAICtor.Core.Stats;
+using HAICtor.Core.Transcripts;
+using HAICtor.Core.Usage;
+
+namespace HAICtor.Tests;
+
+/// <summary>
+/// Échantillons de Claude Code relevés sur la version <see cref="ClaudeCodeFormat.ValidatedVersion"/> (dossier
+/// Samples, anonymisés) relus par HAICtor : à rejouer, et à remplacer par de nouveaux relevés, à chaque nouvelle version
+/// de Claude Code (procédure dans RESTE_A_FAIRE.md).
+/// </summary>
+public sealed class ClaudeCodeFormatTests
+{
+    private static string SamplePath(string name) => Path.Combine(AppContext.BaseDirectory, "Samples", name);
+
+    private static string Sample(string name) => File.ReadAllText(SamplePath(name));
+
+    private static TerminalScreen Screen(string name) =>
+        TerminalScreen.Read([.. File.ReadAllLines(SamplePath(name)).Select(line => new ScreenRow(line))]);
+
+    [Fact]
+    public void Terminal_screens_are_read()
+    {
+        var trust = Screen("menu-trust.txt").Choices!;
+        Assert.Equal(["No, exit", "Yes, I trust this folder"], trust.OptionList);
+        Assert.Equal(0, trust.Focused);
+
+        var model = Screen("menu-model.txt").Choices!;
+        Assert.Equal(["Default", "Haiku 5.5 ✔", "Sonnet 5.5"], model.OptionList);
+        Assert.Equal((1, "Select model"), (model.Focused, model.Text));
+
+        var working = Screen("working.txt");
+        Assert.True(working.InputBox);
+        Assert.False(working.Setup);
+
+        // Premier lancement : choix du thème, sans aide de menu, réponse attendue dans le terminal.
+        var theme = Screen("setup-theme.txt");
+        Assert.True(theme.Setup);
+        Assert.True(new SessionActivity { Screen = theme }.AsksInTerminal);
+
+        // Dictée : écoute avec texte sur quatre lignes et niveau du micro, texte final, fin sans parole.
+        Assert.Equal(new DictationScreen("Oh là là, il faut que je parle longtemps là. Ça va durer combien de temps cet essai? 30 secondes, "
+            + "c'est hyper long. Pourquoi tu peux pas générer un texte tout seul toi-même? C'est bizarre de devoir générer un texte moi-même. "
+            + "Comment je vais faire pour générer un texte moi-même? Il faut que je lise quelque chose, je vais lire le texte de solution "
+            + "Twin43 reconnu.sln à la racine et .tsproj ou .hmiproj. Une question", Listening: true, Level: 7),
+            Screen("voice-listening.txt").Dictation);
+        Assert.Equal(new DictationScreen("Je parle. Je m'appelle Jean et je parle à Claude. Où es-tu, Claude? M'entends-tu? Allô, allô? "
+            + "Je suis là. Je parle."), Screen("voice-final.txt").Dictation);
+        Assert.Equal(new DictationScreen("", NoSpeech: true), Screen("voice-nospeech.txt").Dictation);
+    }
+
+    [Fact]
+    public void Command_outputs_are_read()
+    {
+        var connectors = ClaudeExtensions.ParseConnectors(Sample("mcp-list.txt"));
+        Assert.Equal([ConnectorState.Connected, ConnectorState.NeedsAuthentication, ConnectorState.Failed], connectors.Select(c => c.State));
+        Assert.True(connectors[0].IsClaudeAi);
+
+        var plugins = ClaudeExtensions.ParsePlugins(Sample("plugin-list.json"));
+        Assert.Equal([("outils@exemple", true, true), ("docs@exemple", false, false)], plugins.Select(p => (p.Id, p.IsInstalled, p.IsEnabled)));
+        Assert.Equal(("1.0.14", "user", "Notices"), (plugins[0].Version, plugins[0].Scope, plugins[1].Description));
+    }
+
+    [Fact]
+    public void Transcript_status_line_and_account_usage_are_read()
+    {
+        var transcript = new SessionTranscript();
+        foreach (var line in File.ReadLines(SamplePath("transcript.jsonl")))
+            transcript.Apply(line);
+        var snapshot = transcript.Snapshot();
+        Assert.Equal((SessionState.Finished, "claude-opus-5-5", 2L + 3567 + 65889, "auto"),
+            (snapshot.State, snapshot.Model, snapshot.ContextTokens, snapshot.PermissionMode));
+
+        var entries = File.ReadLines(SamplePath("transcript.jsonl")).SelectMany(line => TranscriptEntries.Parse(line, mainConversation: true));
+        Assert.Equal([TranscriptEntryKind.Prompt, TranscriptEntryKind.ToolUse, TranscriptEntryKind.ToolResult, TranscriptEntryKind.Text],
+            entries.Select(entry => entry.Kind).Where(kind => kind != TranscriptEntryKind.Thinking));
+
+        var usage = TranscriptUsageReader.Read(SamplePath("transcript.jsonl"), 0, null, "s");
+        Assert.Equal(2, usage.Records.Count);
+        Assert.Equal((65889L, 3567L, 884L, 408L), (usage.Records[1].Tokens.CacheRead, usage.Records[1].Tokens.CacheWrite1h,
+            usage.Records[1].Tokens.Output, usage.Records[1].Tokens.Thinking));
+
+        var status = StatusLineData.Parse(Sample("statusline.json"))!;
+        Assert.Equal(("Opus 5.5", 45.4, 23.4, 61.5), (status.Model, status.ContextPercent, status.FiveHour?.UsedPercent, status.SevenDay?.UsedPercent));
+
+        var account = AccountUsageClient.Parse(Sample("usage.json"))!;
+        Assert.Equal((2.0, 0.0), (account.FiveHour?.Percent, account.SevenDay?.Percent));
+    }
+
+    [Fact]
+    public void Installed_version_is_compared_with_the_validated_one()
+    {
+        var version = new ClaudeCodeVersion();
+        Assert.False(version.IsNewerThanValidated);
+        version.Set("2.1.0");
+        Assert.False(version.IsNewerThanValidated);
+        version.Set(ClaudeCodeFormat.ValidatedVersion);
+        Assert.False(version.IsNewerThanValidated);
+        version.Set("2.2.1");
+        Assert.True(version.IsNewerThanValidated);
+    }
+
+    [Fact]
+    public void FormatDrift_IsReportedOncePerKind()
+    {
+        var warnings = new List<string>();
+        var drift = new FormatDrift((message, _, _) => warnings.Add(message));
+
+        Assert.True(drift.Report(FunctionFamily.Extensions, "état de connecteur inconnu", "✔ Ready"));
+        Assert.False(drift.Report(FunctionFamily.Extensions, "état de connecteur inconnu", "✔ Ready"));
+        Assert.True(drift.Report(FunctionFamily.Extensions, "état de connecteur inconnu", "Paused"));
+        Assert.True(drift.Report(FunctionFamily.Extensions, "ligne de .jsonl illisible"));
+
+        Assert.Equal(3, warnings.Count);
+        Assert.Contains(ClaudeCodeFormat.ValidatedVersion, warnings[0]);
+        Assert.Contains("✔ Ready", warnings[0]);
+    }
+}

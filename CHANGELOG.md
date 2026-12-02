@@ -1,0 +1,25 @@
+# Modifications de HAICtor
+
+Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (version d'essai) ou `## [X.Y.0]`
+(livraison). Le workflow de publication refuse une étiquette sans rubrique et en reprend le texte comme notes de la
+Release.
+
+## [2.0.0] - 2026-12-02
+
+- HAIC devient HAICtor, publié en dépôt public sous licence MIT. Mise à jour sans jeton depuis les Releases publiques.
+- L'installeur remplace l'ancien HAIC : désinstallation silencieuse, réglages, organisation, sessions et données
+  repris tels quels (dossiers %APPDATA%\HAIC et %LOCALAPPDATA%\HAIC conservés), démarrage avec Windows et icône du
+  bureau reportés.
+- À propos : "Home Artificial Intelligence Cockpit (très rigoureusement organisé)".
+
+## Versions 0.0.6 à 1.7.0 (HAIC, 13/11/2026 au 01/12/2026)
+
+- Client Claude Code en C# / WPF : sessions dans un terminal intégré et un chat, barre latérale en groupes, projets et
+  sessions, tableau de bord, jauges d'usage 5 h et semaine, statistiques de tokens par modèle.
+- Chat : rendu Markdown, Mermaid, blocs de code colorés, images collées, file de messages, recherche (Ctrl+F),
+  plan à valider modifiable, réponses aux autorisations et aux questions, résultats MCP en tableau ou en arbre.
+- Onglet Fichiers (aperçu Markdown, CSV, images, PDF, HTML), éditeur des permissions de Claude Code, commandes
+  personnalisées, extensions (plugins), compactage en arrière-plan, dictée vocale, rappels programmés.
+- Demandes de session venues d'autres logiciels, menu contextuel "Ouvrir une session HAICtor ici" de l'Explorateur,
+  synchronisation des réglages entre postes par un dépôt GitHub privé, dossiers ramenés au profil de chaque poste.
+- Installeur par utilisateur avec .NET 10 téléchargé si besoin, mise à jour intégrée, versions d'essai facultatives.

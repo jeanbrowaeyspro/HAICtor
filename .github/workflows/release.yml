@@ -1,0 +1,135 @@
+# Publication d'une version de HAICtor : pousser une étiquette vX.Y.n (version d'essai, branche essai, Release
+# marquée préversion) ou vX.Y (livraison, branche main).
+# L'étiquette doit correspondre à Versions.props (vX.Y.n -> X.Y.n, vX.Y -> X.Y.0) et CHANGELOG.md doit avoir la
+# rubrique de la version, reprise comme notes de la Release. Compilation, installeur, puis Release GitHub.
+# Pas de tests ici : la suite complète passe sur le poste avant chaque étiquette (RELEASE.md), et les tests qui
+# dépendent du temps échouaient au hasard sur le serveur GitHub, plus lent.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Récupération du code
+        uses: actions/checkout@v5
+
+      # Le SDK .NET 10 de l'image Windows évite son téléchargement (30 s) : installé seulement s'il manque.
+      - name: SDK .NET 10 de l'image
+        id: sdk
+        run: |
+          $sdks = dotnet --list-sdks 2>$null
+          $present = [bool]($sdks | Where-Object { $_ -match '^10\.' })
+          Write-Output "SDK présents :`n$($sdks -join "`n")"
+          "present=$($present.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+
+      - name: Installation du SDK .NET 10
+        if: steps.sdk.outputs.present != 'true'
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Version de l'étiquette
+        id: version
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if ($tag -notmatch '^v(\d+)\.(\d+)(\.(\d+))?$') {
+            throw "Étiquette '$tag' invalide : vX.Y.n (essai) ou vX.Y (livraison) attendu"
+          }
+          $essai = [bool]$Matches[3]
+          if ($essai -and [int]$Matches[4] -eq 0) {
+            throw "Étiquette '$tag' : une version d'essai a un troisième indice non nul, une livraison s'écrit vX.Y"
+          }
+          $version = if ($essai) { $tag.Substring(1) } else { "$($tag.Substring(1)).0" }
+          $props = [xml](Get-Content Versions.props -Raw)
+          $attendue = "$($props.Project.PropertyGroup.HaictorVersion)".Trim()
+          if ($version -ne $attendue) { throw "Étiquette $tag ($version) différente de Versions.props ($attendue)" }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "prerelease=$($essai.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+
+      - name: Notes de version
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+          $notes = @()
+          $dedans = $false
+          $trouvee = $false
+          foreach ($ligne in Get-Content CHANGELOG.md -Encoding utf8) {
+            if ($ligne -match '^##\s') {
+              if ($dedans) { break }
+              $dedans = $ligne -match ('^##\s+\[?v?' + [regex]::Escape($version) + '\]?(\s|$)')
+              $trouvee = $trouvee -or $dedans
+              continue
+            }
+            if ($dedans) { $notes += $ligne }
+          }
+          if (-not $trouvee) { throw "Rubrique $version absente de CHANGELOG.md" }
+          $texte = ($notes -join "`n").Trim()
+          if (-not $texte) { throw "Rubrique $version de CHANGELOG.md vide" }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Set-Content dist/notes.md $texte -Encoding utf8
+
+      - name: Publication de HAICtor (dépôt de mise à jour injecté)
+        run: |
+          # Lu par HAICtor.csproj comme propriété MSBuild (variable d'environnement).
+          $env:HAICTOR_UPDATE_REPOSITORY = "${{ github.repository }}"
+          # Version lue dans Versions.props (vérifiée plus haut contre l'étiquette).
+          dotnet publish src/HAICtor/HAICtor.csproj -c Release -r win-x64 --self-contained false `
+            -p:PublishSingleFile=true -p:DebugType=none `
+            -p:IncludeSourceRevisionInInformationalVersion=false `
+            -o publish
+
+      # Relais appelé par Claude Code à chaque hook et barre d'état : natif (AOT) pour démarrer vite.
+      - name: Publication du relais HAICtor.Relay (natif)
+        run: |
+          dotnet publish src/HAICtor.Relay/HAICtor.Relay.csproj -c Release -r win-x64 `
+            -p:PublishAot=true -p:DebugType=none `
+            -p:IncludeSourceRevisionInInformationalVersion=false `
+            -o publish
+          if (-not (Test-Path publish/HAICtor.Relay.exe)) { throw "HAICtor.Relay.exe absent de la publication" }
+          if (Test-Path publish/HAICtor.Relay.dll) { throw "HAICtor.Relay.exe n'est pas natif : vérifier PublishAot" }
+
+      - name: Vérification de l'injection du dépôt
+        run: |
+          $octets = [IO.File]::ReadAllBytes("publish/HAICtor.exe")
+          $texte = [Text.Encoding]::UTF8.GetString($octets)
+          if (-not $texte.Contains("HaictorUpdateRepository")) {
+            throw "Dépôt de mise à jour absent de HAICtor.exe : vérifier l'AssemblyMetadata de HAICtor.csproj"
+          }
+
+      - name: Inno Setup
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe introuvable" }
+          "ISCC=$iscc" >> $env:GITHUB_ENV
+
+      - name: Compilation de l'installeur
+        run: |
+          & $env:ISCC /Q `
+            "/DAppVersion=${{ steps.version.outputs.version }}" `
+            "/DSourceDir=$PWD\publish" `
+            "/DOutputDir=$PWD\dist\installer" `
+            installer/HAICtor.iss
+          if ($LASTEXITCODE -ne 0) { throw "Échec de la compilation de l'installeur" }
+
+      - name: Création de la GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $fichier = "dist/installer/HAICtor-Setup-${{ steps.version.outputs.version }}.exe"
+          $options = @("--title", "HAICtor ${{ steps.version.outputs.version }}", "--notes-file", "dist/notes.md", "--verify-tag")
+          if ("${{ steps.version.outputs.prerelease }}" -eq "true") { $options += "--prerelease" }
+          gh release create "${{ github.ref_name }}" $fichier @options
+          if ($LASTEXITCODE -ne 0) { throw "Échec de la création de la release" }

@@ -1,0 +1,88 @@
+# Cahier des charges : sessions demandées par un autre logiciel
+
+## Objet
+
+Permettre à un autre logiciel (premier usage : TwinCATPlus, bouton Claude dans TwinCAT) de demander à HAICtor l'ouverture d'une session dans un dossier, et de recevoir en retour "session démarrée". Le logiciel demandeur peut tourner sur le même Windows ou dans une machine virtuelle qui voit le disque du poste.
+
+## Principes retenus
+
+- HAICtor reste générique : aucune connaissance de TwinCAT ni d'un logiciel particulier.
+- Les serveurs MCP du demandeur sont déclarés par lui dans le `.mcp.json` du dossier, chargé par Claude Code comme dans toute session. HAICtor ne lance aucun programme désigné par la demande (Jean, 2026-11-20 : fonction aussi compatible avec Claude Code de base).
+- Échanges par fichiers, sans réseau : `<guid>.json` écrit en `.tmp` puis renommé, `<guid>.encours` à la prise, `<guid>.reponse.json` pour la réponse (même format que le canal TwinCATPlus / extension).
+- Une nouvelle session à chaque demande `OpenSession`, même si le projet a déjà des sessions. Le demandeur décide de fermer l'ancienne par `CloseSession` (Jean, 2026-11-20).
+- Projet inconnu : créé dans le groupe du projet classé le plus proche au-dessus de son dossier (un dossier `Claude` compte pour son parent), sinon dans "Non classées", comme pour les sessions venues de l'application Claude (Jean, 2026-11-20).
+- Partie TwinCAT (bouton, serveur MCP, outils) : `TwinCATPlus\CDC\CDC_Claude_TwinCAT.md`.
+
+## Existant
+
+- Lancement : `ClaudeCommandBuilder` (HAICtor.Terminal/Claude) ajoute `--settings` (`ClaudeSessionSettings`, barre d'état et hooks), Remote Control selon le réglage des nouvelles sessions.
+- Rangement des sessions de l'application Claude par dossier, sans tenir compte de la casse, sinon "Non classées" (`ClaudeAppSync`).
+- Notifications Windows : `HAICtor/Notifications` (sessions en attente, rappels). La fenêtre n'est jamais mise au premier plan.
+- Aucune ouverture de session demandée de l'extérieur aujourd'hui.
+
+## Dossier d'échange
+
+- `%LOCALAPPDATA%\HAIC\Echanges\Sessions`, créé au démarrage de HAICtor. Seuls les fichiers `*.json` y sont lus comme demandes.
+- Lecture chaque seconde (pas de FileSystemWatcher, peu fiable sur un dossier partagé VirtualBox).
+- Signe de vie : `Sessions\haic.vivant` (date, version) récrit toutes les 5 s tant que HAICtor tourne et que le réglage d'acceptation est coché, supprimé à la fermeture. Le demandeur sait ainsi si HAICtor peut répondre avant d'écrire une demande.
+
+## Demande et réponse
+
+- Demande `OpenSession` : `folder`, `title` (facultatif), `prompt` (facultatif), `origin` (nom du logiciel), `machine`, `exchange` (facultatif, voir Correspondance des chemins).
+- `prompt` : premier message envoyé à Claude Code dès qu'il accepte la saisie. Sans `title`, la session prend le titre que Claude lui donne (Jean, 2026-11-20).
+- Demande `CloseSession` : `sessionId` (rendu par `OpenSession`), sinon `folder` (avec `exchange` facultatif) (sessions actives du dossier ouvertes à la demande de ce même `origin`). Session fermée comme par l'utilisateur (Claude Code arrêté, session gardée dans l'arbre pour reprise). Aucune session à fermer : `ok` avec `closed` = 0.
+- Demande de plus de 30 s à la lecture (HAICtor fermé entre-temps) : supprimée, aucune session, aucune réponse.
+- Réponse : `ok`, `message`, `sessionId`, `title` (`OpenSession`) ou `closed` (`CloseSession`, nombre de sessions fermées).
+- Refus, avec message clair dans `message` :
+  - réglage d'acceptation décoché : aucune demande lue, aucune réponse, pas de signe de vie (le demandeur sait que HAICtor ne répondra pas)
+  - action inconnue ou demande illisible
+  - dossier introuvable sur le poste après correspondance : "Dossier introuvable sur ce poste : <chemin demandé> -> <chemin traduit> (projet sur un disque de la machine virtuelle ?)" (un seul chemin quand il n'a pas été traduit)
+
+## Correspondance des chemins
+
+Aucun réglage : la correspondance est déduite de chaque demande (`OpenSession` comme `CloseSession`).
+
+- Champ facultatif `exchange` : chemin complet du dossier des demandes (le dossier `Sessions` où le fichier est déposé) tel que le demandeur le voit, ex. `Z:\Users\jeanb\AppData\Local\HAIC\Echanges\Sessions`.
+- HAICtor connaît le vrai chemin de ce même dossier, celui qu'il surveille (ex. `C:\Users\jeanb\AppData\Local\HAIC\Echanges\Sessions`).
+- Déduction : retrait de la plus longue fin commune par segments (casse ignorée, `\` et `/` équivalents) des deux chemins. Restent la racine côté demandeur (ex. `Z:\`, `\\VBOXSVR\C_DRIVE\`) et la racine locale (ex. `C:\`).
+- Si `folder` commence par la racine du demandeur (coupure sur un séparateur), cette racine est remplacée par la racine locale.
+- Dossier qui existe tel quel sur le poste : gardé tel quel (poste unique, chemins identiques).
+- Sans `exchange`, ou `folder` hors de la racine du demandeur : dossier gardé tel quel.
+- Ancien réglage `path_mappings` de settings.json : ignoré à la lecture, supprimé à la prochaine écriture.
+
+## Session lancée
+
+- Projet trouvé par son dossier, sinon créé avec son environnement dans le groupe du projet classé le plus proche au-dessus, sinon dans "Non classées".
+- Nouvelle session dans le premier environnement du projet, réglage des nouvelles sessions (Remote Control compris), `--settings` comme d'habitude.
+- `.mcp.json` du dossier : chargé par Claude Code, qui demande l'accord à la première session (question affichée dans le terminal de HAICtor comme les autres).
+- Retour : notification Windows "Claude démarré pour <projet> (demandé depuis <machine>)", session sélectionnée dans l'arbre, fenêtre jamais mise au premier plan. Ligne au journal avec le logiciel demandeur.
+
+## Paramètres
+
+- Case "Accepter les demandes de session d'autres logiciels", cochée par défaut.
+
+## Sécurités conservées et risques
+
+- Une demande écrite depuis une VM ne fait qu'ouvrir une session dans un dossier existant du poste. Les serveurs MCP du dossier restent soumis à l'accord de Claude Code.
+- Aucun changement des sessions existantes ni de la configuration de Claude Code de l'utilisateur.
+- Demande traitée une seule fois (`.encours`), même avec plusieurs HAICtor ouverts sur des sessions Windows différentes.
+
+## Modifications prévues
+
+- `HAICtor.Core` : lecture des demandes, correspondance des chemins déduite de `exchange` (`PathTranslation`), écriture des réponses, testables sans interface (horloge injectée).
+- `AppSettings` et fenêtre des Paramètres : case seule.
+- Notifications : message "Claude démarré".
+- Fermeture d'une session sur demande (même chemin que la fermeture par l'utilisateur), signe de vie `haic.vivant`.
+
+## Décisions et questions ouvertes
+
+### Décisions prises
+
+- Fonction générique, demandes par fichiers, dossier `%LOCALAPPDATA%\HAIC\Echanges` (Jean, 2026-11-20, solution retenue dans `CDC_Claude_TwinCAT.md`).
+- Nouvelle session à chaque demande d'ouverture, fermeture sur demande `CloseSession` (Jean, 2026-11-20 : bouton Claude de TwinCAT "Redémarrer / Arrêter la session").
+- Signe de vie de HAICtor dans le dossier d'échange (Jean, 2026-11-20 : bouton Claude barré quand HAICtor est absent).
+- Projet inconnu créé dans le groupe du projet classé le plus proche au-dessus, sinon dans "Non classées" (Jean, 2026-11-20).
+- Premier message `prompt` dans `OpenSession`, session nommée par Claude quand `title` est vide (Jean, 2026-11-20 : bouton Claude de TwinCAT, fenêtre du premier message).
+- Serveurs MCP déclarés dans le `.mcp.json` du dossier, plus d'option `--mcp-config` ni de programme lancé sur demande (Jean, 2026-11-20 : compatibilité avec Claude Code de base).
+
+Questions ouvertes : aucune

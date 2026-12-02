@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Texte structuré CEI 61131-3 (CODESYS, TwinCAT) : noms de couleurs = catégories de CodeHighlighter. -->
+<SyntaxDefinition name="ST" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <Color name="Comment" />
+  <Color name="String" />
+  <Color name="Number" />
+  <Color name="Keyword" />
+  <Color name="Type" />
+  <Color name="Attribute" />
+
+  <RuleSet ignoreCase="true">
+    <Span color="Comment" multiline="true">
+      <Begin>\(\*</Begin>
+      <End>\*\)</End>
+    </Span>
+    <Span color="Comment">
+      <Begin>//</Begin>
+    </Span>
+    <Span color="Attribute" multiline="true">
+      <Begin>\{</Begin>
+      <End>\}</End>
+    </Span>
+    <Span color="String">
+      <Begin>'</Begin>
+      <End>'</End>
+      <RuleSet>
+        <Span begin="\$" end="." />
+      </RuleSet>
+    </Span>
+    <Span color="String">
+      <Begin>"</Begin>
+      <End>"</End>
+      <RuleSet>
+        <Span begin="\$" end="." />
+      </RuleSet>
+    </Span>
+
+    <!-- Littéraux typés et bases : T#5s, TIME#1h, DT#..., 16#FF, INT#3, 2#1010_0101 -->
+    <Rule color="Number">\b(?:T|TIME|LTIME|D|DATE|TOD|TIME_OF_DAY|DT|DATE_AND_TIME)\#[\w:.\-]+</Rule>
+    <Rule color="Number">\b(?:\w+\#)?(?:2|8|16)\#[0-9A-F_]+\b</Rule>
+    <Rule color="Number">\b\d[\d_]*(?:\.\d[\d_]*)?(?:E[+\-]?\d+)?\b</Rule>
+
+    <Keywords color="Number">
+      <Word>TRUE</Word>
+      <Word>FALSE</Word>
+    </Keywords>
+
+    <Keywords color="Type">
+      <Word>BOOL</Word><Word>BIT</Word><Word>BYTE</Word><Word>WORD</Word><Word>DWORD</Word><Word>LWORD</Word>
+      <Word>SINT</Word><Word>INT</Word><Word>DINT</Word><Word>LINT</Word>
+      <Word>USINT</Word><Word>UINT</Word><Word>UDINT</Word><Word>ULINT</Word>
+      <Word>REAL</Word><Word>LREAL</Word><Word>TIME</Word><Word>LTIME</Word><Word>DATE</Word>
+      <Word>TIME_OF_DAY</Word><Word>TOD</Word><Word>DATE_AND_TIME</Word><Word>DT</Word>
+      <Word>STRING</Word><Word>WSTRING</Word><Word>ANY</Word><Word>ANY_NUM</Word><Word>ANY_INT</Word><Word>ANY_REAL</Word>
+      <Word>__XWORD</Word><Word>__UXINT</Word><Word>__XINT</Word><Word>XWORD</Word><Word>UXINT</Word><Word>XINT</Word>
+    </Keywords>
+
+    <Keywords color="Keyword">
+      <Word>PROGRAM</Word><Word>END_PROGRAM</Word><Word>FUNCTION_BLOCK</Word><Word>END_FUNCTION_BLOCK</Word>
+      <Word>FUNCTION</Word><Word>END_FUNCTION</Word><Word>METHOD</Word><Word>END_METHOD</Word>
+      <Word>PROPERTY</Word><Word>END_PROPERTY</Word><Word>INTERFACE</Word><Word>END_INTERFACE</Word>
+      <Word>ACTION</Word><Word>END_ACTION</Word><Word>TYPE</Word><Word>END_TYPE</Word>
+      <Word>STRUCT</Word><Word>END_STRUCT</Word><Word>UNION</Word><Word>END_UNION</Word>
+      <Word>VAR</Word><Word>VAR_INPUT</Word><Word>VAR_OUTPUT</Word><Word>VAR_IN_OUT</Word><Word>VAR_GLOBAL</Word>
+      <Word>VAR_TEMP</Word><Word>VAR_STAT</Word><Word>VAR_INST</Word><Word>VAR_CONFIG</Word><Word>VAR_EXTERNAL</Word>
+      <Word>END_VAR</Word><Word>CONSTANT</Word><Word>RETAIN</Word><Word>PERSISTENT</Word>
+      <Word>IF</Word><Word>THEN</Word><Word>ELSIF</Word><Word>ELSE</Word><Word>END_IF</Word>
+      <Word>CASE</Word><Word>OF</Word><Word>END_CASE</Word>
+      <Word>FOR</Word><Word>TO</Word><Word>BY</Word><Word>DO</Word><Word>END_FOR</Word>
+      <Word>WHILE</Word><Word>END_WHILE</Word><Word>REPEAT</Word><Word>UNTIL</Word><Word>END_REPEAT</Word>
+      <Word>EXIT</Word><Word>CONTINUE</Word><Word>RETURN</Word><Word>JMP</Word>
+      <Word>AND</Word><Word>OR</Word><Word>XOR</Word><Word>NOT</Word><Word>MOD</Word><Word>AND_THEN</Word><Word>OR_ELSE</Word>
+      <Word>EXTENDS</Word><Word>IMPLEMENTS</Word><Word>ABSTRACT</Word><Word>FINAL</Word>
+      <Word>PUBLIC</Word><Word>PRIVATE</Word><Word>PROTECTED</Word><Word>INTERNAL</Word>
+      <Word>THIS</Word><Word>SUPER</Word><Word>ARRAY</Word><Word>POINTER</Word><Word>REFERENCE</Word><Word>AT</Word>
+      <Word>REF</Word><Word>ADR</Word><Word>SIZEOF</Word><Word>__NEW</Word><Word>__DELETE</Word><Word>__ISVALIDREF</Word>
+    </Keywords>
+  </RuleSet>
+</SyntaxDefinition>

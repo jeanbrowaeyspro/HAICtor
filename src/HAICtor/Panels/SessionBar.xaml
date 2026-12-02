@@ -1,0 +1,111 @@
+<UserControl x:Class="HAICtor.Panels.SessionBar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:HAICtor.Localization"
+             Background="{DynamicResource HaictorPanelBrush}"
+             BorderBrush="{DynamicResource HaictorBorderBrush}" BorderThickness="0,1,0,0">
+    <UserControl.Resources>
+        <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="/HAICtor;component/Sidebar/StateDot.xaml" />
+        </ResourceDictionary.MergedDictionaries>
+        <!-- Libellé d'un choix, traduit et retraduit au changement de langue. -->
+        <DataTemplate x:Key="ChoiceTemplate">
+            <TextBlock Text="{l:TrData Label}">
+            </TextBlock>
+        </DataTemplate>
+
+        <Style x:Key="ChoiceBox" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+            <Setter Property="ItemTemplate" Value="{StaticResource ChoiceTemplate}" />
+            <Setter Property="SelectedValuePath" Value="Value" />
+            <Setter Property="MinWidth" Value="140" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <DockPanel x:Name="Root" Margin="8,4" Visibility="{Binding IsVisible, Converter={StaticResource Visible}}">
+        <!-- Claude Code pas connecté ou connexion expirée. -->
+        <DockPanel x:Name="LoginBanner" DockPanel.Dock="Top" Margin="0,0,0,4"
+                   Visibility="{Binding Current.LoginRequired, Converter={StaticResource Visible}, FallbackValue=Collapsed}">
+            <Button x:Name="LoginButton" DockPanel.Dock="Right" Content="{l:Tr 'Connect'}" Padding="12,2"
+                    Margin="8,0,0,0" VerticalAlignment="Center" Command="{Binding Current.LoginCommand}"
+                    Style="{DynamicResource AccentButtonStyle}" />
+            <TextBlock x:Name="LoginMessage" Text="{l:Tr 'Claude Code is not connected to your account, or the connection has expired.'}"
+                       VerticalAlignment="Center" TextWrapping="Wrap" />
+        </DockPanel>
+
+        <!-- Projet passé sur un autre dossier : la session y sera déplacée à la prochaine pause de Claude. -->
+        <DockPanel x:Name="PendingMoveBanner" DockPanel.Dock="Top" Margin="0,0,0,4"
+                   Visibility="{Binding Current.HasPendingMove, Converter={StaticResource Visible}, FallbackValue=Collapsed}">
+            <Button x:Name="MoveNowButton" DockPanel.Dock="Right" Content="{l:Tr 'Move now'}" Padding="12,2"
+                    Margin="8,0,0,0" VerticalAlignment="Center" Command="{Binding Current.MoveNowCommand}" />
+            <TextBlock x:Name="PendingMoveMessage" Text="{Binding Current.PendingMoveMessage}"
+                       VerticalAlignment="Center" TextWrapping="Wrap" />
+        </DockPanel>
+
+        <!-- Compactage en arrière-plan : seul un échec s'affiche. -->
+        <DockPanel x:Name="CompactionBanner" DockPanel.Dock="Top" Margin="0,0,0,4" DataContext="{Binding Current.Compaction}"
+                   Visibility="{Binding IsBannerVisible, Converter={StaticResource Visible}, FallbackValue=Collapsed}">
+            <Button x:Name="CompactionDismissButton" DockPanel.Dock="Right" Content="{l:Tr 'Dismiss'}" Padding="12,2"
+                    Margin="8,0,0,0" VerticalAlignment="Center" Command="{Binding DismissCommand}" />
+            <TextBlock x:Name="CompactionMessage" Text="{Binding Message}" VerticalAlignment="Center" TextWrapping="Wrap" />
+        </DockPanel>
+
+        <!-- Pastille en haut à droite du bouton : verte pulsée pendant le résumé, bleue résumé prêt (le bouton fait alors la bascule). -->
+        <Grid DockPanel.Dock="Right" VerticalAlignment="Center">
+            <Button x:Name="CompactButton" Content="{l:Tr 'Compact'}" Padding="12,4"
+                    Command="{Binding Current.CompactCommand}"
+                    IsEnabled="{Binding Current.CanCompact, FallbackValue=True}"
+                    ToolTip="{l:Tr 'Summarize the conversation in the background to free up context'}" />
+            <Ellipse x:Name="CompactionDot" Style="{StaticResource StateDot}" HorizontalAlignment="Right"
+                     VerticalAlignment="Top" Margin="0,-3,-3,0" IsHitTestVisible="False"
+                     Tag="{Binding Current.CompactionDot, FallbackValue={x:Null}}" />
+        </Grid>
+
+        <!-- Contexte de la session : texte, jauge dessous à la même largeur, contre le bouton Compacter. -->
+        <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,8,0">
+            <TextBlock x:Name="ContextLabel" Text="{Binding ContextText}" MinWidth="90" TextAlignment="Center"
+                       Foreground="{DynamicResource HaictorMutedTextBrush}" />
+            <ProgressBar x:Name="ContextGauge" Height="4" Margin="0,3,0,0" Minimum="0" Maximum="100"
+                         Value="{Binding Current.ContextPercent, Mode=OneWay, TargetNullValue=0, FallbackValue=0}"
+                         Foreground="{DynamicResource HaictorStateRunningBrush}"
+                         Background="{DynamicResource HaictorBorderBrush}" BorderThickness="0" />
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal">
+            <!-- Dernière activité : largeur fixe pour que les listes ne bougent ni d'une session à l'autre ni avec le temps. -->
+            <StackPanel Width="190" Margin="0,0,8,0" VerticalAlignment="Center">
+                <TextBlock Text="{l:Tr 'Last activity:'}" Foreground="{DynamicResource HaictorMutedTextBrush}" />
+                <TextBlock x:Name="ActivityLabel" Text="{Binding ActivityText}" TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource HaictorMutedTextBrush}" />
+            </StackPanel>
+            <ComboBox x:Name="PermissionModeBox" Style="{StaticResource ChoiceBox}" MinWidth="190"
+                      ItemsSource="{Binding PermissionModes}" SelectedValue="{Binding Current.PermissionMode}"
+                      ToolTip="{l:Tr 'Permission mode'}" />
+            <ComboBox x:Name="ModelBox" Style="{StaticResource ChoiceBox}"
+                      ItemsSource="{Binding Models}" SelectedValue="{Binding Current.Model}"
+                      ToolTip="{l:Tr 'Model'}" />
+            <ComboBox x:Name="EffortBox" Style="{StaticResource ChoiceBox}"
+                      ItemsSource="{Binding Efforts}" SelectedValue="{Binding Current.Effort}"
+                      ToolTip="{l:Tr 'Effort'}" />
+            <!-- Bascule chat / terminal brut de la session affichée (aussi Ctrl+Maj+T). -->
+            <Button x:Name="ViewSwitchButton" Padding="12,4" VerticalAlignment="Center" Command="{Binding Chat.ToggleViewCommand}"
+                    IsEnabled="{Binding CanToggleView}">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                        <Setter Property="Content" Value="{l:Tr 'Show terminal'}" />
+                        <Setter Property="ToolTip" Value="{l:Tr 'Show the raw terminal of Claude Code (Ctrl+Shift+T)'}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Chat.IsTerminalShown}" Value="True">
+                                <Setter Property="Content" Value="{l:Tr 'Show chat'}" />
+                                <Setter Property="ToolTip" Value="{l:Tr 'Back to the chat (Ctrl+Shift+T)'}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
+        </StackPanel>
+    </DockPanel>
+</UserControl>

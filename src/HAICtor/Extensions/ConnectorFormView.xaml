@@ -1,0 +1,40 @@
+<UserControl x:Class="HAICtor.Extensions.ConnectorFormView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:HAICtor.Localization"
+             Width="460">
+    <UserControl.Resources>
+        <Style x:Key="Label" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,10,12,0" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Style="{StaticResource Label}" Text="{l:Tr 'Name'}" />
+        <TextBox x:Name="NameBox" Grid.Column="1" Margin="0,10,0,0" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+
+        <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="{l:Tr 'Type'}" />
+        <ComboBox Grid.Row="1" Grid.Column="1" Margin="0,10,0,0" HorizontalAlignment="Left" MinWidth="200"
+                  ItemsSource="{Binding Transports}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                  SelectedValue="{Binding Transport}" />
+
+        <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="{Binding TargetLabel}" />
+        <TextBox Grid.Row="2" Grid.Column="1" Margin="0,10,0,0" Text="{Binding Target, UpdateSourceTrigger=PropertyChanged}" />
+
+        <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Margin="0,12,0,0" TextWrapping="Wrap"
+                   Foreground="{DynamicResource HaictorMutedTextBrush}"
+                   Text="{l:Tr 'Added for all your projects. A connector that asks for a sign-in is authenticated with /mcp in a session.'}" />
+    </Grid>
+</UserControl>

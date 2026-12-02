@@ -1,0 +1,5 @@
+Checking MCP server health...
+
+claude.ai ClickUp: https://mcp.clickup.com/mcp - ✔ Connected
+claude.ai Gmail: https://gmail.mcp.claude.com/mcp - ! Needs authentication
+local-docs: npx -y docs-server --port 3000 - ✘ Failed to connect

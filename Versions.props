@@ -1,0 +1,12 @@
+<Project>
+  <!--
+    Numéro de version de HAICtor, source unique : exe, relais, installeur et étiquette GitHub.
+    - Version d'essai : X.Y.n (n > 0), étiquette vX.Y.n poussée depuis la branche essai, Release en préversion.
+    - Livraison : X.Y.0, étiquette vX.Y poussée depuis la branche main, Release normale.
+    Le workflow de publication refuse une étiquette différente de ce numéro.
+    Le numéro monte dès la première modification après une publication, une seule fois.
+  -->
+  <PropertyGroup>
+    <HaictorVersion>2.0.0</HaictorVersion>
+  </PropertyGroup>
+</Project>

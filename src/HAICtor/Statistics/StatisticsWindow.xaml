@@ -1,0 +1,169 @@
+<Window x:Class="HAICtor.Statistics.StatisticsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:HAICtor.Localization"
+        xmlns:s="clr-namespace:HAICtor.Statistics"
+        xmlns:stats="clr-namespace:HAICtor.Core.Stats;assembly=HAICtor.Core"
+        Title="{l:Tr 'Statistics'}" Width="980" Height="820" MinWidth="640" MinHeight="420"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource ApplicationBackgroundBrush}"
+        Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/HAICtor;component/Chat/ChatResources.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <Style x:Key="SpacedSectionTitle" TargetType="TextBlock" BasedOn="{StaticResource SectionTitle}">
+                <Setter Property="FontSize" Value="15" />
+                <Setter Property="Margin" Value="0,24,0,8" />
+            </Style>
+
+            <!-- Pastille de légende : carré de la couleur de la série, le nom à côté reste à la couleur du texte. -->
+            <Style x:Key="LegendSwatch" TargetType="Border">
+                <Setter Property="Width" Value="12" />
+                <Setter Property="Height" Value="12" />
+                <Setter Property="CornerRadius" Value="3" />
+                <Setter Property="Margin" Value="0,0,6,0" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+
+            <Style TargetType="ListView" BasedOn="{StaticResource {x:Type ListView}}">
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+                <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+            </Style>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <DockPanel Background="{DynamicResource ApplicationBackgroundBrush}">
+        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="24,0,24,24">
+                <!-- Jauge 5 h : durée propre, 1, 3 ou 7 jours. -->
+                <DockPanel Margin="0,16,0,8">
+                    <TextBlock Text="{l:Tr '5 h gauge'}" Style="{StaticResource SpacedSectionTitle}" Margin="0,0,24,0" VerticalAlignment="Center" />
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <RadioButton x:Name="FiveHourDay1" Content="{l:Tr '1 day'}" GroupName="FiveHourSpan" Margin="0,0,16,0" Checked="OnFiveHourSpanChecked" Tag="1" />
+                        <RadioButton x:Name="FiveHourDay3" Content="{l:Tr '3 days'}" GroupName="FiveHourSpan" Margin="0,0,16,0" Checked="OnFiveHourSpanChecked" Tag="3" />
+                        <RadioButton x:Name="FiveHourDay7" Content="{l:Tr '7 days'}" GroupName="FiveHourSpan" Checked="OnFiveHourSpanChecked" Tag="7" IsChecked="True" />
+                    </StackPanel>
+                </DockPanel>
+                <s:GaugeChart x:Name="FiveHourChart" Height="200" SeriesIndex="0" />
+                <TextBlock x:Name="FiveHourNote" Text="{l:Tr 'Dashed: estimated from the usage of the Claude Code sessions.'}"
+                           Style="{StaticResource MutedSmallText}" HorizontalAlignment="Right" Margin="0,4,0,0" Visibility="Collapsed" />
+
+                <!-- Période : commande tout ce qui suit (jauge semaine, jetons par modèle, détail). -->
+                <Border Margin="0,24,0,0" Padding="0,12" BorderThickness="0,1" BorderBrush="{DynamicResource HaictorBorderBrush}">
+                    <DockPanel>
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                            <RadioButton x:Name="DayButton" Content="{l:Tr '30 days'}" GroupName="Period" Margin="0,0,16,0" Checked="OnPeriodChecked" Tag="{x:Static stats:StatsPeriod.Day}" />
+                            <RadioButton x:Name="WeekButton" Content="{l:Tr '12 weeks'}" GroupName="Period" Margin="0,0,16,0" Checked="OnPeriodChecked" Tag="{x:Static stats:StatsPeriod.Week}" />
+                            <RadioButton x:Name="MonthButton" Content="{l:Tr '12 months'}" GroupName="Period" Checked="OnPeriodChecked" Tag="{x:Static stats:StatsPeriod.Month}" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding TotalText}" Style="{StaticResource MutedSmallText}" VerticalAlignment="Center"
+                                   HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" Margin="16,0,0,0" />
+                    </DockPanel>
+                </Border>
+                <TextBlock x:Name="EmptyHint" Text="{l:Tr 'No statistics for this period yet. The history is read in the background.'}"
+                           Style="{StaticResource MutedSmallText}" Margin="0,24,0,0" TextWrapping="Wrap" />
+
+                <!-- Jauge semaine : suit la période, 4 semaines au moins. -->
+                <TextBlock Text="{l:Tr 'Week gauge'}" Style="{StaticResource SpacedSectionTitle}" />
+                <s:GaugeChart x:Name="WeekChart" Height="200" SeriesIndex="1" ShowResets="True" />
+                <TextBlock x:Name="WeekNote" Text="{l:Tr 'Dashed: estimated from the usage of the Claude Code sessions.'}"
+                           Style="{StaticResource MutedSmallText}" HorizontalAlignment="Right" Margin="0,4,0,0" Visibility="Collapsed" />
+
+                <!-- Jetons par modèle -->
+                <TextBlock Text="{l:Tr 'Equivalent tokens by model'}" Style="{StaticResource SpacedSectionTitle}" />
+                <ItemsControl x:Name="Legend" Margin="0,0,0,8">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,16,0">
+                                <Border Style="{StaticResource LegendSwatch}" Background="{Binding Brush}" />
+                                <TextBlock Text="{Binding Name}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <s:StackedBarChart x:Name="BarChart" Height="260" Report="{Binding Report}" />
+
+                <!-- Détail, replié par défaut. -->
+                <Expander x:Name="DetailsExpander" Header="{l:Tr 'Details'}" IsExpanded="False" Margin="0,24,0,0">
+                <StackPanel>
+                <!-- Arborescence -->
+                <TextBlock Text="{l:Tr 'By group, project and environment'}" Style="{StaticResource SpacedSectionTitle}" />
+                <ListView ItemsSource="{Binding Tree}">
+                    <ListView.View>
+                        <GridView>
+                            <GridViewColumn Header="{l:Tr 'Name'}" Width="420">
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Name}" Margin="{Binding Indent, Converter={x:Static s:IndentConverter.Instance}}"
+                                                   TextTrimming="CharacterEllipsis">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsTop}" Value="True">
+                                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
+                            <s:NumberColumn Header="{l:Tr 'Tokens'}" Width="110" Path="Tokens" />
+                            <s:NumberColumn Header="{l:Tr 'Equivalent'}" Width="110" Path="Weighted" />
+                            <s:NumberColumn Header="{l:Tr 'API value'}" Width="110" Path="Cost" />
+                        </GridView>
+                    </ListView.View>
+                </ListView>
+
+                <!-- Modèle et effort -->
+                <TextBlock Text="{l:Tr 'Model and effort'}" Style="{StaticResource SpacedSectionTitle}" />
+                <ListView ItemsSource="{Binding Efforts}">
+                    <ListView.View>
+                        <GridView>
+                            <GridViewColumn Header="{l:Tr 'Model'}" Width="180" DisplayMemberBinding="{Binding Model}" />
+                            <GridViewColumn Header="{l:Tr 'Effort'}" Width="110" DisplayMemberBinding="{Binding Effort}" />
+                            <s:NumberColumn Header="{l:Tr 'Tokens'}" Width="110" Path="Tokens" />
+                            <s:NumberColumn Header="{l:Tr 'Responses'}" Width="110" Path="Responses" />
+                            <s:NumberColumn Header="{l:Tr 'Output per response'}" Width="160" Path="OutputPerResponse" />
+                        </GridView>
+                    </ListView.View>
+                </ListView>
+
+                <!-- Sessions les plus lourdes -->
+                <TextBlock Text="{l:Tr 'Heaviest sessions'}" Style="{StaticResource SpacedSectionTitle}" />
+                <TextBlock Text="{l:Tr 'Double-click a session to open it in HAICtor.'}" Style="{StaticResource MutedSmallText}" Margin="0,-4,0,8" />
+                <ListView x:Name="SessionList" ItemsSource="{Binding Sessions}" MouseDoubleClick="OnSessionDoubleClick">
+                    <ListView.View>
+                        <GridView>
+                            <GridViewColumn Header="{l:Tr 'Session'}" Width="260">
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" /></DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
+                            <GridViewColumn Header="{l:Tr 'Place'}" Width="260">
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate><TextBlock Text="{Binding Place}" Style="{StaticResource MutedSmallText}" TextTrimming="CharacterEllipsis" /></DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
+                            <s:NumberColumn Header="{l:Tr 'Equivalent'}" Width="110" Path="Weighted" />
+                            <s:NumberColumn Header="{l:Tr 'API value'}" Width="110" Path="Cost" />
+                        </GridView>
+                    </ListView.View>
+                </ListView>
+                </StackPanel>
+                </Expander>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

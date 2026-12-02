@@ -1,0 +1,61 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <Import Project="..\..\Versions.props" />
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>HAICtor</AssemblyName>
+    <RootNamespace>HAICtor</RootNamespace>
+    <Product>HAICtor</Product>
+    <Description>Home Artificial Intelligence Cockpit</Description>
+    <Version>$(HaictorVersion)</Version>
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+    <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
+    <ApplicationIcon>Ressources\HAICtor.ico</ApplicationIcon>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>false</TieredPGO>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Ressources\HAICtor.ico" />
+    <None Remove="Ressources\make_icon.py" />
+    <None Remove="Ressources\make_bell.py" />
+    <EmbeddedResource Include="Ressources\bell.wav" LogicalName="HAICtor.bell.wav" />
+    <EmbeddedResource Include="Ressources\Highlighting\*.xshd" LogicalName="HAICtor.Highlighting.%(Filename).xshd" />
+    <Content Include="Ressources\prerequisites.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <Content Include="Ressources\Preview\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(HAICTOR_UPDATE_REPOSITORY)' != ''">
+    <AssemblyMetadata Include="HaictorUpdateRepository" Value="$(HAICTOR_UPDATE_REPOSITORY)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="HAICtor.Tests" />
+    <Using Include="System.IO" />
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\HAICtor.Core\HAICtor.Core.csproj" />
+    <ProjectReference Include="..\HAICtor.Terminal\HAICtor.Terminal.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3485.44" />
+  </ItemGroup>
+
+  <Import Project="..\HAICtor.Relay\HAICtor.Relay.targets" />
+
+</Project>

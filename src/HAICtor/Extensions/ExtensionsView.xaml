@@ -1,0 +1,118 @@
+<UserControl x:Class="HAICtor.Extensions.ExtensionsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:HAICtor.Localization"
+             Width="820" Height="460">
+    <UserControl.Resources>
+        <Style x:Key="Section" TargetType="RadioButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
+            <Setter Property="MinWidth" Value="110" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="GroupName" Value="ExtensionSection" />
+        </Style>
+        <Style x:Key="Action" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="MinWidth" Value="100" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+        </Style>
+        <DataTemplate x:Key="WrappedDescription">
+            <TextBlock Text="{Binding Description}" TextWrapping="Wrap" />
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <DockPanel Margin="0,12,0,0">
+        <DockPanel DockPanel.Dock="Top">
+            <Button DockPanel.Dock="Right" Style="{StaticResource Action}" Margin="8,0,0,0" Content="{l:Tr 'Refresh'}"
+                    Command="{Binding RefreshCommand}" IsEnabled="{Binding IsIdle}" />
+            <TextBox DockPanel.Dock="Right" Width="220" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}"
+                     ToolTip="{l:Tr 'Filter'}" />
+            <StackPanel Orientation="Horizontal">
+                <RadioButton Style="{StaticResource Section}" Content="{l:Tr 'Plugins'}" IsChecked="{Binding IsPluginsSection}" />
+                <RadioButton Style="{StaticResource Section}" Content="{l:Tr 'Skills'}" IsChecked="{Binding IsSkillsSection}" />
+                <RadioButton Style="{StaticResource Section}" Content="{l:Tr 'Connectors'}" IsChecked="{Binding IsConnectorsSection}" />
+            </StackPanel>
+        </DockPanel>
+
+        <DockPanel DockPanel.Dock="Top" Margin="0,8,0,8">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
+                        Visibility="{Binding IsBusy, Converter={StaticResource Visible}}">
+                <TextBlock Style="{StaticResource MutedWrapText}" Text="{Binding Status}" VerticalAlignment="Center" MaxWidth="420"
+                           TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                <ProgressBar IsIndeterminate="{Binding IsBusy}" Width="80" Margin="8,0,0,0" VerticalAlignment="Center" />
+            </StackPanel>
+            <TextBlock Style="{StaticResource MutedWrapText}" VerticalAlignment="Center"
+                       Text="{l:Tr 'Changes apply to sessions started afterwards.'}" />
+        </DockPanel>
+
+        <Grid DockPanel.Dock="Bottom" Margin="0,10,0,0">
+            <WrapPanel Visibility="{Binding IsPluginsSection, Converter={StaticResource Visible}}">
+                <Button Style="{StaticResource Action}" Content="{l:Tr 'Install'}" Command="{Binding InstallCommand}"
+                        IsEnabled="{Binding CanInstall}" />
+                <Button Style="{StaticResource Action}" Content="{l:Tr 'Update'}" Command="{Binding UpdateCommand}"
+                        IsEnabled="{Binding CanChangeInstalled}" />
+                <Button Style="{StaticResource Action}" Content="{l:Tr 'Uninstall'}" Command="{Binding UninstallCommand}"
+                        IsEnabled="{Binding CanChangeInstalled}" />
+                <CheckBox Content="{l:Tr 'Show available plugins'}" IsChecked="{Binding ShowAvailable}" Margin="8,0,16,0"
+                          VerticalAlignment="Center" />
+                <Button Style="{StaticResource Action}" Content="{l:Tr 'Add a marketplace...'}" Command="{Binding AddMarketplaceCommand}"
+                        IsEnabled="{Binding IsIdle}" />
+                <Button Style="{StaticResource Action}" Content="{l:Tr 'Update the marketplaces'}" Command="{Binding UpdateMarketplacesCommand}"
+                        IsEnabled="{Binding IsIdle}" />
+            </WrapPanel>
+            <WrapPanel Visibility="{Binding IsSkillsSection, Converter={StaticResource Visible}}">
+                <Button Style="{StaticResource Action}" Content="{l:Tr 'Open'}" Command="{Binding OpenSkillCommand}"
+                        IsEnabled="{Binding HasSkillSelection}" />
+                <Button Style="{StaticResource Action}" Content="{l:Tr 'Open the folder'}" Command="{Binding OpenSkillFolderCommand}"
+                        IsEnabled="{Binding HasSkillSelection}" />
+            </WrapPanel>
+            <WrapPanel Visibility="{Binding IsConnectorsSection, Converter={StaticResource Visible}}">
+                <Button Style="{StaticResource Action}" Content="{l:Tr 'Add...'}" Command="{Binding AddConnectorCommand}"
+                        IsEnabled="{Binding IsIdle}" />
+                <Button Style="{StaticResource Action}" Content="{l:Tr 'Remove'}" Command="{Binding RemoveConnectorCommand}"
+                        IsEnabled="{Binding CanRemoveConnector}" />
+                <Button Style="{StaticResource Action}" Content="{l:Tr 'Manage claude.ai connectors'}"
+                        Command="{Binding ManageClaudeAiConnectorsCommand}" />
+            </WrapPanel>
+        </Grid>
+
+        <Grid>
+            <ListView ItemsSource="{Binding Plugins}" SelectedItem="{Binding SelectedPlugin}"
+                      Visibility="{Binding IsPluginsSection, Converter={StaticResource Visible}}">
+                <ListView.View>
+                    <GridView>
+                        <GridViewColumn Header="{l:Tr 'Enabled'}" Width="70">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <CheckBox IsChecked="{Binding IsEnabled}" IsEnabled="{Binding IsInstalled}" MinWidth="0" />
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Header="{l:Tr 'Name'}" Width="200" DisplayMemberBinding="{Binding Name}" />
+                        <GridViewColumn Header="{l:Tr 'Marketplace'}" Width="140" DisplayMemberBinding="{Binding Marketplace}" />
+                        <GridViewColumn Header="{l:Tr 'Version'}" Width="80" DisplayMemberBinding="{Binding Version}" />
+                        <GridViewColumn Header="{l:Tr 'Description'}" Width="300" CellTemplate="{StaticResource WrappedDescription}" />
+                    </GridView>
+                </ListView.View>
+            </ListView>
+            <ListView ItemsSource="{Binding Skills}" SelectedItem="{Binding SelectedSkill}"
+                      Visibility="{Binding IsSkillsSection, Converter={StaticResource Visible}}">
+                <ListView.View>
+                    <GridView>
+                        <GridViewColumn Header="{l:Tr 'Name'}" Width="260" DisplayMemberBinding="{Binding Name}" />
+                        <GridViewColumn Header="{l:Tr 'Origin'}" Width="170" DisplayMemberBinding="{Binding Origin}" />
+                        <GridViewColumn Header="{l:Tr 'Description'}" Width="360" CellTemplate="{StaticResource WrappedDescription}" />
+                    </GridView>
+                </ListView.View>
+            </ListView>
+            <ListView ItemsSource="{Binding Connectors}" SelectedItem="{Binding SelectedConnector}"
+                      Visibility="{Binding IsConnectorsSection, Converter={StaticResource Visible}}">
+                <ListView.View>
+                    <GridView>
+                        <GridViewColumn Header="{l:Tr 'Name'}" Width="180" DisplayMemberBinding="{Binding Name}" />
+                        <GridViewColumn Header="{l:Tr 'Type'}" Width="90" DisplayMemberBinding="{Binding Kind}" />
+                        <GridViewColumn Header="{l:Tr 'State'}" Width="170" DisplayMemberBinding="{Binding State}" />
+                        <GridViewColumn Header="{l:Tr 'Address or command'}" Width="350" DisplayMemberBinding="{Binding Target}" />
+                    </GridView>
+                </ListView.View>
+            </ListView>
+        </Grid>
+    </DockPanel>
+</UserControl>

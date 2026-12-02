@@ -1,0 +1,26 @@
+<!-- Résultat d'un outil dans l'onglet Commandes : tableau ou arbre d'un résultat JSON d'outil MCP, images du résultat. -->
+<UserControl x:Class="HAICtor.Chat.ToolResultPresenter"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:HAICtor.Localization"
+             xmlns:chat="clr-namespace:HAICtor.Core.Chat;assembly=HAICtor.Core">
+    <StackPanel>
+        <DataGrid x:Name="Table" Margin="0,4,0,0" MaxHeight="420" Visibility="Collapsed"
+                  AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
+                  GridLinesVisibility="Horizontal" SelectionUnit="Cell" FontFamily="{StaticResource MonospaceFont}" FontSize="12" />
+        <TextBlock x:Name="TableCut" Margin="0,2,0,0" FontSize="12" Visibility="Collapsed"
+                   Foreground="{DynamicResource HaictorMutedTextBrush}" />
+        <TreeView x:Name="Tree" Margin="0,4,0,0" MaxHeight="420" Visibility="Collapsed"
+                  FontFamily="{StaticResource MonospaceFont}" FontSize="12">
+            <TreeView.ItemTemplate>
+                <HierarchicalDataTemplate DataType="{x:Type chat:JsonTreeNode}" ItemsSource="{Binding Children}">
+                    <TextBlock TextTrimming="CharacterEllipsis">
+                        <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <Run Text="{Binding Value, Mode=OneWay}" Foreground="{DynamicResource HaictorMutedTextBrush}" />
+                    </TextBlock>
+                </HierarchicalDataTemplate>
+            </TreeView.ItemTemplate>
+        </TreeView>
+        <WrapPanel x:Name="Pictures" Visibility="Collapsed" ToolTip="{l:Tr 'Click to enlarge'}" />
+    </StackPanel>
+</UserControl>

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bash / sh : noms de couleurs = catégories de CodeHighlighter. -->
+<SyntaxDefinition name="Bash" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <Color name="Comment" />
+  <Color name="String" />
+  <Color name="Number" />
+  <Color name="Keyword" />
+  <Color name="Variable" />
+  <Color name="Attribute" />
+
+  <RuleSet>
+    <!-- "#" en début de mot seulement : ${#a} et a#b ne sont pas des commentaires. -->
+    <Span color="Comment">
+      <Begin>(?&lt;![^\s;|&amp;(])\#</Begin>
+    </Span>
+    <Span color="String" multiline="true">
+      <Begin>"</Begin>
+      <End>"</End>
+      <RuleSet>
+        <Span begin="\\" end="." />
+        <Rule color="Variable">\$\{[^}]*\}|\$\(|\$[\w@#?$!*\-]+</Rule>
+      </RuleSet>
+    </Span>
+    <Span color="String" multiline="true">
+      <Begin>'</Begin>
+      <End>'</End>
+    </Span>
+
+    <Rule color="Variable">\$\{[^}]*\}|\$[\w@#?$!*\-]+</Rule>
+    <Rule color="Attribute">(?&lt;=\s)--?[A-Za-z][\w\-]*</Rule>
+    <Rule color="Number">\b\d+\b</Rule>
+
+    <Keywords color="Keyword">
+      <Word>if</Word><Word>then</Word><Word>else</Word><Word>elif</Word><Word>fi</Word>
+      <Word>for</Word><Word>while</Word><Word>until</Word><Word>do</Word><Word>done</Word>
+      <Word>case</Word><Word>esac</Word><Word>in</Word><Word>select</Word><Word>function</Word>
+      <Word>return</Word><Word>exit</Word><Word>break</Word><Word>continue</Word>
+      <Word>local</Word><Word>export</Word><Word>readonly</Word><Word>declare</Word><Word>unset</Word>
+      <Word>source</Word><Word>time</Word>
+    </Keywords>
+  </RuleSet>
+</SyntaxDefinition>

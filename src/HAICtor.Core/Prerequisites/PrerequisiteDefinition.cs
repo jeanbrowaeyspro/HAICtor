@@ -1,0 +1,73 @@
+using HAICtor.Core.Storage;
+
+namespace HAICtor.Core.Prerequisites;
+
+/// <summary>
+/// Un prérequis décrit dans le fichier de configuration prerequisites.json : nom affiché,
+/// identifiant winget, commande de détection de version, emplacements connus et rôle.
+/// </summary>
+public sealed class PrerequisiteDefinition
+{
+    public string Name { get; set; } = "";
+
+    public string WingetId { get; set; } = "";
+
+    /// <summary>Commande qui affiche la version, ex. "git --version". Le programme est cherché dans le PATH.</summary>
+    public string? VersionCommand { get; set; }
+
+    /// <summary>Emplacements du programme essayés s'il n'est pas dans le PATH (variables %...% admises).</summary>
+    public List<string> Locations { get; set; } = [];
+
+    /// <summary>
+    /// Adresse qui renvoie la dernière version, pour un outil installé hors winget (ex. Claude Code par le
+    /// script d'Anthropic). Sans elle, la dernière version est celle du paquet winget.
+    /// </summary>
+    public string? LatestVersionUrl { get; set; }
+
+    /// <summary>
+    /// Commande de mise à jour propre à l'outil, utilisée quand winget ne le gère pas et que son programme est
+    /// trouvé (ex. "claude update", ou le gestionnaire d'installation de Python par son chemin complet).
+    /// </summary>
+    public string? UpdateCommand { get; set; }
+
+    public string RoleEn { get; set; } = "";
+
+    public string RoleFr { get; set; } = "";
+
+    public string Role(bool french) => french && RoleFr.Length > 0 ? RoleFr : RoleEn;
+}
+
+/// <summary>Contenu du fichier prerequisites.json.</summary>
+public sealed class PrerequisiteCatalog
+{
+    public const string FileName = "prerequisites.json";
+
+    public List<PrerequisiteDefinition> Prerequisites { get; set; } = [];
+
+    /// <summary>Emplacement livré avec l'application : Ressources\prerequisites.json à côté de l'exe.</summary>
+    public static string DefaultPath => Path.Combine(AppContext.BaseDirectory, "Ressources", FileName);
+
+    /// <summary>
+    /// Lit la liste. Fichier absent ou illisible : liste vide (l'écran l'indique). Les entrées sans nom,
+    /// sans identifiant winget ou sans moyen de détection sont ignorées.
+    /// </summary>
+    public static IReadOnlyList<PrerequisiteDefinition> Load(string path)
+    {
+        PrerequisiteCatalog? catalog;
+        try
+        {
+            using var stream = File.OpenRead(path);
+            catalog = System.Text.Json.JsonSerializer.Deserialize<PrerequisiteCatalog>(stream, JsonFile.Options);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+                                       or System.Text.Json.JsonException or NotSupportedException)
+        {
+            return [];
+        }
+        return catalog?.Prerequisites
+            .Where(p => p.Name.Trim().Length > 0
+                        && WingetCommand.IsValidId(p.WingetId)
+                        && (!string.IsNullOrWhiteSpace(p.VersionCommand) || p.Locations.Count > 0))
+            .ToList() ?? [];
+    }
+}

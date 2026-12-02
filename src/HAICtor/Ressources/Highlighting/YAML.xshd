@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- YAML : noms de couleurs = catégories de CodeHighlighter. -->
+<SyntaxDefinition name="YAML" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <Color name="Comment" />
+  <Color name="String" />
+  <Color name="Number" />
+  <Color name="Keyword" />
+  <Color name="Variable" />
+  <Color name="Attribute" />
+
+  <RuleSet>
+    <Span color="Comment">
+      <Begin>(?&lt;![^\s])\#</Begin>
+    </Span>
+    <Span color="String">
+      <Begin>"</Begin>
+      <End>"</End>
+      <RuleSet>
+        <Span begin="\\" end="." />
+      </RuleSet>
+    </Span>
+    <Span color="String">
+      <Begin>'</Begin>
+      <End>'</End>
+    </Span>
+
+    <Rule color="Keyword">^(?:---|\.\.\.)\s*$</Rule>
+    <Rule color="Attribute">[^\s:\-#'"\[\]{},][^:#]*?(?=:(?:\s|$))</Rule>
+    <Rule color="Variable">[&amp;*][\w\-]+</Rule>
+    <Rule color="Keyword">![\w!/]*</Rule>
+    <Rule color="Number">(?&lt;=[:\-\[,]\s*)(?:[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?|true|false|null|~)(?=\s*(?:$|[,\]}#]))</Rule>
+  </RuleSet>
+</SyntaxDefinition>

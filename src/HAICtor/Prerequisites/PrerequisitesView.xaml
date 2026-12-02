@@ -1,0 +1,112 @@
+<UserControl x:Class="HAICtor.Prerequisites.PrerequisitesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:HAICtor.Localization"
+             Width="680">
+    <UserControl.Resources>
+        <Style x:Key="HeaderText" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,12,6" />
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <TextBlock Text="{l:Tr 'Tools used with Claude Code. Check the ones to install or update.'}"
+                   TextWrapping="Wrap" Margin="0,0,0,14" />
+
+        <TextBlock Text="{l:Tr 'The prerequisites list could not be read (Ressources\\prerequisites.json).'}"
+                   TextWrapping="Wrap" Margin="0,0,0,14"
+                   Foreground="{DynamicResource HaictorStateWaitingBrush}"
+                   Visibility="{Binding IsEmpty, Converter={StaticResource Visible}}" />
+
+        <Grid Grid.IsSharedSizeScope="True">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="32" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition SharedSizeGroup="State" />
+                    <ColumnDefinition SharedSizeGroup="Installed" />
+                    <ColumnDefinition SharedSizeGroup="Latest" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="1" Style="{StaticResource HeaderText}" Text="{l:Tr 'Tool'}" />
+                <TextBlock Grid.Column="2" Style="{StaticResource HeaderText}" Text="{l:Tr 'State'}" />
+                <TextBlock Grid.Column="3" Style="{StaticResource HeaderText}" Text="{l:Tr 'Installed version'}" />
+                <TextBlock Grid.Column="4" Style="{StaticResource HeaderText}" Text="{l:Tr 'Latest version'}" />
+            </Grid>
+
+            <ItemsControl x:Name="ItemsList" Grid.Row="1" ItemsSource="{Binding Items}" IsEnabled="{Binding IsIdle}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource HaictorBorderBrush}" Padding="0,6">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="32" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition SharedSizeGroup="State" />
+                                    <ColumnDefinition SharedSizeGroup="Installed" />
+                                    <ColumnDefinition SharedSizeGroup="Latest" />
+                                </Grid.ColumnDefinitions>
+                                <CheckBox VerticalAlignment="Center" MinWidth="0"
+                                          IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanSelect}" />
+                                <StackPanel Grid.Column="1" Margin="0,0,12,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding Role}" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource HaictorMutedTextBrush}" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="{Binding StateText}" Margin="0,0,12,0" VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding State}" Value="Missing">
+                                                    <Setter Property="Foreground" Value="{DynamicResource HaictorStateWaitingBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding State}" Value="UpdateAvailable">
+                                                    <Setter Property="Foreground" Value="{DynamicResource HaictorStateRunningBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding State}" Value="UpToDate">
+                                                    <Setter Property="Foreground" Value="{DynamicResource HaictorEnvironmentBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding State}" Value="Installed">
+                                                    <Setter Property="Foreground" Value="{DynamicResource HaictorEnvironmentBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Grid.Column="3" Text="{Binding InstalledVersionText}" Margin="0,0,12,0" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="4" Text="{Binding LatestVersionText}" Margin="0,0,12,0" VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Grid>
+
+        <DockPanel Margin="0,14,0,0">
+            <Button x:Name="InstallButton" DockPanel.Dock="Left" MinWidth="120"
+                    Content="{l:Tr 'Install'}" IsEnabled="{Binding IsIdle}" Click="OnInstallClick"
+                    Style="{DynamicResource AccentButtonStyle}" />
+            <Button DockPanel.Dock="Left" MinWidth="120" Margin="8,0,0,0"
+                    Content="{l:Tr 'Check again'}" IsEnabled="{Binding IsIdle}" Click="OnCheckClick" />
+            <CheckBox x:Name="CheckAtStartupBox" HorizontalAlignment="Right" VerticalAlignment="Center"
+                      Content="{l:Tr 'Check for prerequisite updates at startup'}" Click="OnCheckAtStartupClick" />
+        </DockPanel>
+
+        <DockPanel Margin="0,12,0,6">
+            <ProgressBar DockPanel.Dock="Left" Width="120" Height="4" Margin="0,0,10,0" IsIndeterminate="{Binding IsBusy}"
+                         VerticalAlignment="Center"
+                         Visibility="{Binding IsBusy, Converter={StaticResource Visible}}" />
+            <TextBlock Text="{Binding ProgressText}" TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource HaictorMutedTextBrush}" />
+        </DockPanel>
+
+        <TextBox x:Name="OutputBox" Text="{Binding Output, Mode=OneWay}" IsReadOnly="True" Height="150"
+                 TextWrapping="NoWrap" FontFamily="{StaticResource MonospaceFont}"
+                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                 TextChanged="OnOutputChanged" />
+    </StackPanel>
+</UserControl>

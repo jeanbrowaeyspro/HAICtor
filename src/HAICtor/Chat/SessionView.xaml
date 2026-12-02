@@ -1,0 +1,10 @@
+<UserControl x:Class="HAICtor.Chat.SessionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:HAICtor.Chat">
+    <!-- La bascule chat / terminal est dans la barre de session. Masqué et non replié : la pseudo-console garde la taille de la zone centrale. -->
+    <Grid>
+        <ContentControl x:Name="TerminalHost" Focusable="False" />
+        <local:ChatView x:Name="ChatPanel" />
+    </Grid>
+</UserControl>

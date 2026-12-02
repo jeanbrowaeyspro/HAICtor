@@ -1,0 +1,154 @@
+<UserControl x:Class="HAICtor.Panels.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:HAICtor.Localization"
+             xmlns:vm="clr-namespace:HAICtor.Core.ViewModels;assembly=HAICtor.Core"
+             Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+             Background="{DynamicResource ApplicationBackgroundBrush}">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/HAICtor;component/Sidebar/StateDot.xaml" />
+                <ResourceDictionary Source="/HAICtor;component/Chat/ChatResources.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <Style x:Key="MutedEllipsisText" TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
+                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            </Style>
+
+            <Style x:Key="BandHeader" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="15" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Margin" Value="0,16,0,8" />
+            </Style>
+
+            <!-- Cadre d'une carte : clic hors boutons et champs = ouvrir la session. -->
+            <Style x:Key="Card" TargetType="Border">
+                <Setter Property="Margin" Value="0,0,12,12" />
+                <Setter Property="Padding" Value="12,10" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="BorderBrush" Value="{DynamicResource HaictorBorderBrush}" />
+                <Setter Property="Background" Value="{DynamicResource HaictorPanelBrush}" />
+                <Setter Property="Cursor" Value="Hand" />
+                <EventSetter Event="MouseLeftButtonUp" Handler="OnCardClick" />
+                <EventSetter Event="ButtonBase.Click" Handler="OnCardButtonClick" />
+            </Style>
+
+            <ItemsPanelTemplate x:Key="Wrap">
+                <WrapPanel />
+            </ItemsPanelTemplate>
+
+            <!-- En-tête commun : pastille et nom en entier, puis chemin court et durée. -->
+            <DataTemplate x:Key="CardHeader" DataType="{x:Type vm:DashboardCard}">
+                <StackPanel>
+                    <DockPanel>
+                        <Ellipse Style="{StaticResource StateDot}" Margin="0,6,8,0" VerticalAlignment="Top"
+                                 Tag="{Binding State}" />
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    </DockPanel>
+                    <DockPanel Margin="16,2,0,0">
+                        <TextBlock x:Name="Elapsed" DockPanel.Dock="Right" Margin="8,0,0,0" FontSize="12"
+                                   Text="{Binding Elapsed}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource HaictorMutedTextBrush}" />
+                                    <Style.Triggers>
+                                        <!-- Attente plus longue que le délai de relance. -->
+                                        <DataTrigger Binding="{Binding IsOverdue}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource HaictorStateFailedBrush}" />
+                                            <Setter Property="FontWeight" Value="Bold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Text="{Binding Place}" Style="{StaticResource MutedEllipsisText}" FontSize="12" />
+                    </DockPanel>
+                </StackPanel>
+            </DataTemplate>
+
+            <!-- Bande "À toi" : carte sur toute la largeur, bordure orange ; ce que le tour a fait, question, autorisations ou menu du terminal
+                 repris du chat, avec les mêmes cartes (même réponse que depuis le chat), bouton Ouvrir. -->
+            <DataTemplate x:Key="WaitingCard" DataType="{x:Type vm:DashboardCard}">
+                <Border Style="{StaticResource Card}" BorderThickness="2"
+                        BorderBrush="{DynamicResource HaictorStateWaitingBrush}">
+                    <StackPanel>
+                        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource CardHeader}" />
+                        <TextBlock Margin="16,6,0,0" TextWrapping="Wrap" Text="{Binding Done}"
+                                   Style="{StaticResource CollapsedWhenEmpty}" />
+                        <StackPanel Margin="0,10,0,0">
+                            <ContentControl Focusable="False" Content="{Binding Chat.PendingQuestion}" />
+                            <ItemsControl Focusable="False" ItemsSource="{Binding Chat.Permissions}"
+                                          ItemTemplate="{StaticResource PermissionTemplate}" />
+                            <ContentControl Focusable="False" Content="{Binding Chat.MenuCard}" />
+                            <TextBlock TextWrapping="Wrap" Text="{l:Tr 'Claude Code is asking a question in the terminal.'}"
+                                       Visibility="{Binding Chat.TerminalQuestion, Converter={StaticResource Visible}, FallbackValue=Collapsed}" />
+                        </StackPanel>
+                        <Button HorizontalAlignment="Right" Margin="0,10,0,0" Padding="12,4"
+                                Content="{l:Tr 'Open'}" Command="{Binding OpenCommand}" />
+                    </StackPanel>
+                </Border>
+            </DataTemplate>
+
+            <!-- Bande "En cours" : action en cours, mémoire et contexte. -->
+            <DataTemplate x:Key="RunningCard" DataType="{x:Type vm:DashboardCard}">
+                <Border Style="{StaticResource Card}" Width="360">
+                    <StackPanel>
+                        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource CardHeader}" />
+                        <TextBlock Margin="16,6,0,0" TextTrimming="CharacterEllipsis">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Text" Value="{Binding Chat.Work.Message}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Chat.Work.Message}" Value="{x:Null}">
+                                            <Setter Property="Text" Value="{l:Tr 'Claude is working…'}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Margin="16,2,0,0" Style="{StaticResource MutedEllipsisText}" FontSize="12"
+                                   Text="{Binding Resources}" />
+                    </StackPanel>
+                </Border>
+            </DataTemplate>
+
+            <!-- Bande "Terminées, non lues" : ce qui reste à faire d'après le résumé de fin de tour. -->
+            <DataTemplate x:Key="FinishedCard" DataType="{x:Type vm:DashboardCard}">
+                <Border Style="{StaticResource Card}" Width="360">
+                    <StackPanel>
+                        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource CardHeader}" />
+                        <TextBlock Margin="16,6,0,0" TextWrapping="Wrap" Text="{Binding Left}"
+                                   Style="{StaticResource CollapsedWhenEmpty}" />
+                    </StackPanel>
+                </Border>
+            </DataTemplate>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid>
+        <TextBlock Text="{l:Tr 'No session in progress'}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Foreground="{DynamicResource HaictorMutedTextBrush}"
+                   Visibility="{Binding IsEmpty, Converter={StaticResource Visible}}" />
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel Margin="24,4,12,16">
+                <StackPanel Visibility="{Binding HasWaiting, Converter={StaticResource Visible}}">
+                    <TextBlock Text="{Binding WaitingHeader}" Style="{StaticResource BandHeader}" />
+                    <ItemsControl x:Name="WaitingList" ItemsSource="{Binding Waiting}" Focusable="False"
+                                  ItemTemplate="{StaticResource WaitingCard}" />
+                </StackPanel>
+                <StackPanel Visibility="{Binding HasRunning, Converter={StaticResource Visible}}">
+                    <TextBlock Text="{Binding RunningHeader}" Style="{StaticResource BandHeader}" />
+                    <ItemsControl x:Name="RunningList" ItemsSource="{Binding Running}" Focusable="False"
+                                  ItemsPanel="{StaticResource Wrap}" ItemTemplate="{StaticResource RunningCard}" />
+                </StackPanel>
+                <StackPanel Visibility="{Binding HasFinished, Converter={StaticResource Visible}}">
+                    <TextBlock Text="{Binding FinishedHeader}" Style="{StaticResource BandHeader}" />
+                    <ItemsControl x:Name="FinishedList" ItemsSource="{Binding Finished}" Focusable="False"
+                                  ItemsPanel="{StaticResource Wrap}" ItemTemplate="{StaticResource FinishedCard}" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

@@ -1,0 +1,8 @@
+                                                                                                              listening…
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Oh là là, il faut que je parle longtemps là. Ça va durer combien de temps cet essai? 30 secondes, c'est hyper long.
+  Pourquoi tu peux pas générer un texte tout seul toi-même? C'est bizarre de devoir générer un texte moi-même. Comment
+  je vais faire pour générer un texte moi-même? Il faut que je lise quelque chose, je vais lire le texte de solution
+  Twin43 reconnu.sln à la racine et .tsproj ou .hmiproj. Une question█
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

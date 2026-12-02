@@ -1,0 +1,57 @@
+<UserControl x:Class="HAICtor.Reminders.RemindersView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:HAICtor.Localization"
+             Width="720">
+    <UserControl.Resources>
+        <Style x:Key="Action" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="MinWidth" Value="100" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+        </Style>
+    </UserControl.Resources>
+
+    <DockPanel Margin="0,12,0,0">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
+            <Button Style="{StaticResource Action}" Content="{l:Tr 'Add'}" Command="{Binding AddCommand}" />
+            <Button Style="{StaticResource Action}" Content="{l:Tr 'Edit'}" Command="{Binding EditCommand}"
+                    IsEnabled="{Binding HasSelection}" />
+            <Button Style="{StaticResource Action}" Content="{l:Tr 'Duplicate'}" Command="{Binding DuplicateCommand}"
+                    IsEnabled="{Binding HasSelection}" />
+            <Button Style="{StaticResource Action}" Content="{l:Tr 'Delete'}" Command="{Binding DeleteCommand}"
+                    IsEnabled="{Binding HasSelection}" />
+        </StackPanel>
+        <Grid>
+            <ListView ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}">
+                <ListView.View>
+                    <GridView>
+                        <GridViewColumn Header="{l:Tr 'Active'}" Width="64">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <CheckBox IsChecked="{Binding IsActive}" MinWidth="0" />
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Header="{l:Tr 'Text'}" Width="180" DisplayMemberBinding="{Binding Text}" />
+                        <GridViewColumn Header="{l:Tr 'Repeat'}" Width="200">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Repeat}" TextWrapping="Wrap" />
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Header="{l:Tr 'Next time'}" Width="240">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Next}" TextWrapping="Wrap" />
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                    </GridView>
+                </ListView.View>
+            </ListView>
+            <TextBlock Text="{l:Tr 'No reminder yet.'}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Foreground="{DynamicResource HaictorMutedTextBrush}" IsHitTestVisible="False"
+                       Visibility="{Binding IsEmpty, Converter={StaticResource Visible}}" />
+        </Grid>
+    </DockPanel>
+</UserControl>

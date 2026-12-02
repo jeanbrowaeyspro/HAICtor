@@ -1,0 +1,322 @@
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using System.Windows.Input;
+using HAICtor.Core.Compaction;
+using HAICtor.Core.Diagnostics;
+using HAICtor.Core.Model;
+using HAICtor.Core.ViewModels;
+
+namespace HAICtor.Core.Sessions;
+
+/// <summary>Terminal d'une session en cours : texte ou touches envoyés à Claude Code.</summary>
+public interface ISessionConsole
+{
+    /// <summary>Envoie le texte, suivi de Entrée si <paramref name="submit"/>.</summary>
+    Task SendTextAsync(string text, bool submit);
+
+    /// <summary>Commande de Claude Code validée sans passer pour un message : la session ne paraît pas au travail.</summary>
+    Task SendQuietCommandAsync(string command) => SendTextAsync(command, submit: true);
+}
+
+/// <summary>
+/// Mode de permission, modèle, effort et contexte d'une session en cours. Un changement de choix est envoyé à
+/// Claude Code (Maj+Tab, /model, /effort), dans l'ordre, un envoi après l'autre.
+/// </summary>
+public sealed class SessionControls : ObservableObject
+{
+    private readonly ISessionConsole _console;
+    private PermissionMode _permissionMode;
+    private PermissionMode _sentPermissionMode;
+    private DateTimeOffset? _permissionModeReadAt;
+    private string _model;
+    private string _effort;
+    private double? _contextPercent;
+    private BackgroundCompaction? _compaction;
+    private bool _loginRequired;
+    private DateTimeOffset? _loginReportedAt;
+    private DateTimeOffset? _loginHandledAt;
+    private Task _sending = Task.CompletedTask;
+
+    /// <param name="options">Choix passés au lancement de Claude Code, donc déjà en vigueur.</param>
+    public SessionControls(ISessionConsole console, SessionOptions options)
+    {
+        _console = console;
+        _permissionMode = _sentPermissionMode = options.PermissionMode;
+        _model = options.Model;
+        _effort = options.Effort;
+        CompactCommand = new RelayCommand(Compact);
+        LoginCommand = new RelayCommand(() => LoginRequested?.Invoke(this, EventArgs.Empty));
+    }
+
+    /// <summary>
+    /// Choix d'une session arrêtée, montrés dans la barre de session : rien n'est envoyé, un choix changé vaut pour
+    /// son prochain lancement (<see cref="OptionsChanged"/>), le bouton Compacter est grisé.
+    /// </summary>
+    public static SessionControls Stopped(SessionOptions options) => new(StoppedConsole.Instance, options) { IsStopped = true };
+
+    /// <summary>Session arrêtée (<see cref="Stopped"/>).</summary>
+    public bool IsStopped { get; private init; }
+
+    /// <summary>Compactage en arrière-plan de la session ; sans lui, le bouton Compacter envoie /compact dans le terminal.</summary>
+    public BackgroundCompaction? Compaction
+    {
+        get => _compaction;
+        set
+        {
+            if (_compaction is { } previous)
+                previous.PropertyChanged -= OnCompactionChanged;
+            if (!SetField(ref _compaction, value))
+                return;
+            if (value is not null)
+                value.PropertyChanged += OnCompactionChanged;
+            OnPropertyChanged(nameof(CanCompact));
+            OnPropertyChanged(nameof(CompactionDot));
+        }
+    }
+
+    /// <summary>
+    /// Bouton Compacter actif : grisé pour une session arrêtée, pendant le résumé en arrière-plan et une fois la
+    /// bascule demandée. Résumé prêt, il fait la bascule.
+    /// </summary>
+    public bool CanCompact => !IsStopped && _compaction?.CanPress != false;
+
+    /// <summary>
+    /// Pastille du bouton Compacter, même aspect que celle d'une session : verte pulsée pendant le résumé, bleue
+    /// résumé prêt, null sinon.
+    /// </summary>
+    public SessionState? CompactionDot => _compaction?.State switch
+    {
+        CompactionState.Running => SessionState.Running,
+        CompactionState.Ready => SessionState.Finished,
+        _ => null,
+    };
+
+    /// <summary>Un choix a changé (depuis HAICtor ou lu dans le fichier de la session) : à mémoriser.</summary>
+    public event EventHandler? OptionsChanged;
+
+    /// <summary>Attente entre deux appuis sur Maj+Tab, le temps que Claude Code change de mode.</summary>
+    public TimeSpan KeyDelay { get; init; } = TimeSpan.FromMilliseconds(150);
+
+    public SessionOptions Options => new() { PermissionMode = _permissionMode, Model = _model, Effort = _effort };
+
+    public PermissionMode PermissionMode
+    {
+        get => _permissionMode;
+        set
+        {
+            if (!SetField(ref _permissionMode, value))
+                return;
+            var steps = PermissionModes.CycleSteps(_sentPermissionMode, value);
+            _sentPermissionMode = value;
+            Enqueue(async () =>
+            {
+                for (var step = 0; step < steps; step++)
+                {
+                    if (step > 0 && KeyDelay > TimeSpan.Zero)
+                        await Task.Delay(KeyDelay);
+                    await _console.SendTextAsync(SessionCommands.CyclePermissionModeKey, submit: false);
+                }
+            });
+            OptionsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public string Model
+    {
+        get => _model;
+        set => SetOption(ref _model, value ?? "", SessionCommands.Model);
+    }
+
+    public string Effort
+    {
+        get => _effort;
+        set => SetOption(ref _effort, value ?? "", SessionCommands.Effort);
+    }
+
+    /// <summary>
+    /// Remplissage du contexte en %, null tant qu'il n'est pas connu : mesuré par la barre d'état, sinon estimé
+    /// d'après l'historique. Seul le remplissage mesuré déclenche le compactage automatique (SessionManager).
+    /// </summary>
+    public double? ContextPercent
+    {
+        get => _contextPercent;
+        set => SetField(ref _contextPercent, value);
+    }
+
+    /// <summary>Heure du dernier échange de la session (<see cref="HAICtor.Core.Model.Session.LastExchangeAt"/>), null si elle n'est pas connue.</summary>
+    public DateTimeOffset? LastExchangeAt
+    {
+        get => _lastExchangeAt;
+        set => SetField(ref _lastExchangeAt, value);
+    }
+
+    /// <summary>Claude travaille (tour en cours, travail de fond).</summary>
+    public bool IsWorking
+    {
+        get => _isWorking;
+        set => SetField(ref _isWorking, value);
+    }
+
+    private DateTimeOffset? _lastExchangeAt;
+    private bool _isWorking;
+
+    /// <summary>Lance le compactage en arrière-plan, ou envoie /compact s'il n'y en a pas.</summary>
+    public ICommand CompactCommand { get; }
+
+    /// <summary>Claude Code n'est pas connecté à son compte ou sa connexion a expiré : bandeau "Se connecter".</summary>
+    public bool LoginRequired
+    {
+        get => _loginRequired;
+        private set => SetField(ref _loginRequired, value);
+    }
+
+    /// <summary>Bouton "Se connecter" du bandeau.</summary>
+    public ICommand LoginCommand { get; }
+
+    /// <summary>L'utilisateur demande à connecter Claude Code.</summary>
+    public event EventHandler? LoginRequested;
+
+    /// <summary>
+    /// Dossier où la session sera déplacée à la prochaine pause de Claude (projet passé sur un autre dossier), null
+    /// sans déplacement en attente : bandeau avec "Déplacer maintenant".
+    /// </summary>
+    public string? PendingMoveTo
+    {
+        get => _pendingMoveTo;
+        set
+        {
+            if (!SetField(ref _pendingMoveTo, value))
+                return;
+            OnPropertyChanged(nameof(HasPendingMove));
+            OnPropertyChanged(nameof(PendingMoveMessage));
+        }
+    }
+
+    public bool HasPendingMove => _pendingMoveTo is not null;
+
+    private string? _pendingMoveTo;
+
+    public string PendingMoveMessage => _pendingMoveTo is null
+        ? ""
+        : Localization.Localizer.Instance.Format("This session will be moved to {0} at Claude's next pause.", _pendingMoveTo);
+
+    /// <summary>Bouton "Déplacer maintenant" du bandeau.</summary>
+    public ICommand MoveNowCommand => _moveNowCommand ??= new RelayCommand(() => MoveNowRequested?.Invoke(this, EventArgs.Empty));
+
+    private ICommand? _moveNowCommand;
+
+    /// <summary>L'utilisateur demande à déplacer la session sans attendre la pause de Claude.</summary>
+    public event EventHandler? MoveNowRequested;
+
+    /// <summary>Maj+Tab dans la saisie du chat : mode de permission suivant, comme dans le terminal.</summary>
+    public void CyclePermissionMode() => PermissionMode = PermissionModes.Next(PermissionMode);
+
+    /// <summary>Message de connexion vu dans le terminal à <paramref name="at"/>.</summary>
+    public void ReportLoginRequired(DateTimeOffset at)
+    {
+        _loginReportedAt = at;
+        LoginRequired = true;
+    }
+
+    /// <summary>Connexion faite à <paramref name="at"/> : le bandeau disparaît, une erreur plus ancienne ne le rappelle pas.</summary>
+    public void ReportLoggedIn(DateTimeOffset at)
+    {
+        _loginHandledAt = at;
+        LoginRequired = false;
+    }
+
+    /// <summary>
+    /// État lu dans le fichier de la session (ligne de <paramref name="at"/>) : une erreur de connexion postérieure à
+    /// la dernière connexion affiche le bandeau, une réponse postérieure au message du terminal l'efface.
+    /// </summary>
+    public void SyncLogin(bool required, DateTimeOffset? at)
+    {
+        if (required)
+        {
+            if (_loginHandledAt is null || at > _loginHandledAt)
+                LoginRequired = true;
+        }
+        else if (_loginReportedAt is null || at > _loginReportedAt)
+        {
+            LoginRequired = false;
+        }
+    }
+
+    /// <summary>Envois en cours (pour attendre leur fin).</summary>
+    public Task Sending => _sending;
+
+    /// <summary>
+    /// Mode lu dans le fichier de la session, adopté sans rien envoyer s'il vient d'une ligne nouvelle
+    /// (changé par Maj+Tab dans le terminal) : une ligne déjà vue ne défait pas un choix plus récent fait dans HAICtor.
+    /// </summary>
+    public void SyncPermissionMode(string? name, DateTimeOffset? at)
+    {
+        if (at is null || at == _permissionModeReadAt || PermissionModes.Parse(name) is not { } mode)
+            return;
+        _permissionModeReadAt = at;
+        _sentPermissionMode = mode;
+        if (SetField(ref _permissionMode, mode, nameof(PermissionMode)))
+            OptionsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void SetOption(ref string field, string value, Func<string, string> command, [CallerMemberName] string? name = null)
+    {
+        if (!SetField(ref field, value, name))
+            return;
+        SendCommand(command(value));
+        OptionsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void Compact()
+    {
+        if (_compaction is { State: CompactionState.Ready } ready)
+            ready.RequestSwitch();
+        else if (_compaction is { } compaction)
+            compaction.StartAsync().Forget();
+        else
+            Send(SessionCommands.Compact, submit: true);
+    }
+
+    /// <summary>
+    /// Commande de Claude Code validée (/model, /effort, /rename...), envoyée après celles déjà en file, sans
+    /// passer pour un message.
+    /// </summary>
+    public void SendCommand(string command) => Enqueue(() => _console.SendQuietCommandAsync(command));
+
+    private void Send(string text, bool submit) => Enqueue(() => _console.SendTextAsync(text, submit));
+
+    private void OnCompactionChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(BackgroundCompaction.CanPress))
+            OnPropertyChanged(nameof(CanCompact));
+        else if (e.PropertyName == nameof(BackgroundCompaction.State))
+            OnPropertyChanged(nameof(CompactionDot));
+    }
+
+    private void Enqueue(Func<Task> send)
+    {
+        var previous = _sending;
+        _sending = Run();
+
+        async Task Run()
+        {
+            await previous;
+            try
+            {
+                await send();
+            }
+            catch (Exception exception) when (exception is IOException or ObjectDisposedException or InvalidOperationException)
+            {
+                // Terminal fermé entre-temps : l'envoi n'a plus lieu d'être.
+            }
+        }
+    }
+
+    /// <summary>Terminal d'une session arrêtée : rien à envoyer.</summary>
+    private sealed class StoppedConsole : ISessionConsole
+    {
+        public static readonly StoppedConsole Instance = new();
+
+        public Task SendTextAsync(string text, bool submit) => Task.CompletedTask;
+    }
+}

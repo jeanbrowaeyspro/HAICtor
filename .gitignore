@@ -1,0 +1,11 @@
+[Bb]in/
+[Oo]bj/
+dist/
+build/
+publish/
+.vs/
+*.exe
+*.user
+*.suo
+.claude/worktrees/
+.claude/settings.local.json

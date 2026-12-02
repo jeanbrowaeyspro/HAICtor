@@ -1,0 +1,2 @@
+{"installed":[{"id":"outils@exemple","version":"1.0.14","scope":"user","enabled":true,"installPath":"C:\\Projets\\Exemple\\plugins\\outils","installedAt":"2026-11-01T08:00:00.000Z","lastUpdated":"2026-11-15T08:00:00.000Z"}],
+ "available":[{"pluginId":"outils@exemple","name":"outils","marketplaceName":"exemple","description":"Outils"},{"pluginId":"docs@exemple","name":"docs","marketplaceName":"exemple","description":"Notices"}]}

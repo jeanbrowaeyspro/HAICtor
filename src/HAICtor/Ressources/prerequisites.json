@@ -1,0 +1,58 @@
+{
+  "prerequisites": [
+    {
+      "name": "Claude Code",
+      "winget_id": "Anthropic.ClaudeCode",
+      "version_command": "claude --version",
+      "locations": [
+        "%USERPROFILE%\\.local\\bin\\claude.exe",
+        "%APPDATA%\\npm\\claude.cmd"
+      ],
+      "latest_version_url": "https://downloads.claude.ai/claude-code-releases/latest",
+      "update_command": "claude update",
+      "role_en": "The AI assistant that HAICtor drives",
+      "role_fr": "L'assistant IA piloté par HAICtor"
+    },
+    {
+      "name": "Git for Windows",
+      "winget_id": "Git.Git",
+      "version_command": "git --version",
+      "locations": [
+        "%ProgramFiles%\\Git\\cmd\\git.exe"
+      ],
+      "role_en": "Version control, required by Claude Code",
+      "role_fr": "Gestion de versions, nécessaire à Claude Code"
+    },
+    {
+      "name": "Python",
+      "winget_id": "Python.Python.3.14",
+      "version_command": "python --version",
+      "locations": [
+        "%LOCALAPPDATA%\\Programs\\Python\\Python314\\python.exe"
+      ],
+      "update_command": "%LOCALAPPDATA%\\Microsoft\\WindowsApps\\py.exe install --update --yes",
+      "role_en": "Runs scripts",
+      "role_fr": "Exécution de scripts"
+    },
+    {
+      "name": "Node.js",
+      "winget_id": "OpenJS.NodeJS.LTS",
+      "version_command": "node --version",
+      "locations": [
+        "%ProgramFiles%\\nodejs\\node.exe"
+      ],
+      "role_en": "Runs MCP servers",
+      "role_fr": "Exécution des serveurs MCP"
+    },
+    {
+      "name": "GitHub CLI",
+      "winget_id": "GitHub.cli",
+      "version_command": "gh --version",
+      "locations": [
+        "%ProgramFiles%\\GitHub CLI\\gh.exe"
+      ],
+      "role_en": "Access to GitHub repositories",
+      "role_fr": "Accès aux dépôts GitHub"
+    }
+  ]
+}

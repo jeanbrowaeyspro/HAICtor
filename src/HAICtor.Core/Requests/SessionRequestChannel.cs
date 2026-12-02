@@ -1,0 +1,206 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using HAICtor.Core.Diagnostics;
+using HAICtor.Core.Localization;
+using HAICtor.Core.Relay;
+using HAICtor.Core.Storage;
+
+namespace HAICtor.Core.Requests;
+
+/// <summary>
+/// Ouverture d'une session demandée par un autre logiciel, dossier déjà ramené à ce poste. Premier message
+/// <paramref name="Prompt"/> envoyé à Claude Code dès qu'il accepte la saisie ; sans titre, la session prend celui que
+/// Claude lui donne.
+/// </summary>
+public sealed record SessionOpenRequest(string Folder, string Title, string Origin, string Machine, string Prompt = "");
+
+/// <summary>Session ouverte sur demande : identifiant HAICtor et nom donné.</summary>
+public sealed record OpenedSession(Guid Id, string Title);
+
+/// <summary>Ce que HAICtor fait des demandes : ouvrir une session, fermer des sessions.</summary>
+public interface ISessionRequestTarget
+{
+    OpenedSession Open(SessionOpenRequest request);
+
+    /// <summary>
+    /// Ferme la session <paramref name="sessionId"/>, sinon les sessions actives du dossier ouvertes à la demande de
+    /// <paramref name="origin"/> ; rend le nombre de sessions fermées.
+    /// </summary>
+    int Close(Guid? sessionId, string? folder, string origin);
+}
+
+/// <summary>Réponse écrite dans <c>&lt;guid&gt;.reponse.json</c>.</summary>
+public sealed record SessionRequestAnswer(
+    [property: JsonPropertyName("ok")] bool Ok,
+    [property: JsonPropertyName("message")] string Message,
+    [property: JsonPropertyName("sessionId")] string? SessionId = null,
+    [property: JsonPropertyName("title")] string? Title = null,
+    [property: JsonPropertyName("closed")] int? Closed = null);
+
+/// <summary>
+/// Dossier d'échange des demandes de session d'autres logiciels (<c>%LOCALAPPDATA%\HAIC\Echanges\Sessions</c>) :
+/// demande <c>&lt;guid&gt;.json</c> prise en la renommant <c>&lt;guid&gt;.encours</c> (une seule instance de HAICtor la
+/// traite), réponse <c>&lt;guid&gt;.reponse.json</c> écrite d'un coup, signe de vie <c>haic.vivant</c> récrit toutes
+/// les 5 s. Une passe par <see cref="Step"/>, appelée chaque seconde hors du fil de l'interface.
+/// </summary>
+public sealed class SessionRequestChannel
+{
+    public const string HeartbeatName = "haic.vivant";
+
+    /// <summary>Demande plus vieille à la lecture : HAICtor était fermé, le demandeur a abandonné.</summary>
+    public static readonly TimeSpan MaximumAge = TimeSpan.FromSeconds(30);
+
+    public static readonly TimeSpan HeartbeatPeriod = TimeSpan.FromSeconds(5);
+
+    private static readonly JsonSerializerOptions AnswerOptions = new()
+    {
+        Encoder = Json.JsonText.Encoder,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    private readonly string _version;
+    private readonly ISessionRequestTarget _target;
+    private readonly TimeProvider _clock;
+    private DateTimeOffset? _heartbeatAt;
+
+    public SessionRequestChannel(string directory, string version, ISessionRequestTarget target, TimeProvider? clock = null)
+    {
+        Directory = directory;
+        _version = version;
+        _target = target;
+        _clock = clock ?? TimeProvider.System;
+    }
+
+    public string Directory { get; }
+
+    public string HeartbeatFile => Path.Combine(Directory, HeartbeatName);
+
+    /// <summary>
+    /// Une passe : demandes refusées, signe de vie retiré tant que <paramref name="accept"/> est faux ; sinon signe de
+    /// vie récrit à échéance et demandes en attente traitées.
+    /// </summary>
+    public void Step(bool accept)
+    {
+        if (!accept)
+        {
+            RemoveHeartbeat();
+            return;
+        }
+        System.IO.Directory.CreateDirectory(Directory);
+        WriteHeartbeatIfDue();
+        foreach (var file in System.IO.Directory.EnumerateFiles(Directory, "*.json").ToList())
+        {
+            if (Guid.TryParse(Path.GetFileNameWithoutExtension(file), out var id))
+                Process(file, id);
+        }
+    }
+
+    /// <summary>Retire le signe de vie : réglage décoché ou HAICtor qui se ferme.</summary>
+    public void RemoveHeartbeat()
+    {
+        _heartbeatAt = null;
+        if (File.Exists(HeartbeatFile))
+            SafeFile.TryDelete(HeartbeatFile);
+    }
+
+    private void WriteHeartbeatIfDue()
+    {
+        var now = _clock.GetUtcNow();
+        if (_heartbeatAt is { } last && now - last < HeartbeatPeriod)
+            return;
+        SafeFile.Write(HeartbeatFile, JsonSerializer.Serialize(new { date = now.ToLocalTime().ToString("o"), version = _version }));
+        _heartbeatAt = now;
+    }
+
+    private void Process(string file, Guid id)
+    {
+        var taken = Path.ChangeExtension(file, ".encours");
+        try
+        {
+            File.Move(file, taken);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Prise par une autre instance de HAICtor, ou encore ouverte par le demandeur : revue à la passe suivante.
+            return;
+        }
+        try
+        {
+            if (_clock.GetUtcNow().UtcDateTime - File.GetLastWriteTimeUtc(taken) > MaximumAge)
+            {
+                Log.Info($"Demande de session {id} trop ancienne, supprimée sans réponse");
+                return;
+            }
+            var answer = Handle(JsonFile.TryReadRoot(taken));
+            SafeFile.Write(Path.Combine(Directory, id + ".reponse.json"), JsonSerializer.Serialize(answer, AnswerOptions));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning($"Réponse à la demande de session {id} impossible", exception);
+        }
+        finally
+        {
+            SafeFile.TryDelete(taken);
+        }
+    }
+
+    private SessionRequestAnswer Handle(JsonElement? root)
+    {
+        if (root is not { ValueKind: JsonValueKind.Object } request)
+            return Refuse(Localizer.Instance["Unreadable request"]);
+        var action = Text(request, "action");
+        var origin = Text(request, "origin");
+        var machine = Text(request, "machine");
+        var asked = Text(request, "folder");
+        var folder = asked.Length > 0
+            ? PathTranslation.Apply(asked, Text(request, "exchange"), Directory, System.IO.Directory.Exists)
+            : "";
+        Log.Info($"Demande {action} de {Named(origin)} depuis {Named(machine)} : {(folder.Length > 0 ? folder : Text(request, "sessionId"))}");
+        try
+        {
+            return action.ToLowerInvariant() switch
+            {
+                "opensession" => Open(asked, folder, Text(request, "title"), Text(request, "prompt"), origin, machine),
+                "closesession" => Close(Text(request, "sessionId"), folder, origin),
+                _ => Refuse(Localizer.Instance.Format("Unknown action: {0}", action)),
+            };
+        }
+        catch (Exception exception)
+        {
+            Log.Error($"Demande {action} de {Named(origin)} en échec", exception);
+            return Refuse(exception.Message);
+        }
+    }
+
+    private SessionRequestAnswer Open(string asked, string folder, string title, string prompt, string origin, string machine)
+    {
+        if (folder.Length == 0)
+            return Refuse(Localizer.Instance["No folder in the request"]);
+        if (!System.IO.Directory.Exists(folder))
+            return Refuse(Localizer.Instance.Format("Folder not found on this computer: {0} (project on a disk of the virtual machine?)", folder == asked ? folder : $"{asked} -> {folder}"));
+        var session = _target.Open(new SessionOpenRequest(folder, title, origin, machine, prompt));
+        Log.Info($"Session {session.Id} ouverte à la demande de {Named(origin)} : {folder}");
+        return new SessionRequestAnswer(true, Localizer.Instance["Session started"], session.Id.ToString(), session.Title);
+    }
+
+    private SessionRequestAnswer Close(string sessionId, string folder, string origin)
+    {
+        Guid? id = Guid.TryParse(sessionId, out var parsed) ? parsed : null;
+        if (id is null && folder.Length == 0)
+            return Refuse(Localizer.Instance["No session or folder in the request"]);
+        var closed = _target.Close(id, folder.Length > 0 ? folder : null, origin);
+        Log.Info($"{closed} session(s) fermée(s) à la demande de {Named(origin)}");
+        return new SessionRequestAnswer(true, Localizer.Instance.Format("Sessions closed: {0}", closed), Closed: closed);
+    }
+
+    private static SessionRequestAnswer Refuse(string message)
+    {
+        Log.Info($"Demande de session refusée : {message}");
+        return new SessionRequestAnswer(false, message);
+    }
+
+    private static string Text(JsonElement request, string name) =>
+        request.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString()!.Trim() : "";
+
+    private static string Named(string text) => text.Length > 0 ? text : "?";
+}

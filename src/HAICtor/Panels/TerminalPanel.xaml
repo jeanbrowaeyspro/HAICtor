@@ -1,0 +1,29 @@
+<local:SessionPanel x:Class="HAICtor.Panels.TerminalPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:HAICtor.Panels"
+             xmlns:l="clr-namespace:HAICtor.Localization">
+    <local:SessionPanel.Resources>
+        <Style x:Key="TerminalMessageText" TargetType="TextBlock" BasedOn="{StaticResource MessageText}">
+            <Setter Property="Margin" Value="16,16,16,10" />
+        </Style>
+    </local:SessionPanel.Resources>
+
+    <Grid>
+        <!-- Aucune session en cours affichée. -->
+        <TextBlock x:Name="NoSessionText" Style="{StaticResource TerminalMessageText}" VerticalAlignment="Center"
+                   Text="{l:Tr 'No running session is shown.'}" />
+
+        <DockPanel x:Name="ShellView" Visibility="Collapsed">
+            <!-- Shell arrêté ou lancement manqué : message et bouton de relance. -->
+            <StackPanel x:Name="StoppedView" DockPanel.Dock="Top" Visibility="Collapsed"
+                        Background="{DynamicResource HaictorPanelBrush}">
+                <TextBlock x:Name="StoppedText" Style="{StaticResource TerminalMessageText}" />
+                <Button x:Name="NewTerminalButton" HorizontalAlignment="Center" Margin="0,0,0,12"
+                        Style="{DynamicResource AccentButtonStyle}" Content="{l:Tr 'New terminal'}"
+                        Click="OnNewTerminalClick" />
+            </StackPanel>
+            <ContentControl x:Name="TerminalHost" Focusable="False" />
+        </DockPanel>
+    </Grid>
+</local:SessionPanel>

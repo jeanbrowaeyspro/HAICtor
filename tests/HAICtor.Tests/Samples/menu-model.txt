@@ -1,0 +1,9 @@
+────────────────────────────────────────────────────────────
+   Select model
+
+     1. Default
+        Opus 5.5
+   ❯ 2. Haiku 5.5 ✔
+     3. Sonnet 5.5
+
+   Enter to set as default · Esc to cancel

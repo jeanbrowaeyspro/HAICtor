@@ -1,0 +1,66 @@
+using HAICtor.Core.Relay;
+
+namespace HAICtor.Core.Storage;
+
+/// <summary>
+/// Emplacements des fichiers de HAICtor. Par défaut %APPDATA%\HAIC (réglages) et %LOCALAPPDATA%\HAIC (fichiers propres
+/// au poste, nom expliqué par <see cref="RelayFiles.DataFolderName"/>) ; les dossiers sont injectables pour que les tests
+/// n'écrivent jamais dans les vrais fichiers de l'utilisateur.
+/// </summary>
+public sealed class AppPaths
+{
+    /// <param name="localDataDirectory">Dossier local, par défaut %LOCALAPPDATA%\HAIC, ou le dossier de données s'il est imposé.</param>
+    /// <param name="userProfile">Profil Windows du poste, par défaut %USERPROFILE% (<see cref="ProfilePaths"/>).</param>
+    public AppPaths(string? dataDirectory = null, string? localDataDirectory = null, string? userProfile = null)
+    {
+        UserProfile = userProfile ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        DataDirectory = dataDirectory
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), RelayFiles.DataFolderName);
+        LocalDataDirectory = localDataDirectory ?? dataDirectory
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), RelayFiles.DataFolderName);
+    }
+
+    public string DataDirectory { get; }
+
+    /// <summary>Profil Windows du poste, remis à la place de %USERPROFILE% dans les dossiers des projets reçus.</summary>
+    public string UserProfile { get; }
+
+    /// <summary>Fichiers propres au poste, non itinérants (relais des sessions, réglages passés à Claude Code).</summary>
+    public string LocalDataDirectory { get; }
+
+    /// <summary>Dossier racine du relais : un sous-dossier par session lancée par HAICtor.</summary>
+    public string RelayDirectory => RelayFiles.DefaultRoot(LocalDataDirectory);
+
+    /// <summary>Réglages passés à Claude Code par l'option --settings (barre d'état et hooks de HAICtor).</summary>
+    public string ClaudeSettingsFile => Path.Combine(LocalDataDirectory, "claude-settings.json");
+
+    /// <summary>Synchronisation des réglages : clone de travail du dépôt, état, sauvegardes horodatées.</summary>
+    public string SyncDirectory => Path.Combine(LocalDataDirectory, "sync");
+
+    /// <summary>Images collées dans la saisie du chat, jointes aux messages (<see cref="Chat.PastedImageFolder"/>).</summary>
+    public string PastedImagesDirectory => Path.Combine(LocalDataDirectory, "attachments");
+
+    /// <summary>Dossier partagé par les sessions libres d'un groupe (mémoire et CLAUDE.md du groupe).</summary>
+    public string GroupSessionsDirectory(Guid groupId) => Path.Combine(LocalDataDirectory, "Groupes", groupId.ToString());
+
+    /// <summary>Base des statistiques d'utilisation (tokens par réponse, relevés des jauges), propre au poste.</summary>
+    public string StatsDatabaseFile => Path.Combine(LocalDataDirectory, "stats.db");
+
+    /// <summary>Demandes de session d'autres logiciels et réponses de HAICtor, signe de vie compris.</summary>
+    public string SessionRequestsDirectory => Path.Combine(LocalDataDirectory, "Echanges", "Sessions");
+
+    /// <summary>Dossiers où ouvrir une session, passés par un second lancement de HAICtor (menu contextuel de l'Explorateur).</summary>
+    public string FolderRequestsDirectory => Path.Combine(LocalDataDirectory, "Echanges", "Dossiers");
+
+    /// <summary>Journal horodaté de l'application (<see cref="Diagnostics.Log"/>), un fichier par jour.</summary>
+    public string LogsDirectory => Path.Combine(LocalDataDirectory, "logs");
+
+    public string SettingsFile =>Path.Combine(DataDirectory, "settings.json");
+
+    public string WorkspaceFile => Path.Combine(DataDirectory, "workspace.json");
+
+    public string SessionsFile => Path.Combine(DataDirectory, "sessions.json");
+
+    /// <summary>Rappels programmés, propres au poste : hors de la synchronisation des réglages.</summary>
+    public string RemindersFile => Path.Combine(DataDirectory, "reminders.json");
+}

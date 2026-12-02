@@ -1,0 +1,98 @@
+<UserControl x:Class="HAICtor.Sync.ConfigSyncView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:HAICtor.Localization"
+             Width="520">
+    <UserControl.Resources>
+        <Style x:Key="SpacedSectionTitle" TargetType="TextBlock" BasedOn="{StaticResource SectionTitle}">
+            <Setter Property="Margin" Value="0,16,0,6" />
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <TextBlock Style="{StaticResource MutedWrapText}"
+                   Text="{l:Tr 'Synchronized through a private GitHub repository: CLAUDE.md, settings.json, commands, skills, agents, output styles, the HAICtor settings and the sidebar organization. Never credentials, keys, histories or caches.'}" />
+
+        <TextBlock Style="{StaticResource SpacedSectionTitle}" Text="{l:Tr 'GitHub account'}" />
+        <DockPanel>
+            <Button DockPanel.Dock="Right" MinWidth="110" Margin="8,0,0,0" Content="{l:Tr 'Disconnect'}"
+                    IsEnabled="{Binding IsIdle}" Click="OnDisconnectClick"
+                    Visibility="{Binding IsConnected, Converter={StaticResource Visible}}" />
+            <Button x:Name="ConnectButton" DockPanel.Dock="Right" MinWidth="110" Margin="8,0,0,0" Content="{l:Tr 'Connect'}"
+                    IsEnabled="{Binding IsIdle}" Click="OnConnectClick" Style="{DynamicResource AccentButtonStyle}"
+                    Visibility="{Binding CanConnect, Converter={StaticResource Visible}}" />
+            <TextBlock Text="{Binding AccountText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+        </DockPanel>
+
+        <Border Margin="0,10,0,0" Padding="12" BorderThickness="1" BorderBrush="{DynamicResource HaictorBorderBrush}"
+                Visibility="{Binding IsWaitingForCode, Converter={StaticResource Visible}}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <Button MinWidth="110" Content="{l:Tr 'Open GitHub'}" Click="OnOpenGitHubClick"
+                            Style="{DynamicResource AccentButtonStyle}" />
+                    <Button MinWidth="110" Margin="0,6,0,0" Content="{l:Tr 'Cancel'}" Click="OnCancelConnectClick" />
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource MutedWrapText}" Text="{Binding DeviceUrl}" />
+                    <TextBox x:Name="DeviceCodeBox" Text="{Binding DeviceCode, Mode=OneWay}" IsReadOnly="True" FontSize="22"
+                             FontFamily="{StaticResource MonospaceFont}" HorizontalAlignment="Left" MinWidth="160" Margin="0,6,0,0" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <StackPanel Visibility="{Binding IsConnected, Converter={StaticResource Visible}}">
+            <TextBlock Style="{StaticResource SpacedSectionTitle}" Text="{l:Tr 'Repository'}" />
+            <TextBlock Text="{Binding RepositoryText}" TextWrapping="Wrap" />
+            <DockPanel Margin="0,8,0,0">
+                <Button DockPanel.Dock="Right" MinWidth="110" Margin="8,0,0,0" Content="{l:Tr 'Use'}"
+                        IsEnabled="{Binding IsIdle}" Click="OnUseRepositoryClick" />
+                <Button DockPanel.Dock="Right" MinWidth="40" Margin="8,0,0,0" Content="&#x21BB;"
+                        ToolTip="{l:Tr 'Refresh the list'}" IsEnabled="{Binding IsIdle}" Click="OnRefreshRepositoriesClick" />
+                <ComboBox ItemsSource="{Binding Repositories}" SelectedItem="{Binding SelectedRepository}" />
+            </DockPanel>
+            <DockPanel Margin="0,8,0,0">
+                <Button DockPanel.Dock="Right" MinWidth="110" Margin="8,0,0,0" Content="{l:Tr 'Create'}"
+                        IsEnabled="{Binding IsIdle}" Click="OnCreateRepositoryClick" />
+                <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,8,0" Text="{l:Tr 'New private repository:'}" />
+                <TextBox Text="{Binding NewRepositoryName, UpdateSourceTrigger=PropertyChanged}" />
+            </DockPanel>
+        </StackPanel>
+
+        <StackPanel Visibility="{Binding HasRepository, Converter={StaticResource Visible}}">
+            <TextBlock Style="{StaticResource SpacedSectionTitle}" Text="{l:Tr 'Synchronization'}" />
+            <DockPanel>
+                <Button DockPanel.Dock="Right" MinWidth="110" Margin="8,0,0,0" Content="{l:Tr 'Synchronize now'}"
+                        IsEnabled="{Binding IsIdle}" Click="OnSyncNowClick" />
+                <StackPanel>
+                    <CheckBox Content="{l:Tr 'Synchronize automatically'}" IsChecked="{Binding IsEnabled}" />
+                    <TextBlock Style="{StaticResource MutedWrapText}" Margin="0,4,0,0" Text="{Binding LastSyncText}" />
+                </StackPanel>
+            </DockPanel>
+        </StackPanel>
+
+        <StackPanel Visibility="{Binding HasConflicts, Converter={StaticResource Visible}}">
+            <TextBlock Style="{StaticResource SpacedSectionTitle}" Foreground="{DynamicResource HaictorStateWaitingBrush}" TextWrapping="Wrap"
+                       Text="{l:Tr 'Modified on this computer and in the repository, nothing was overwritten:'}" />
+            <ItemsControl ItemsSource="{Binding Conflicts}" Focusable="False" />
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <Button MinWidth="110" Content="{l:Tr 'Keep my version'}" IsEnabled="{Binding IsIdle}" Click="OnKeepLocalClick" />
+                <Button MinWidth="110" Margin="8,0,0,0" Content="{l:Tr 'Take the repository version'}"
+                        IsEnabled="{Binding IsIdle}" Click="OnTakeRemoteClick" />
+            </StackPanel>
+        </StackPanel>
+
+        <StackPanel Visibility="{Binding HasExcludedFiles, Converter={StaticResource Visible}}">
+            <TextBlock Style="{StaticResource SpacedSectionTitle}" Foreground="{DynamicResource HaictorStateWaitingBrush}" TextWrapping="Wrap"
+                       Text="{l:Tr 'Not synchronized, a key or a token was found:'}" />
+            <ItemsControl ItemsSource="{Binding ExcludedFiles}" Focusable="False" />
+        </StackPanel>
+
+        <TextBlock Style="{StaticResource MutedWrapText}" Margin="0,12,0,0" Text="{Binding BackupText}" />
+
+        <DockPanel Margin="0,12,0,0">
+            <ProgressBar DockPanel.Dock="Left" Width="80" Height="4" Margin="0,0,10,0" IsIndeterminate="{Binding IsBusy}" VerticalAlignment="Center"
+                         Visibility="{Binding IsBusy, Converter={StaticResource Visible}}" />
+            <TextBlock x:Name="StatusLine" Text="{Binding StatusText}" TextWrapping="Wrap" />
+        </DockPanel>
+    </StackPanel>
+</UserControl>

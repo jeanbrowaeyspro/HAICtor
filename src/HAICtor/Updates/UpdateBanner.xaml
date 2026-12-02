@@ -1,0 +1,16 @@
+<UserControl x:Class="HAICtor.Updates.UpdateBanner"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:HAICtor.Localization">
+    <!-- Bandeau d'une mise à jour qui attend la fin des tâches des sessions : affiché seulement pendant l'attente. -->
+    <Border Background="{DynamicResource HaictorPermissionBrush}" BorderBrush="{DynamicResource HaictorPermissionBorderBrush}"
+            BorderThickness="0,0,0,1" Padding="16,8">
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                <Button Style="{DynamicResource AccentButtonStyle}" MinWidth="80" Content="{l:Tr 'Restart now'}" Click="OnRestartClick" />
+                <Button Margin="8,0,0,0" MinWidth="80" Content="{l:Tr 'Cancel'}" Click="OnCancelClick" />
+            </StackPanel>
+            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding BannerText}" />
+        </DockPanel>
+    </Border>
+</UserControl>

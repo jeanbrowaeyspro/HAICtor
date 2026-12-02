@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <Import Project="..\..\Versions.props" />
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>HAICtor.Relay</AssemblyName>
+    <RootNamespace>HAICtor.Relay</RootNamespace>
+    <Product>HAICtor</Product>
+    <Description>Relais entre Claude Code (barre d'état, hooks) et HAICtor</Description>
+    <Version>$(HaictorVersion)</Version>
+    <IsAotCompatible>true</IsAotCompatible>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\HAICtor.Core\Relay\RelayFiles.cs;..\HAICtor.Core\Relay\RelayEvent.cs;..\HAICtor.Core\Relay\StatusLineData.cs;..\HAICtor.Core\Relay\RelayPermission.cs;..\HAICtor.Core\Relay\RelayPause.cs;..\HAICtor.Core\Relay\SafeFile.cs;..\HAICtor.Core\Diagnostics\Log.cs;..\HAICtor.Core\Json\JsonText.cs" LinkBase="Shared" />
+  </ItemGroup>
+
+</Project>
