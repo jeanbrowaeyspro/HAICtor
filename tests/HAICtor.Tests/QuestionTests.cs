@@ -129,6 +129,38 @@ public class QuestionTests
     }
 
     [Fact]
+    public void Enter_in_a_free_answer_moves_to_the_next_unanswered_question_then_sends()
+    {
+        var (chat, responder) = Create();
+        chat.ApplyRelay(Asking, [Request("q1", input: TwoQuestions)]);
+        var card = Assert.IsType<ChatQuestionItem>(chat.Items.Single());
+        var (tools, database) = (card.Questions[0], card.Questions[1]);
+
+        // Question sans réponse : rien ne se passe.
+        Assert.Null(card.Advance(tools));
+        // Question répondue, l'autre aussi (choix recommandé) : la carte part.
+        database.OtherText = "MariaDB";
+        tools.OtherText = "Git";
+        Assert.Null(card.Advance(tools));
+        Assert.Equal("Git", (string?)Answers(responder.Answers.Single())["Quels outils installer ?"]);
+        Assert.True(card.IsSending);
+    }
+
+    [Fact]
+    public void Enter_in_a_free_answer_points_to_the_first_unanswered_question_after_it()
+    {
+        var (chat, responder) = Create();
+        chat.ApplyRelay(Asking, [Request("q1", input: TwoQuestions)]);
+        var card = Assert.IsType<ChatQuestionItem>(chat.Items.Single());
+        var (tools, database) = (card.Questions[0], card.Questions[1]);
+
+        // Dernière question répondue, la première non : retour au début.
+        database.OtherText = "MariaDB";
+        Assert.Same(tools, card.Advance(database));
+        Assert.Empty(responder.Calls);
+    }
+
+    [Fact]
     public void A_free_answer_replaces_the_choice_of_a_single_choice()
     {
         var (chat, responder) = Create();

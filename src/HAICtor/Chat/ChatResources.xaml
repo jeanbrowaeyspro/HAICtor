@@ -338,7 +338,9 @@
             <!-- Réponse libre écrite : cadre bleu, comme un choix pris. -->
             <Grid Margin="0,2,0,0">
                 <Border x:Name="OtherFrame" Margin="-2" CornerRadius="6" BorderThickness="2" BorderBrush="Transparent" IsHitTestVisible="False" />
-                <TextBox x:Name="Other" AcceptsReturn="False" TextWrapping="Wrap" FontSize="{x:Static local:ChatText.Size}"
+                <TextBox x:Name="Other" AcceptsReturn="True" TextWrapping="Wrap" FontSize="{x:Static local:ChatText.Size}"
+                         local:QuestionAnswerField.IsEnabled="True"
+                         ToolTip="{l:Tr 'Enter: next question, or send once all are answered. Shift+Enter or Alt+Enter: new line.'}"
                          Text="{Binding OtherText, UpdateSourceTrigger=PropertyChanged}" />
                 <TextBlock x:Name="OtherHint" Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed"
                            FontSize="{x:Static local:ChatText.Size}" Foreground="{DynamicResource HaictorMutedTextBrush}" Text="{l:TrData OtherHint}">

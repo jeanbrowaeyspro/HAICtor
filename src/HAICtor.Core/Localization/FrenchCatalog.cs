@@ -463,6 +463,8 @@ public static class FrenchCatalog
         ["Send"] = "Envoyer",
         ["Send to Claude (Enter)"] = "Envoyer à Claude (Entrée)",
         ["Enter: send to Claude. Shift+Enter or Alt+Enter: new line."] = "Entrée : envoyer à Claude. Maj+Entrée ou Alt+Entrée : nouvelle ligne.",
+        ["Enter: next question, or send once all are answered. Shift+Enter or Alt+Enter: new line."] =
+            "Entrée : question suivante, ou envoi quand toutes ont leur réponse. Maj+Entrée ou Alt+Entrée : nouvelle ligne.",
         ["Interrupt"] = "Interrompre",
         ["Interrupt Claude (Esc in the terminal)"] = "Interrompre Claude (Échap dans le terminal)",
         ["Pause: Claude stops as soon as it can, without cutting off the current action (Shift+Esc)"] =

@@ -75,6 +75,14 @@ public partial class ChatView : UserControl
     internal static bool BreaksLine(Key key, Key systemKey, ModifierKeys modifiers) =>
         key == Key.System && systemKey == Key.Enter && modifiers == ModifierKeys.Alt;
 
+    /// <summary>Passage à la ligne à la place de la sélection, curseur après lui.</summary>
+    internal static void InsertNewLine(TextBox box)
+    {
+        var start = box.SelectionStart;
+        box.SelectedText = Environment.NewLine;
+        box.CaretIndex = start + Environment.NewLine.Length;
+    }
+
     /// <summary>Entrée envoie ; Tab dans une saisie vide prend la suggestion de Claude Code, curseur à la fin.</summary>
     private void OnInputKeyDown(object sender, KeyEventArgs e)
     {
@@ -95,9 +103,7 @@ public partial class ChatView : UserControl
         else if (BreaksLine(e.Key, e.SystemKey, Keyboard.Modifiers))
         {
             e.Handled = true;
-            var start = InputBox.SelectionStart;
-            InputBox.SelectedText = Environment.NewLine;
-            InputBox.CaretIndex = start + Environment.NewLine.Length;
+            InsertNewLine(InputBox);
         }
         else if (e.Key == Key.Tab && Keyboard.Modifiers == ModifierKeys.None && chat.AcceptSuggestion())
         {

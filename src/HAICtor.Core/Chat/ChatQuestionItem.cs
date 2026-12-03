@@ -132,7 +132,7 @@ public sealed class ChatQuestion : ObservableObject
 /// Carte d'une question de Claude Code dans le fil, tirée de sa demande d'autorisation au relais
 /// (<see cref="RelayPermission"/>) : AskUserQuestion (une question ou plus) ou ExitPlanMode (plan à valider, avec les
 /// choix du terminal). La réponse (<see cref="Answer"/>) part par <see cref="ValidateCommand"/>, ou dès le clic sur un
-/// choix quand il n'y a qu'une question à choix simple.
+/// choix quand il n'y a qu'une question à choix simple, ou par Entrée dans une réponse libre (<see cref="Advance"/>).
 /// </summary>
 public sealed class ChatQuestionItem : ChatItem
 {
@@ -286,6 +286,24 @@ public sealed class ChatQuestionItem : ChatItem
         new(PermissionChoice.Deny, Message: (IsPlan ? KeepPlanningMessage : ReplyMessage) + message);
 
     public ICommand ValidateCommand { get; }
+
+    /// <summary>
+    /// Entrée dans la réponse libre de <paramref name="question"/> : carte envoyée quand toutes les questions ont leur
+    /// réponse, sinon prochaine question sans réponse (après celle-ci, puis depuis le début), où passer. Null quand la
+    /// carte part ou que <paramref name="question"/> n'a pas encore de réponse.
+    /// </summary>
+    public ChatQuestion? Advance(ChatQuestion question)
+    {
+        if (IsSending || !question.IsAnswered)
+            return null;
+        if (CanValidate)
+        {
+            Send();
+            return null;
+        }
+        var at = Questions.IndexOf(question);
+        return Questions.Skip(at + 1).Concat(Questions.Take(at)).FirstOrDefault(other => !other.IsAnswered);
+    }
 
     public ICommand CancelCommand { get; }
 

@@ -332,6 +332,41 @@ public sealed class ChatViewRenderTests
     }
 
     [Fact]
+    public void Enter_in_a_free_answer_moves_to_the_next_question_then_sends_the_card()
+    {
+        const string questions = """
+            {"questions":[{"question":"Quelle base ?","header":"Base","multiSelect":false,"options":[{"label":"SQLite (Recommended)"},{"label":"PostgreSQL"}]},
+             {"question":"Quels outils ?","header":"Outils","multiSelect":true,"options":[{"label":"Git"},{"label":"Docker"}]}]}
+            """;
+        UiThread.Run(() =>
+        {
+            var responder = new RecordingResponder();
+            var chat = new ChatViewModel(new RecordingConsole(), responder);
+            chat.ApplyRelay(new HookSnapshot(SessionState.WaitingForInput, DateTimeOffset.Now, false, Question: true),
+                [RelayPermission.FromHookInput(RelayInputs.Permission(QuestionTools.Ask, false, questions.ReplaceLineEndings("")), "q1", DateTimeOffset.Now, 1)!]);
+            var view = new ChatView { DataContext = chat };
+            // Fenêtre jamais affichée (pas de WS_VISIBLE) : les champs peuvent prendre le focus clavier.
+            using var source = new System.Windows.Interop.HwndSource(
+                new System.Windows.Interop.HwndSourceParameters("Essai carte") { Width = 640, Height = 700, WindowStyle = 0 }) { RootVisual = view };
+            UiThread.Render(view, 640, 700);
+            var fields = Descendants<TextBox>(view).Where(box => box.Name == "Other").ToList();
+            Assert.Equal(2, fields.Count);
+            void Enter(TextBox field) => field.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Enter)
+                { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+
+            // Base répondue d'avance (choix recommandé), Outils non : Entrée passe au champ d'Outils.
+            fields[0].Focus();
+            Enter(fields[0]);
+            Assert.True(fields[1].IsKeyboardFocused);
+            Assert.Empty(responder.Calls);
+
+            fields[1].Text = "Node";
+            Enter(fields[1]);
+            Assert.Equal("Node", (string?)System.Text.Json.Nodes.JsonNode.Parse(responder.Answers.Single().InputJson!)!["answers"]!["Quels outils ?"]);
+        });
+    }
+
+    [Fact]
     public void User_bubbles_follow_chat_width_when_resized()
     {
         UiThread.Run(() =>
