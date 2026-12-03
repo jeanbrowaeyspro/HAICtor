@@ -71,6 +71,10 @@ public partial class ChatView : UserControl
     /// <summary>Entrée seule envoie ; Maj+Entrée (ou toute autre combinaison) reste un passage à la ligne.</summary>
     internal static bool Sends(Key key, ModifierKeys modifiers) => key == Key.Enter && modifiers == ModifierKeys.None;
 
+    /// <summary>Alt+Entrée, que WPF signale comme touche système et que la saisie ignore : passage à la ligne comme Maj+Entrée.</summary>
+    internal static bool BreaksLine(Key key, Key systemKey, ModifierKeys modifiers) =>
+        key == Key.System && systemKey == Key.Enter && modifiers == ModifierKeys.Alt;
+
     /// <summary>Entrée envoie ; Tab dans une saisie vide prend la suggestion de Claude Code, curseur à la fin.</summary>
     private void OnInputKeyDown(object sender, KeyEventArgs e)
     {
@@ -87,6 +91,13 @@ public partial class ChatView : UserControl
         {
             e.Handled = true;
             chat.SendCommand.Execute(null);
+        }
+        else if (BreaksLine(e.Key, e.SystemKey, Keyboard.Modifiers))
+        {
+            e.Handled = true;
+            var start = InputBox.SelectionStart;
+            InputBox.SelectedText = Environment.NewLine;
+            InputBox.CaretIndex = start + Environment.NewLine.Length;
         }
         else if (e.Key == Key.Tab && Keyboard.Modifiers == ModifierKeys.None && chat.AcceptSuggestion())
         {

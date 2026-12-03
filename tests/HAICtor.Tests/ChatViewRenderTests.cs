@@ -24,6 +24,14 @@ public sealed class ChatViewRenderTests
     public void Enter_alone_sends(Key key, ModifierKeys modifiers, bool sends) =>
         Assert.Equal(sends, ChatView.Sends(key, modifiers));
 
+    [Theory]
+    [InlineData(Key.System, Key.Enter, ModifierKeys.Alt, true)]
+    [InlineData(Key.System, Key.Enter, ModifierKeys.Alt | ModifierKeys.Shift, false)]
+    [InlineData(Key.System, Key.A, ModifierKeys.Alt, false)]
+    [InlineData(Key.Enter, Key.None, ModifierKeys.None, false)]
+    public void Alt_Enter_breaks_line(Key key, Key systemKey, ModifierKeys modifiers, bool breaks) =>
+        Assert.Equal(breaks, ChatView.BreaksLine(key, systemKey, modifiers));
+
     [Fact]
     public void Chat_RendersThreadToolAndPermissionDarkAndFrench()
     {
