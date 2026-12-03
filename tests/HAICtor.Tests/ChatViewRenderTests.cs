@@ -479,6 +479,42 @@ public sealed class ChatViewRenderTests
         });
     }
 
+    [Fact]
+    public void Selection_across_bubbles_marks_every_line_of_a_list_item_that_starts_with_code()
+    {
+        UiThread.Run(() =>
+        {
+            var chat = new ChatViewModel(new RecordingConsole(), new RecordingResponder());
+            chat.Apply(new[]
+            {
+                Prompt("Question", 1),
+                Assistant("end_turn", 100, 2, blocks: [TextBlock(
+                    "- `FB_AxeLineaire` : les butées en cote (`ButeeInferieure` / `ButeeSuperieure`) sont maintenant calculées à partir des butées effectives, pour chaque borne physique, en tenant compte de la sortie de sa griffe.\n- Fin.")]),
+            }.SelectMany(line => TranscriptEntries.Parse(line, mainConversation: true)).ToList(), restarted: true);
+            var view = new ChatView { DataContext = chat };
+            UiThread.Render(new Border { Child = view }, 640, 700);
+
+            var prompt = chat.Items.OfType<ChatPromptItem>().Single();
+            var reply = chat.Items.OfType<ChatReplyItem>().Single();
+            view.Selection.Select(prompt, 0, reply, int.MaxValue);
+
+            var viewer = Descendants<MarkdownViewer>(view).Single(box => box.DataContext == reply);
+            var document = viewer.Document;
+            var first = document.ContentStart.GetInsertionPosition(System.Windows.Documents.LogicalDirection.Forward);
+            var item = (System.Windows.Documents.Paragraph)first.Paragraph!;
+            var itemEnd = item.ContentEnd.GetInsertionPosition(System.Windows.Documents.LogicalDirection.Backward);
+            Assert.True(first.GetCharacterRect(System.Windows.Documents.LogicalDirection.Forward).Top
+                < itemEnd.GetCharacterRect(System.Windows.Documents.LogicalDirection.Backward).Top - 1, "L'élément de liste doit tenir sur plusieurs lignes.");
+            // Chaque ligne de l'élément est marquée : la première (qui commence par le code) comme la dernière.
+            foreach (var (position, direction) in new[] { (first, System.Windows.Documents.LogicalDirection.Forward), (itemEnd, System.Windows.Documents.LogicalDirection.Backward) })
+            {
+                var character = position.GetCharacterRect(direction);
+                var center = viewer.TransformToVisual(view.SelectionMarks).Transform(new System.Windows.Point(character.Left + (direction == System.Windows.Documents.LogicalDirection.Forward ? 2 : -2), character.Top + character.Height / 2));
+                Assert.Contains(view.Selection.Marks, mark => mark.Rect.Contains(center));
+            }
+        });
+    }
+
     /// <summary><paramref name="count"/> rectangles de la sélection dessinés sur la bulle <paramref name="box"/>.</summary>
     private static void AssertMarked(ChatView view, System.Windows.FrameworkElement box, int count)
     {

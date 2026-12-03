@@ -72,25 +72,35 @@ internal static class TextLines
         var next = line.GetLineStartPosition(1, out var moved);
         if (moved != 1 || next is null || next.CompareTo(line) <= 0)
         {
-            var top = line.GetCharacterRect(LogicalDirection.Forward).Top;
+            var first = line.GetCharacterRect(LogicalDirection.Forward);
             for (next = line.GetNextInsertionPosition(LogicalDirection.Forward); next is not null && next.CompareTo(end) < 0;
                  next = next.GetNextInsertionPosition(LogicalDirection.Forward))
-                if (Math.Abs(next.GetCharacterRect(LogicalDirection.Forward).Top - top) >= 1)
+                if (!SameLine(next.GetCharacterRect(LogicalDirection.Forward), first))
                     break;
         }
         return next is not null && next.CompareTo(end) < 0 ? next : null;
     }
 
-    /// <summary>Rectangle d'une ligne, de son début à <paramref name="end"/> ; null pour une ligne vide.</summary>
+    /// <summary>
+    /// Rectangle d'une ligne, de son début à <paramref name="end"/>, à la hauteur de ses deux bouts ; null pour une
+    /// ligne vide.
+    /// </summary>
     private static Rect? LineRect(TextPointer start, TextPointer end)
     {
         var left = start.GetCharacterRect(LogicalDirection.Forward);
         var right = end.GetCharacterRect(LogicalDirection.Backward);
         // Fin de ligne au début d'un paragraphe : la position d'avant est la fin du texte de la ligne.
-        if (Math.Abs(right.Top - left.Top) >= 1 && end.GetNextInsertionPosition(LogicalDirection.Backward) is { } before && before.CompareTo(start) > 0)
+        if (!SameLine(left, right) && end.GetNextInsertionPosition(LogicalDirection.Backward) is { } before && before.CompareTo(start) > 0)
             right = before.GetCharacterRect(LogicalDirection.Backward);
-        if (left.IsEmpty || right.IsEmpty || Math.Abs(right.Top - left.Top) >= 1 || right.Left <= left.Left)
+        if (!SameLine(left, right) || right.Left <= left.Left)
             return null;
-        return new Rect(left.Left, left.Top, right.Left - left.Left, left.Height);
+        var top = Math.Min(left.Top, right.Top);
+        return new Rect(left.Left, top, right.Left - left.Left, Math.Max(left.Bottom, right.Bottom) - top);
     }
+
+    /// <summary>
+    /// Deux caractères sur la même ligne affichée : leurs hauteurs se chevauchent. Une même ligne mêle des polices de
+    /// tailles différentes (code en ligne, gras), donc des hauts différents.
+    /// </summary>
+    private static bool SameLine(Rect a, Rect b) => !a.IsEmpty && !b.IsEmpty && a.Top < b.Bottom - 1 && b.Top < a.Bottom - 1;
 }
