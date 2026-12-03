@@ -461,7 +461,8 @@ public static class FrenchCatalog
         ["Show the raw terminal of Claude Code (Ctrl+Shift+T)"] = "Afficher le terminal brut de Claude Code (Ctrl+Maj+T)",
         ["Back to the chat (Ctrl+Shift+T)"] = "Revenir au chat (Ctrl+Maj+T)",
         ["Send"] = "Envoyer",
-        ["Send to Claude (Enter). Shift+Enter or Alt+Enter: new line."] = "Envoyer à Claude (Entrée). Maj+Entrée ou Alt+Entrée : nouvelle ligne.",
+        ["Send to Claude (Enter)"] = "Envoyer à Claude (Entrée)",
+        ["Enter: send to Claude. Shift+Enter or Alt+Enter: new line."] = "Entrée : envoyer à Claude. Maj+Entrée ou Alt+Entrée : nouvelle ligne.",
         ["Interrupt"] = "Interrompre",
         ["Interrupt Claude (Esc in the terminal)"] = "Interrompre Claude (Échap dans le terminal)",
         ["Pause: Claude stops as soon as it can, without cutting off the current action (Shift+Esc)"] =
