@@ -506,7 +506,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <Button x:Name="SendButton" Style="{DynamicResource AccentButtonStyle}" Content="{l:Tr 'Send'}" MinHeight="36"
-                                ToolTip="{l:Tr 'Send to Claude (Enter). Shift+Enter or Alt+Enter: new line.'}" Command="{Binding SendCommand}" />
+                                Command="{Binding SendCommand}" />
                         <Button x:Name="SendOptionsButton" Grid.Column="1" Style="{DynamicResource AccentButtonStyle}" Padding="8,0" MinHeight="36"
                                 ToolTip="{l:Tr 'Send differently'}" Click="OnSendOptionsClick" ContextMenuOpening="OnSendOptionsMenuOpening">
                             <TextBlock FontFamily="{StaticResource IconFont}" FontSize="10" Text="&#xE70D;" />
@@ -561,6 +561,7 @@
                     <TextBox x:Name="InputBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="36" MaxHeight="220" Padding="10,6,36,6"
                              VerticalScrollBarVisibility="Auto" SpellCheck.IsEnabled="False" FontSize="{x:Static local:ChatText.Size}"
                              IsReadOnly="{Binding Dictation.IsActive, Mode=OneWay}"
+                             ToolTip="{l:Tr 'Send to Claude (Enter). Shift+Enter or Alt+Enter: new line.'}"
                              Text="{Binding Draft, UpdateSourceTrigger=PropertyChanged}" PreviewKeyDown="OnInputKeyDown"
                              GotKeyboardFocus="OnInputFocused"
                              TextChanged="OnInputChanged" SelectionChanged="OnInputChanged">
