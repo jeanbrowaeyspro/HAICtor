@@ -4,6 +4,11 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 (livraison). Le workflow de publication refuse une étiquette sans rubrique et en reprend le texte comme notes de la
 Release.
 
+## [2.1.1] - 2026-12-03
+
+- Chat : sélection sur plusieurs bulles surlignée de façon continue pendant le glisser, qui ne s'interrompt plus en
+  quittant la bulle de départ.
+
 ## [2.1.0] - 2026-12-02
 
 - Chat : sélection du texte d'une bulle à l'autre (glisser, Maj+clic, Ctrl+C ou "Copier").
