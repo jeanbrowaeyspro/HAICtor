@@ -4,6 +4,15 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 (livraison). Le workflow de publication refuse une étiquette sans rubrique et en reprend le texte comme notes de la
 Release.
 
+## [2.2.0] - 2026-12-03
+
+- Carte de question : Entrée dans la réponse libre passe à la prochaine question sans réponse, ou envoie la carte
+  quand toutes ont leur réponse. Maj+Entrée et Alt+Entrée y passent à la ligne.
+- Chat : Alt+Entrée passe à la ligne dans la saisie, comme Maj+Entrée. Raccourcis d'envoi rappelés en infobulle de
+  la saisie.
+- Chat : sélection sur plusieurs bulles surlignée de façon continue pendant le glisser, qui ne s'interrompt plus en
+  quittant la bulle de départ. Une ligne qui mêle du code en ligne et du texte est surlignée en entier.
+
 ## [2.1.2] - 2026-12-03
 
 - Chat : une ligne qui mêle du code en ligne et du texte est surlignée en entier dans une sélection sur plusieurs
