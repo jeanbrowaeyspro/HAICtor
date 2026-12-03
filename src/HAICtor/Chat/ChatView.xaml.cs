@@ -23,7 +23,7 @@ public partial class ChatView : UserControl
     {
         InitializeComponent();
         _follower = new ScrollFollower(Thread, "Scroller", BottomButton);
-        _selection = new ThreadSelection(Thread, () => Scroller);
+        _selection = new ThreadSelection(Thread, () => Scroller, SelectionMarks);
         CommandManager.AddPreviewCanExecuteHandler(InputBox, OnInputCanPaste);
         CommandManager.AddPreviewExecutedHandler(InputBox, OnInputPaste);
         // Bouton scindé Envoyer | flèche : coins arrondis et bordure seulement à l'extérieur (propriété jointe lue par le gabarit Fluent).

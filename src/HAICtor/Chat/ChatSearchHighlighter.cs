@@ -207,42 +207,10 @@ public sealed class ChatSearchHighlighter : FrameworkElement
     /// <summary>Rectangles d'un passage du texte, un par ligne affichée, dans les coordonnées du calque.</summary>
     private IEnumerable<Rect> Rects(FrameworkElement element, ElementText text, int start, int length)
     {
-        var lines = new List<Rect>();
-        for (var i = start; i < start + length; i++)
-        {
-            if (CharRect(element, text, i) is not { } rect)
-                continue;
-            if (lines.Count > 0 && Math.Abs(lines[^1].Top - rect.Top) < 1)
-                lines[^1] = Rect.Union(lines[^1], rect);
-            else
-                lines.Add(rect);
-        }
-        var toOverlay = element.TransformToVisual(this);
-        var bounds = new Rect(element.RenderSize);
-        foreach (var line in lines)
-        {
-            var inside = Rect.Intersect(line, bounds);
-            if (!inside.IsEmpty)
-                yield return toOverlay.TransformBounds(inside);
-        }
-    }
-
-    /// <summary>Rectangle d'un caractère dans l'élément, null pour un saut de ligne ajouté.</summary>
-    private static Rect? CharRect(FrameworkElement element, ElementText text, int index)
-    {
-        if (element is TextBox box)
-        {
-            if (index >= box.Text.Length || box.Text[index] is '\n' or '\r')
-                return null;
-            var left = box.GetRectFromCharacterIndex(index);
-            var right = box.GetRectFromCharacterIndex(index, trailingEdge: true);
-            return left.IsEmpty || right.IsEmpty ? null : new Rect(left.Left, left.Top, Math.Max(0, right.Left - left.Left), left.Height);
-        }
-        if (text.Pointer(index) is not { } pointer || pointer.GetPositionAtOffset(1) is not { } next)
-            return null;
-        var from = pointer.GetCharacterRect(LogicalDirection.Forward);
-        var to = next.GetCharacterRect(LogicalDirection.Backward);
-        return from.IsEmpty || to.IsEmpty || to.Left < from.Left ? null : new Rect(from.Left, from.Top, to.Left - from.Left, from.Height);
+        var lines = element is TextBox box ? TextLines.Of(box, start, start + length)
+            : text.Pointer(start) is { } from && text.After(start, start + length) is { } to ? TextLines.Of(from, to)
+            : [];
+        return TextLines.ToLayer(element, lines, this);
     }
 
     private static SolidColorBrush Frozen(Color color)
@@ -266,6 +234,18 @@ public sealed class ChatSearchHighlighter : FrameworkElement
                 var offset = index - runIndex;
                 return offset < start.GetTextRunLength(LogicalDirection.Forward) ? start.GetPositionAtOffset(offset) : null;
             }
+            return null;
+        }
+
+        /// <summary>
+        /// Position derrière le dernier caractère du texte avant <paramref name="end"/>, sauts de ligne ajoutés sautés,
+        /// sans revenir avant <paramref name="start"/> ; null s'il n'y en a pas.
+        /// </summary>
+        public TextPointer? After(int start, int end)
+        {
+            for (var index = end - 1; index >= start; index--)
+                if (Pointer(index) is { } pointer)
+                    return pointer.GetPositionAtOffset(1);
             return null;
         }
     }

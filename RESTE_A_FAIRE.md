@@ -1,7 +1,7 @@
 # HAICtor - reste à faire
 
 ## Chat graphique
-- Sélection d'une bulle à l'autre (ThreadSelection, 2026-12-02) : glisser, défilement au bord, Maj+clic, Ctrl+C. Copie du texte affiché des messages et des réponses seulement, une ligne vide entre deux. À valider à l'usage (la souris ne se teste pas hors écran) : clic droit puis "Copier" sans perdre la sélection, retour d'une bulle sortie de l'écran.
+- Sélection d'une bulle à l'autre (ThreadSelection, 2026-12-02) : glisser, défilement au bord, Maj+clic, Ctrl+C. Copie du texte affiché des messages et des réponses seulement, une ligne vide entre deux. Sur plusieurs bulles, sélection dessinée sur un calque posé sur le fil (2026-12-03, WPF ne dessine pas la sélection d'une bulle sans focus). À valider à l'usage (la souris ne se teste pas hors écran) : surlignage continu pendant le glisser, couleur identique à la sélection d'une seule bulle, lignes vides non surlignées, clic droit puis "Copier" sans perdre la sélection, retour d'une bulle sortie de l'écran.
 - Attente d'une réponse dans HAICtor limitée à 59 min (délai du hook PermissionRequest 1 h) : ensuite Claude Code repose la question dans le terminal.
 - Message saisi pendant le démarrage : le premier attend, la suite reste dans la saisie tant qu'il n'est pas parti. Claude Code arrêté avant d'être prêt : le message revient dans la saisie.
 - Session de l'application Claude encore ouverte là-bas : le premier message est refusé par la détection habituelle et reste dans la saisie.

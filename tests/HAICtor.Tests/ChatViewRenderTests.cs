@@ -451,18 +451,39 @@ public sealed class ChatViewRenderTests
             Assert.True(view.Selection.SpansItems);
             Assert.Equal("question\r\n\r\nRéponse en gras.\r\nSecond paragraphe.\r\n\r\nDeuxième question\r\n\r\nDernière",
                 view.Selection.Text());
-            // Chaque bulle montre sa part, même sans le focus.
+            // Chaque bulle montre sa part sur le calque, même sans le focus, et la sélection de WPF reste vide.
             var firstBox = Descendants<TextBox>(view).Single(box => box.DataContext == prompts[0] && box.Text == "Première question");
-            Assert.Equal("question", firstBox.SelectedText);
-            Assert.True(firstBox.IsInactiveSelectionHighlightEnabled);
+            var secondBox = Descendants<TextBox>(view).Single(box => box.DataContext == prompts[1] && box.Text == "Deuxième question");
             var middle = Descendants<MarkdownViewer>(view).Single(viewer => viewer.DataContext == replies[0]);
-            Assert.Equal("Réponse en gras.\r\nSecond paragraphe.", middle.Selection.Text.TrimEnd('\r', '\n'));
-            Assert.Equal("Dernière", last.Selection.Text);
+            AssertMarked(view, firstBox, 1);
+            AssertMarked(view, middle, 2);
+            AssertMarked(view, secondBox, 1);
+            AssertMarked(view, last, 1);
+            Assert.Equal(5, view.Selection.Marks.Count);
+            Assert.Equal("", firstBox.SelectedText);
+            Assert.True(middle.Selection.IsEmpty);
+            // Seule la fin de la première bulle est marquée.
+            var firstMark = view.Selection.Marks.First();
+            var start = firstBox.TransformToVisual(view.SelectionMarks).Transform(firstBox.GetRectFromCharacterIndex("Première ".Length).TopLeft);
+            Assert.InRange(firstMark.Rect.Left, start.X - 1, start.X + 1);
 
-            // Sélection dans l'autre sens : même texte.
+            // Sélection dans l'autre sens : mêmes marques.
+            var marks = view.Selection.Marks.Select(mark => mark.Rect).ToList();
             view.Selection.Select(replies[1], lastOffset, prompts[0], "Première ".Length);
+            Assert.Equal(marks, view.Selection.Marks.Select(mark => mark.Rect));
+
+            // Sélection revenue dans une seule bulle : celle de WPF, calque vide.
+            view.Selection.Select(prompts[0], "Première ".Length, prompts[0], "Première question".Length);
+            Assert.Empty(view.Selection.Marks);
             Assert.Equal("question", firstBox.SelectedText);
         });
+    }
+
+    /// <summary><paramref name="count"/> rectangles de la sélection dessinés sur la bulle <paramref name="box"/>.</summary>
+    private static void AssertMarked(ChatView view, System.Windows.FrameworkElement box, int count)
+    {
+        var bounds = box.TransformToVisual(view.SelectionMarks).TransformBounds(new System.Windows.Rect(box.RenderSize));
+        Assert.Equal(count, view.Selection.Marks.Count(mark => bounds.Contains(mark.Rect)));
     }
 
     internal static IEnumerable<T> Descendants<T>(System.Windows.DependencyObject parent) where T : System.Windows.DependencyObject

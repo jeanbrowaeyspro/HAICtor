@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using HAICtor.Core.Chat;
 
@@ -14,7 +15,9 @@ namespace HAICtor.Chat;
 /// Sélection du texte à travers plusieurs bulles du fil : glisser d'une bulle à l'autre (le fil défile au bord), ou
 /// Maj+clic dans une autre bulle. La sélection est retenue par message (début, fin, position dans le texte), si bien
 /// qu'une bulle qui revient à l'écran (fil virtualisé) la retrouve. Ctrl+C ou "Copier" copie le texte affiché des
-/// messages, une ligne vide entre deux messages. Dans une seule bulle, la sélection reste celle de WPF.
+/// messages, une ligne vide entre deux messages. Dans une seule bulle, la sélection reste celle de WPF. Sur plusieurs,
+/// elle est dessinée sur un calque posé sur le fil : WPF ne dessine pas la sélection d'une bulle qui n'a pas eu le
+/// focus depuis.
 /// </summary>
 public sealed class ThreadSelection
 {
@@ -39,21 +42,31 @@ public sealed class ThreadSelection
 
     private readonly ItemsControl _thread;
     private readonly Func<ScrollViewer?> _scroller;
+    private readonly MarksLayer _layer;
     private readonly DispatcherTimer _autoScroll;
     private Endpoint? _anchor;
     private Endpoint? _focus;
     private bool _dragging;
+    private bool _pending;
 
-    public ThreadSelection(ItemsControl thread, Func<ScrollViewer?> scroller)
+    /// <summary>Sélection du fil <paramref name="thread"/>, dessinée sur <paramref name="layer"/> quand elle couvre plusieurs messages.</summary>
+    public ThreadSelection(ItemsControl thread, Func<ScrollViewer?> scroller, MarksLayer layer)
     {
         _thread = thread;
         _scroller = scroller;
+        _layer = layer;
         _autoScroll = new DispatcherTimer(ScrollPeriod, DispatcherPriority.Input, OnAutoScroll, thread.Dispatcher) { IsEnabled = false };
         thread.SetValue(OwnerProperty, this);
         thread.PreviewMouseLeftButtonDown += OnMouseDown;
         thread.PreviewMouseMove += OnMouseMove;
         thread.PreviewMouseLeftButtonUp += (_, _) => EndDrag();
-        thread.LostMouseCapture += (_, _) => EndDrag();
+        // La bulle de départ perd aussi la souris quand le fil la prend : l'événement remonte jusqu'au fil.
+        thread.LostMouseCapture += (_, e) =>
+        {
+            if (e.OriginalSource == thread)
+                EndDrag();
+        };
+        thread.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((_, _) => Refresh()));
         thread.PreviewMouseRightButtonDown += OnRightMouseDown;
         thread.PreviewKeyDown += OnKeyDown;
         CommandManager.AddPreviewCanExecuteHandler(thread, OnCanCopy);
@@ -83,6 +96,9 @@ public sealed class ThreadSelection
         return string.Join("\r\n\r\n", parts);
     }
 
+    /// <summary>Rectangles de la sélection dessinés sur le calque, dans ses coordonnées.</summary>
+    internal IReadOnlyList<(Rect Rect, Brush Brush)> Marks => _layer.Marks;
+
     /// <summary>Sélection posée de <paramref name="from"/> à <paramref name="to"/> (positions dans le texte des bulles).</summary>
     internal void Select(ChatItem from, int fromOffset, ChatItem to, int toOffset)
     {
@@ -95,13 +111,24 @@ public sealed class ThreadSelection
     {
         if (d is not TextBoxBase box || e.NewValue is not true)
             return;
-        // Les bulles voisines restent surlignées pendant qu'une seule a le focus.
-        box.IsInactiveSelectionHighlightEnabled = true;
-        box.Loaded += (_, _) =>
+        // Bulle qui revient à l'écran : la sélection y est redessinée.
+        box.Loaded += (_, _) => (box.GetValue(OwnerProperty) as ThreadSelection)?.Refresh();
+    }
+
+    /// <summary>Sélection redessinée une fois la mise en page faite (défilement, bulle qui revient à l'écran).</summary>
+    private void Refresh()
+    {
+        if (_pending)
+            return;
+        _pending = true;
+        _thread.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
         {
-            if (box.GetValue(OwnerProperty) is ThreadSelection { SpansItems: true } owner)
-                owner.ApplyTo(box);
-        };
+            _pending = false;
+            if (SpansItems)
+                Apply();
+            else
+                _layer.Show([]);
+        });
     }
 
     private void OnMouseDown(object sender, MouseButtonEventArgs e)
@@ -119,6 +146,7 @@ public sealed class ThreadSelection
         var box = hit is null ? null : BoxOf(hit.Item);
         _anchor = box is not null && Contains(box, e.GetPosition(box)) ? hit : null;
         _focus = null;
+        _layer.Show([]);
         foreach (var other in Boxes())
             if (other != box)
                 Clear(other);
@@ -152,10 +180,10 @@ public sealed class ThreadSelection
         if (!SpansItems || e.Key is Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift or Key.LeftAlt or Key.RightAlt or Key.System
             || ApplicationCommands.Copy.InputGestures.OfType<KeyGesture>().Any(gesture => gesture.Matches(sender, e)))
             return;
+        if (Boxes().FirstOrDefault(box => box.IsKeyboardFocusWithin) is { } focused)
+            ApplyTo(focused);
         _anchor = _focus = null;
-        foreach (var box in Boxes())
-            if (!box.IsKeyboardFocusWithin)
-                Clear(box);
+        _layer.Show([]);
     }
 
     private void OnCanCopy(object sender, CanExecuteRoutedEventArgs e)
@@ -229,8 +257,11 @@ public sealed class ThreadSelection
         Track(point);
     }
 
-    private Rect? ViewportBounds() =>
-        ThreadLayout.Viewport(_scroller()) is { } presenter ? presenter.TransformToVisual(_thread).TransformBounds(new Rect(presenter.RenderSize)) : null;
+    /// <summary>Zone visible du fil, dans les coordonnées de <paramref name="target"/> (le fil par défaut).</summary>
+    private Rect? ViewportBounds(Visual? target = null) =>
+        ThreadLayout.Viewport(_scroller()) is { } presenter
+            ? presenter.TransformToVisual(target ?? _thread).TransformBounds(new Rect(presenter.RenderSize))
+            : null;
 
     /// <summary>
     /// Message à la hauteur de <paramref name="point"/> (coordonnées du fil), le plus proche entre deux messages, et
@@ -299,11 +330,52 @@ public sealed class ThreadSelection
         return (index == bounds.First.Index ? bounds.First.Offset : 0, index == bounds.Last.Index ? bounds.Last.Offset : End);
     }
 
-    /// <summary>Sélection montrée dans les bulles à l'écran.</summary>
+    /// <summary>
+    /// Sélection montrée dans les bulles à l'écran : celle de WPF dans une seule bulle ; sur plusieurs, rectangles du
+    /// calque coupés à la zone visible, la sélection de WPF vidée pour ne pas surligner deux fois.
+    /// </summary>
     private void Apply()
     {
+        if (Bounds() is not { } bounds || bounds.First.Index == bounds.Last.Index)
+        {
+            _layer.Show([]);
+            foreach (var box in Boxes())
+                ApplyTo(box);
+            return;
+        }
+        var marks = new List<(Rect, Brush)>();
+        var viewport = ViewportBounds(_layer);
         foreach (var box in Boxes())
-            ApplyTo(box);
+        {
+            Clear(box);
+            if (viewport is not { } visible || box.DataContext is not ChatItem item || Part(item, bounds) is not { } part)
+                continue;
+            var brush = Highlight(box);
+            foreach (var line in TextLines.ToLayer(box, Lines(box, part.Start, part.End), _layer))
+            {
+                var shown = Rect.Intersect(line, visible);
+                if (!shown.IsEmpty && shown.Width > 0)
+                    marks.Add((shown, brush));
+            }
+        }
+        _layer.Show(marks);
+    }
+
+    /// <summary>Lignes affichées du texte d'une bulle entre deux positions, dans ses coordonnées.</summary>
+    private static IEnumerable<Rect> Lines(TextBoxBase box, int start, int end) => box switch
+    {
+        TextBox text => TextLines.Of(text, start, end),
+        RichTextBox rich => TextLines.Of(Position(rich.Document, start), Position(rich.Document, end)),
+        _ => [],
+    };
+
+    /// <summary>Couleur de la sélection de WPF dans la bulle (pinceau et opacité de la sélection).</summary>
+    private static Brush Highlight(TextBoxBase box)
+    {
+        var brush = (box.SelectionBrush ?? SystemColors.HighlightBrush).CloneCurrentValue();
+        brush.Opacity *= box.SelectionOpacity;
+        brush.Freeze();
+        return brush;
     }
 
     private void ApplyTo(TextBoxBase box)

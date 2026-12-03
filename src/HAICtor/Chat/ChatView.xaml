@@ -747,6 +747,7 @@
             </ItemsControl.ItemsPanel>
         </ItemsControl>
         <local:ChatSearchHighlighter x:Name="SearchMarks" />
+        <local:MarksLayer x:Name="SelectionMarks" />
         <Button x:Name="BottomButton" Style="{StaticResource ScrollToBottomButton}" />
         <Border x:Name="SearchBar" DataContext="{Binding Search}" HorizontalAlignment="Right" VerticalAlignment="Top"
                 Margin="0,6,22,0" Padding="4" CornerRadius="6" BorderThickness="1"
