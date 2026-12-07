@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
+using HAICtor.Core.Storage;
 
 namespace HAICtor.Core.Updates;
 
@@ -79,32 +80,9 @@ public sealed class UpdateClient
     {
         if (!IsEnabled)
             throw new InvalidOperationException("Recherche de mise à jour désactivée.");
-        Directory.CreateDirectory(folder);
         var target = Path.Combine(folder, release.AssetName);
-        var partial = target + ".part";
-        using (var request = CreateRequest(release.AssetApiUrl, "application/octet-stream"))
-        using (var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false))
-        {
-            response.EnsureSuccessStatusCode();
-            var total = response.Content.Headers.ContentLength ?? release.AssetSize;
-            await using var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            await using (var file = File.Create(partial))
-            {
-                var buffer = new byte[81920];
-                long written = 0;
-                int read;
-                while ((read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
-                {
-                    await file.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
-                    written += read;
-                    if (total > 0)
-                        progress?.Report((double)written / total);
-                }
-                if (release.AssetSize > 0 && written != release.AssetSize)
-                    throw new IOException($"Téléchargement incomplet : {written} octets reçus sur {release.AssetSize}.");
-            }
-        }
-        File.Move(partial, target, overwrite: true);
+        await HttpDownload.SaveAsync(_http, CreateRequest(release.AssetApiUrl, "application/octet-stream"), target, release.AssetSize,
+            progress, cancellationToken).ConfigureAwait(false);
         return target;
     }
 
