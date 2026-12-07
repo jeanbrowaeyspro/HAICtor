@@ -59,7 +59,7 @@ Une mise à jour acceptée ferme HAICtor dès qu'aucune session ne travaille. Si
 
 - Une saisie oubliée ne bloque pas la mise à jour plus d'une minute après la dernière frappe
 - Le texte non envoyé n'est pas perdu : il revient dans la saisie au redémarrage
-- Une fenêtre de dialogue modale ouverte (Paramètres) n'est pas surveillée (voir question 1)
+- Une fenêtre de dialogue ouverte (Paramètres) ne retarde pas la mise à jour : un réglage modifié mais pas encore validé est perdu
 
 ## Modifications prévues
 
@@ -77,11 +77,9 @@ Une mise à jour acceptée ferme HAICtor dès qu'aucune session ne travaille. Si
 
 - La saisie en cours bloque une mise à jour en attente, au plus 1 min après la dernière modification (Jean) : laisser finir le message sans qu'un texte oublié bloque la mise à jour indéfiniment
 - Texte non envoyé gardé et remis dans la saisie au redémarrage (Jean) : la mise à jour forcée ne fait plus rien perdre
+- Une fenêtre de dialogue ouverte (Paramètres) ne retarde pas la mise à jour (Jean) : seules la saisie et la dictée comptent, une fenêtre oubliée ne bloque rien
 
 ### Questions ouvertes
 
-Priorité moyenne
-1. Paramètres ou une autre fenêtre de dialogue ouverte : bloque aussi la mise à jour, ou non (proposé ici) ?
-
 Priorité basse
-2. Délai de 1 min réglable dans Paramètres, ou fixe (proposé ici) ?
+1. Délai de 1 min réglable dans Paramètres, ou fixe (proposé ici) ?
