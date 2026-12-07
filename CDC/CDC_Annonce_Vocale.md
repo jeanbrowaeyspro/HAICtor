@@ -198,10 +198,10 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 - Mot clé écouté aussi fenêtre réduite ou derrière une autre (Jean) : HAICtor revient au premier plan, sinon il faudrait cliquer dessus d'abord
 - Son de fin de dictée en plus de celui du début (Jean) : dit quand l'écoute est finie, surtout utile quand la dictée s'arrête seule sur un silence
 - Raccourci de "Fais le point" : Ctrl+Maj+0 (Jean), à côté de Ctrl+0 qui ouvre le tableau de bord
+- Envoi à la voix par "Envoie" gardé, case décochée par défaut (Jean) : va au bout de l'usage sans clavier
 
 ### Questions ouvertes
 
 Priorité basse
 1. Choix de la voix française par défaut (à écouter avant de trancher)
-2. Envoi à la voix par "Envoie" : garder, ou toujours Entrée au clavier ?
-3. Mot clé dit quand le tableau de bord est à l'écran : que faire (rien pour l'instant) ?
+2. Mot clé dit quand le tableau de bord est à l'écran : que faire (rien pour l'instant) ?
