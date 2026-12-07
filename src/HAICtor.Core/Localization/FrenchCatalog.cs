@@ -216,6 +216,10 @@ public static class FrenchCatalog
         ["Wait for tasks to finish"] = "Attendre la fin des tâches",
         ["The update to version {0} is waiting for {1} working session(s) to finish. HAICtor will then restart on its own."] =
             "La mise à jour vers la version {0} attend la fin de {1} session(s) en cours de travail. HAICtor redémarrera ensuite tout seul.",
+        ["The update to version {0} is waiting for you to finish typing. HAICtor will restart on its own 1 min after your last keystroke if the message is not sent. Your text will be put back in the input box."] =
+            "La mise à jour vers la version {0} attend la fin de votre saisie. HAICtor redémarrera seul 1 min après votre dernière frappe si le message n'est pas envoyé. Votre texte sera remis dans la saisie.",
+        ["The update to version {0} is waiting for {1} working session(s) to finish and for you to finish typing. Your text will be put back in the input box."] =
+            "La mise à jour vers la version {0} attend la fin de {1} session(s) en cours de travail et de votre saisie. Votre texte sera remis dans la saisie.",
         ["Close HAICtor"] = "Fermer HAICtor",
         ["Closing HAICtor now will cut them off abruptly."] = "Fermer HAICtor maintenant les coupera net.",
         ["Close now"] = "Fermer maintenant",

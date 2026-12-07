@@ -107,6 +107,18 @@ public sealed class Session : WorkspaceItem
     /// </summary>
     public bool AskAgainAtStartup { get; set; }
 
+    /// <summary>
+    /// Saisie du chat non envoyée à la fermeture pour une mise à jour (pièces jointes en mentions @"chemin"), remise
+    /// au démarrage suivant ; null sans texte.
+    /// </summary>
+    public string? UnsentDraft { get; set; }
+
+    /// <summary>
+    /// Réponse libre d'une question non envoyée à la fermeture pour une mise à jour, remise dans la question reposée ou
+    /// dans la saisie ; null sans texte.
+    /// </summary>
+    public string? UnsentAnswer { get; set; }
+
     /// <summary>Résumé "Fait / Reste" du dernier tour, repris par le tableau de bord ; null sans résumé.</summary>
     public TurnSummary? Summary { get; set; }
 }

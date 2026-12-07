@@ -450,12 +450,17 @@ public sealed class SessionManagerTests
             fixture.WriteHook(asking, new RelayEvent(at.AddSeconds(1), HookActivity.PreToolUse, Tool: "AskUserQuestion"));
             PumpUntil(() => fixture.Manager.Find(asking)!.Activity.State == SessionState.WaitingForInput);
 
-            // Fermeture pour la mise à jour : seule la session qui attend une réponse est notée.
-            fixture.Manager.KeepQuestionsForRestart();
+            // Fermeture pour la mise à jour : seule la session qui attend une réponse est notée, le texte non envoyé
+            // de chaque session est gardé.
+            fixture.Manager.Find(asking)!.Chat.Draft = "Réponse en cours";
+            fixture.Manager.Find(idle)!.Chat.Draft = "Brouillon";
+            Assert.True(fixture.Manager.IsTyping());
+            fixture.Manager.KeepForRestart();
             fixture.Manager.Dispose();
             var reloaded = new WorkspaceStore(fixture.Store.Paths).Sessions;
             Assert.True(reloaded.Single(s => s.Id == asking.Id).AskAgainAtStartup);
             Assert.False(reloaded.Single(s => s.Id == idle.Id).AskAgainAtStartup);
+            Assert.Equal("Brouillon", reloaded.Single(s => s.Id == idle.Id).UnsentDraft);
 
             // Démarrage suivant : relancée avec le message qui demande de reposer la question, une seule fois.
             var host = new ContentControl { Content = new TextBlock(), Width = 800, Height = 400 };
@@ -466,6 +471,9 @@ public sealed class SessionManagerTests
             var active = restarted.Find(asking)!;
             Assert.Null(restarted.Find(idle));
             Assert.False(asking.AskAgainAtStartup);
+            Assert.Equal("Réponse en cours", active.Chat.Draft);
+            Assert.False(restarted.IsTyping());
+            Assert.Null(idle.UnsentDraft);
             fixture.WriteSessionStart(asking, "resume");
             PumpUntil(() => ScreenText(active.Terminal).Contains("recu:HAICtor"));
             Assert.IsType<TextBlock>(host.Content);

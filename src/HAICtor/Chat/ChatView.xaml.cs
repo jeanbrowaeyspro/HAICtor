@@ -33,8 +33,20 @@ public partial class ChatView : UserControl
         SendOptionsButton.BorderThickness = new Thickness(0, 1, 1, 1);
         AddHandler(ImageViewer.RequestEvent, new RoutedEventHandler(OnImageViewRequest));
         DataContextChanged += OnDictationContextChanged;
+        DataContextChanged += OnDraftContextChanged;
         InitializeSearch();
     }
+
+    private void OnDraftContextChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.OldValue is ChatViewModel old)
+            old.DraftReplaced -= OnDraftReplaced;
+        if (e.NewValue is ChatViewModel chat)
+            chat.DraftReplaced += OnDraftReplaced;
+    }
+
+    /// <summary>Texte remis dans la saisie par le programme : curseur à la fin.</summary>
+    private void OnDraftReplaced(object? sender, EventArgs e) => InputBox.CaretIndex = InputBox.Text.Length;
 
     /// <summary>Image du fil demandée en grand : la visionneuse passera aux autres images de la conversation.</summary>
     private void OnImageViewRequest(object sender, RoutedEventArgs e)

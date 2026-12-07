@@ -30,6 +30,8 @@ public sealed partial class ChatViewModel
         if (!IsTerminalShown && QuestionRequest.Read(request.Tool, request.InputJson) is { } question)
         {
             var card = new ChatQuestionItem(_clock.GetUtcNow(), request, question, AnswerQuestion, CancelQuestion, AnswerQuestionInTerminal);
+            card.OtherTextChanged += (_, _) => OnTyped(ref _answerTypedAt);
+            RestoreAnswerInto(card);
             Items.Insert(ReadCount, card);
             _question = card;
             OnPropertyChanged(nameof(PendingQuestion));

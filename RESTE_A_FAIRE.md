@@ -35,6 +35,9 @@
 - Le workflow ne vérifie pas la branche d'origine de l'étiquette (essai ou main), seulement son accord avec
   `Versions.props` et `CHANGELOG.md`.
 - Ne pas activer `EnableCompressionInSingleFile` : le workflow cherche `HaictorUpdateTokenCode` en clair dans `HAICtor.exe`.
+- Mise à jour pendant la saisie (CDC\CDC_Mise_A_Jour_Saisie.md), à valider par Jean à l'usage : bandeau "attend la fin
+  de votre saisie" pendant la frappe, redémarrage 1 min après la dernière frappe, texte remis dans la saisie avec le
+  curseur à la fin, réponse libre d'une carte "À toi" remise dans la question reposée.
 
 ## Fichiers .jsonl de Claude Code (état, contexte, sous-agents)
 - Relié : état "en cours" / "en attente de réponse" et jauge de contexte de chaque session active, lus dans `<config>\projects\<dossier encodé>\<id>.jsonl` (`src\HAICtor.Core\Transcripts`). Dossier encodé : tout caractère autre qu'une lettre ASCII ou un chiffre devient `-`. Dossier de config : `CLAUDE_CONFIG_DIR` de l'environnement de la session, sinon `%USERPROFILE%\.claude`.

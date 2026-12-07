@@ -29,7 +29,7 @@ public sealed class UpdateService : INotifyPropertyChanged
     private bool _busy;
     private string? _waitingInstaller;
     private string _waitingVersion = "";
-    private int _waitingCount;
+    private UpdateWait _wait;
 
     public UpdateService(UpdateClient? client = null, AppVersion? currentVersion = null)
     {
@@ -111,55 +111,64 @@ public sealed class UpdateService : INotifyPropertyChanged
     /// <summary>Sessions de HAICtor qui travaillent, coupées net par l'installation ; fourni par la fenêtre principale.</summary>
     public Func<IReadOnlyList<Session>> WorkingSessions { get; set; } = () => [];
 
-    /// <summary>Installation qui attend la fin des tâches des sessions : le bandeau de mise à jour est affiché.</summary>
+    /// <summary>Saisie en cours dans un chat (texte non envoyé modifié depuis moins d'une minute, dictée) ; fourni par la fenêtre principale.</summary>
+    public Func<bool> IsTyping { get; set; } = () => false;
+
+    /// <summary>Installation qui attend la fin des tâches des sessions ou de la saisie : le bandeau de mise à jour est affiché.</summary>
     public bool IsWaiting => _waitingInstaller is not null;
 
-    /// <summary>Texte du bandeau d'attente : version et nombre de sessions encore au travail.</summary>
-    public string BannerText => _waitingInstaller is null ? "" : Localizer.Instance.Format(
-        "The update to version {0} is waiting for {1} working session(s) to finish. HAICtor will then restart on its own.",
-        _waitingVersion, _waitingCount);
+    /// <summary>Texte du bandeau d'attente : version, sessions encore au travail, saisie en cours.</summary>
+    public string BannerText => _waitingInstaller is null ? "" : _wait.BannerText(_waitingVersion);
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    private UpdateWait CurrentWait() => new(WorkingSessions().Count, IsTyping());
+
     /// <summary>
-    /// Installe tout de suite si aucune session ne travaille ; sinon demande s'il faut les couper, attendre la fin
-    /// de leurs tâches ou renoncer.
+    /// Installe tout de suite si aucune session ne travaille et qu'aucune saisie n'est en cours. Sessions au travail :
+    /// demande s'il faut les couper, attendre la fin de leurs tâches (et de la saisie) ou renoncer. Saisie seule :
+    /// attente sans question.
     /// </summary>
     private void InstallWhenFree(string installer, string version)
     {
-        var working = WorkingSessions();
-        if (working.Count == 0)
+        var wait = CurrentWait();
+        if (wait.IsFree)
         {
             InstallAndExit(installer);
             return;
         }
-        switch (WorkingSessionsDialog.AskBeforeUpdate(version, working))
+        if (wait.WorkingSessions > 0)
         {
-            case UpdateWhileWorking.RestartNow:
-                InstallAndExit(installer);
-                break;
-            case UpdateWhileWorking.WaitForTasks:
-                _waitingInstaller = installer;
-                _waitingVersion = version;
-                _waitingCount = working.Count;
-                _waitTimer.Start();
-                OnWaitChanged();
-                break;
+            switch (WorkingSessionsDialog.AskBeforeUpdate(version, WorkingSessions()))
+            {
+                case UpdateWhileWorking.RestartNow:
+                    InstallAndExit(installer);
+                    return;
+                case UpdateWhileWorking.WaitForTasks:
+                    break;
+                default:
+                    return;
+            }
         }
+        _waitingInstaller = installer;
+        _waitingVersion = version;
+        _wait = CurrentWait();
+        _waitTimer.Start();
+        OnWaitChanged();
     }
 
-    /// <summary>Relevé de l'attente : installation dès qu'aucune session ne travaille.</summary>
+    /// <summary>Relevé de l'attente : installation dès qu'aucune session ne travaille et qu'aucune saisie n'est en cours.</summary>
     private void OnWaitTick(object? sender, EventArgs e)
     {
-        var count = WorkingSessions().Count;
-        if (count == 0)
+        var wait = CurrentWait();
+        if (wait.IsFree)
         {
             RestartNow();
             return;
         }
-        if (count != _waitingCount)
+        if (wait != _wait)
         {
-            _waitingCount = count;
+            _wait = wait;
             OnWaitChanged();
         }
     }

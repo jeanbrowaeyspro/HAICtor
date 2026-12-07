@@ -113,6 +113,7 @@ public partial class MainWindow : Window
         ClaudeCodeWatch = CreateClaudeCodeWatch();
         ClaudeCodeBanner.Watch = ClaudeCodeWatch;
         Updates.WorkingSessions = Sessions.WorkingSessions;
+        Updates.IsTyping = Sessions.IsTyping;
         UpdateBanner.Updates = Updates;
         Reminders.Changed += (_, _) => RefreshRemindersItem();
         _ringer = new ReminderRinger(Reminders, this, alert => Notifications.ShowMessage(alert.Title, alert.Message), _bell);
@@ -414,9 +415,9 @@ public partial class MainWindow : Window
         SessionRequests.Dispose();
         Notifications.Dispose();
         ClaudeApp.Dispose();
-        // Redémarrage d'une mise à jour : les questions en attente seront reposées au démarrage suivant.
+        // Redémarrage d'une mise à jour : les questions en attente seront reposées et le texte non envoyé remis au démarrage suivant.
         if (UpdateService.PendingInstaller is not null)
-            Sessions.KeepQuestionsForRestart();
+            Sessions.KeepForRestart();
         Sessions.Dispose();
         SidebarModel.Dispose();
         _sync?.Dispose();

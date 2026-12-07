@@ -4,6 +4,12 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 (livraison). Le workflow de publication refuse une étiquette sans rubrique et en reprend le texte comme notes de la
 Release.
 
+## [2.2.4] - 2026-12-07
+
+- Mise à jour : elle attend aussi la fin de la saisie (texte non envoyé modifié depuis moins d'une minute, dictée en
+  cours). Le texte non envoyé, saisie du chat ou réponse libre d'une question, est remis au redémarrage, sans être
+  envoyé.
+
 ## [2.2.3] - 2026-12-07
 
 - Aucun changement par rapport à la 2.2.2.

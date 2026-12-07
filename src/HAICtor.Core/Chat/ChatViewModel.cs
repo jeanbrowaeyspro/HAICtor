@@ -131,11 +131,15 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
     /// <summary>Demandes d'autorisation en attente, au-dessus de la saisie.</summary>
     public ObservableCollection<ChatPermissionItem> Permissions { get; } = [];
 
-    /// <summary>Texte en cours de saisie.</summary>
+    /// <summary>Texte en cours de saisie ; une modification (frappe, collage, dictée) date la saisie (<see cref="IsTyping"/>).</summary>
     public string Draft
     {
         get => _draft;
-        set => SetField(ref _draft, value ?? "");
+        set
+        {
+            if (SetField(ref _draft, value ?? ""))
+                OnTyped(ref _draftTypedAt);
+        }
     }
 
     /// <summary>
@@ -180,6 +184,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         UpdateTerminalQuestion();
         Work.Update();
         RefreshDictation();
+        RestoreAnswerAfterTurn(activity);
     }
 
     /// <summary>Ligne d'activité sous le fil, avec le bouton d'interruption.</summary>
@@ -221,7 +226,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
     public void SetDraft(string message)
     {
         var (text, paths) = ChatMessage.Parse(message);
-        Draft = text;
+        ReplaceDraftText(text);
         Attachments.Clear();
         AddFiles(paths);
     }
@@ -345,6 +350,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         _pendingAnswered = false;
         CancelRewind();
         EndQuestion();
+        RestoreAnswerInDraft();
         Suggestion = null;
         // Arrêt avant que le message en attente ne parte : il revient dans la saisie.
         if (_pendingPrompt is { } unsent)

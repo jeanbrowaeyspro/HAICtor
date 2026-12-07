@@ -56,7 +56,8 @@ internal sealed class SessionManager : IDisposable
 
     /// <summary>
     /// Saisies non envoyées des sessions qui ne tournent pas, gardées quand on en affiche une autre : leur chat est
-    /// recréé à chaque affichage. En mémoire seulement, oubliées à la fermeture de HAICtor.
+    /// recréé à chaque affichage. En mémoire, oubliées à la fermeture de HAICtor sauf pour une mise à jour
+    /// (<see cref="KeepForRestart"/>).
     /// </summary>
     private readonly Dictionary<Guid, string> _drafts = [];
 
@@ -833,17 +834,40 @@ internal sealed class SessionManager : IDisposable
     }
 
     /// <summary>
-    /// Redémarrage pour une mise à jour : les sessions qui attendent une réponse (question, autorisation) sont notées
-    /// pour être relancées au démarrage suivant (<see cref="AskAgainAfterUpdate"/>).
+    /// Saisie en cours dans un chat (session lancée ou historique affiché) : dictée, ou texte non envoyé modifié depuis
+    /// moins de <see cref="ChatViewModel.TypingIdleDelay"/>. Retient une mise à jour en attente.
     /// </summary>
-    public void KeepQuestionsForRestart()
+    public bool IsTyping() =>
+        _active.Values.Any(active => active.Chat.IsTyping) || _history?.Chat.IsTyping == true;
+
+    /// <summary>
+    /// Redémarrage pour une mise à jour : les sessions qui attendent une réponse (question, autorisation) sont notées
+    /// pour être relancées au démarrage suivant, et le texte non envoyé de chaque session (saisie, réponse libre d'une
+    /// question) est gardé pour y être remis (<see cref="AskAgainAfterUpdate"/>).
+    /// </summary>
+    public void KeepForRestart()
     {
         var now = DateTimeOffset.Now;
         var waiting = _active.Values
             .Where(a => a.Activity.StateAt(now) == SessionState.WaitingForInput || a.Activity.AsksInTerminal).ToList();
         foreach (var active in waiting)
             active.Session.AskAgainAtStartup = true;
-        if (waiting.Count > 0)
+
+        var unsent = _drafts.ToDictionary(pair => pair.Key, pair => (Draft: (string?)pair.Value, Answer: (string?)null));
+        if (_history is { } history && history.Chat.DraftMessage is { } shownDraft)
+            unsent[history.Session.Id] = (shownDraft, null);
+        foreach (var active in _active.Values)
+        {
+            if (active.Chat.DraftMessage is not null || active.Chat.UnsentAnswer is not null)
+                unsent[active.Session.Id] = (active.Chat.DraftMessage, active.Chat.UnsentAnswer);
+        }
+        foreach (var session in _store.Sessions)
+        {
+            var (draft, answer) = unsent.GetValueOrDefault(session.Id);
+            session.UnsentDraft = draft;
+            session.UnsentAnswer = answer;
+        }
+        if (waiting.Count > 0 || unsent.Count > 0)
             _store.SaveSessions();
     }
 
@@ -853,23 +877,43 @@ internal sealed class SessionManager : IDisposable
 
     /// <summary>
     /// Démarrage de HAICtor : les sessions arrêtées sur une question par une mise à jour sont relancées, Claude y repose
-    /// sa question. À appeler avant tout affichage de session : la zone centrale revient ensuite au texte d'attente.
+    /// sa question, et le texte non envoyé avant la fermeture revient dans sa session, sans être envoyé. À appeler
+    /// avant tout affichage de session : la zone centrale revient ensuite au texte d'attente.
     /// </summary>
     public void AskAgainAfterUpdate()
     {
         var sessions = _store.Sessions.Where(s => s.AskAgainAtStartup).ToList();
-        if (sessions.Count == 0)
+        var unsent = _store.Sessions.Where(s => s.UnsentDraft is not null || s.UnsentAnswer is not null).ToList();
+        if (sessions.Count == 0 && unsent.Count == 0)
             return;
         foreach (var session in sessions)
             session.AskAgainAtStartup = false;
-        _store.SaveSessions();
         foreach (var session in sessions)
         {
             Log.Info($"Session \"{session.Name}\" relancée après la mise à jour : question à reposer");
             Start(session, Localizer.Instance[UpdatedQuestionPrompt]);
         }
-        if (_sidebar.SelectedNode is null)
+        foreach (var session in unsent)
+        {
+            if (Find(session) is { } active)
+                active.Chat.RestoreUnsent(session.UnsentDraft, session.UnsentAnswer);
+            else
+                _drafts[session.Id] = WithAnswer(session.UnsentDraft, session.UnsentAnswer);
+            session.UnsentDraft = null;
+            session.UnsentAnswer = null;
+        }
+        _store.SaveSessions();
+        if (sessions.Count > 0 && _sidebar.SelectedNode is null)
             Show(null, _placeholder);
+    }
+
+    /// <summary>Saisie complétée par une réponse libre, à la ligne, avant ses pièces jointes.</summary>
+    private static string WithAnswer(string? draft, string? answer)
+    {
+        if (answer is null)
+            return draft ?? "";
+        var (text, paths) = ChatMessage.Parse(draft ?? "");
+        return ChatMessage.Compose(text.Trim().Length == 0 ? answer : text.TrimEnd() + Environment.NewLine + answer, paths);
     }
 
     /// <summary>Arrête la session : tous ses processus sont tués, son chat reste affiché et la saisie la relance.</summary>

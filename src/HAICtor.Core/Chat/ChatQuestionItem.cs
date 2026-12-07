@@ -338,8 +338,13 @@ public sealed class ChatQuestionItem : ChatItem
         }
     }
 
+    /// <summary>Réponse libre d'une question modifiée.</summary>
+    public event EventHandler? OtherTextChanged;
+
     private void OnPicked(ChatQuestion question, ChatQuestionOption? option)
     {
+        if (option is null)
+            OtherTextChanged?.Invoke(this, EventArgs.Empty);
         OnPropertyChanged(nameof(CanValidate));
         if (option is not null && SendsOnPick && !IsSending)
             Send();
