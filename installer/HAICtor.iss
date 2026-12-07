@@ -9,8 +9,8 @@
 ;   l'autorisation administrateur, propre à l'installeur de Microsoft).
 ; - Claude Code recherché : s'il manque, la dernière page l'indique (HAICtor propose de l'installer
 ;   depuis son écran des prérequis).
-; - Mise à jour silencieuse lancée par HAICtor : HAICtor-Setup-x.y.z.exe /VERYSILENT /SUPPRESSMSGBOXES
-;   /NORESTART /LAUNCH=1 (relance HAICtor à la fin).
+; - Mise à jour lancée par HAICtor, sans question mais avec la fenêtre de progression : HAICtor-Setup-x.y.z.exe
+;   /SILENT /SUPPRESSMSGBOXES /NORESTART /LAUNCH=1 (relance HAICtor à la fin).
 ; - Icône du bureau : jamais recréée par une mise à jour si l'utilisateur l'a supprimée (DesktopIconWanted,
 ;   case décochée sur une installation existante sans icône).
 ; - Remplace l'ancien HAIC (OldAppGuid) : désinstallé avant l'installation, ses dossiers de données repris tels

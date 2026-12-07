@@ -18,7 +18,8 @@ namespace HAICtor.Updates;
 /// </summary>
 public sealed class UpdateService : INotifyPropertyChanged
 {
-    private const string InstallerArguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LAUNCH=1";
+    // /SILENT et non /VERYSILENT : aucune question, mais la fenêtre de progression de l'installeur reste visible.
+    private const string InstallerArguments = "/SILENT /SUPPRESSMSGBOXES /NORESTART /LAUNCH=1";
 
     private static readonly Lazy<HttpClient> SharedHttp = new(() => new HttpClient { Timeout = TimeSpan.FromMinutes(10) });
 
