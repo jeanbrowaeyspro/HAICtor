@@ -189,18 +189,18 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 - Son de début de dictée pour les trois façons de démarrer (Jean) : on ne sait pas aujourd'hui quand commencer à parler. Joué au début réel de l'écoute, pas à l'appui, sinon il annoncerait trop tôt
 
 - Moteur du mot clé : Vosk (Jean). Français, hors ligne, mot clé modifiable sans entraînement
+- Annonce qui attend la phrase de Haiku 20 s au plus, puis texte fixe (Jean) : la phrase sur mesure vaut quelques secondes de décalage, la notification Windows part sans attendre
 
 ### Questions ouvertes
 
 Priorité moyenne
-1. Attente de la phrase de Haiku : 20 s au plus (proposé ici), ou annonce immédiate du texte fixe puis rien ?
-2. Annonce des fins de tour : phrase complète ou simple "Lefebvre chariot a fini" ?
-3. Micro pris par une autre application : abandon de l'annonce (proposé ici) ou report jusqu'à la fin de l'appel ?
-4. Session cible du mot clé : règle proposée ici (affichée, plus ancienne carte "À toi", dernière annoncée), ou nom de session prononcé après le mot clé ("HAICtor, Lefebvre") ?
-5. Écoute du mot clé seulement quand HAICtor est au premier plan, ou aussi fenêtre réduite (proposé ici) ?
-6. Son de fin de dictée en plus de celui du début ?
+1. Annonce des fins de tour : phrase complète ou simple "Lefebvre chariot a fini" ?
+2. Micro pris par une autre application : abandon de l'annonce (proposé ici) ou report jusqu'à la fin de l'appel ?
+3. Session cible du mot clé : règle proposée ici (affichée, plus ancienne carte "À toi", dernière annoncée), ou nom de session prononcé après le mot clé ("HAICtor, Lefebvre") ?
+4. Écoute du mot clé seulement quand HAICtor est au premier plan, ou aussi fenêtre réduite (proposé ici) ?
+5. Son de fin de dictée en plus de celui du début ?
 
 Priorité basse
-7. Choix de la voix française par défaut (à écouter avant de trancher)
-8. Raccourci de "Fais le point" : Ctrl+Maj+0 ou autre ?
-9. Envoi à la voix par "Envoie" : garder, ou toujours Entrée au clavier ?
+6. Choix de la voix française par défaut (à écouter avant de trancher)
+7. Raccourci de "Fais le point" : Ctrl+Maj+0 ou autre ?
+8. Envoi à la voix par "Envoie" : garder, ou toujours Entrée au clavier ?
