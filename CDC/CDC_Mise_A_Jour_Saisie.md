@@ -40,38 +40,48 @@ Une mise à jour acceptée ferme HAICtor dès qu'aucune session ne travaille. Si
 - "Redémarrer maintenant" du bandeau : installation tout de suite, comme aujourd'hui, saisie comprise
 - "Annuler" du bandeau : comme aujourd'hui
 
+## Texte gardé au redémarrage
+
+- Avant de fermer HAICtor pour la mise à jour, le texte non envoyé de chaque zone est gardé avec sa session, comme les questions en attente (`KeepQuestionsForRestart`)
+- Au redémarrage :
+  - texte de la saisie du chat : remis dans la saisie de sa session, curseur à la fin
+  - texte d'une carte "À toi" : remis dans le champ de la carte si la question est de nouveau posée, sinon dans la saisie du chat de la session
+- Le texte remis n'est pas envoyé : il attend Entrée
+- Vaut pour toute fermeture par la mise à jour, forcée ou non ("Redémarrer maintenant" compris)
+
 ## Bandeau
 
 - Sessions au travail seulement : texte actuel
-- Saisie active seulement : "La mise à jour vers la version {0} attend la fin de votre saisie. HAICtor redémarrera seul 1 min après votre dernière frappe si le message n'est pas envoyé."
+- Saisie active seulement : "La mise à jour vers la version {0} attend la fin de votre saisie. HAICtor redémarrera seul 1 min après votre dernière frappe si le message n'est pas envoyé. Votre texte sera remis dans la saisie."
 - Les deux : "La mise à jour vers la version {0} attend la fin de {1} session(s) au travail et de votre saisie."
 
 ## Sécurités conservées et risques
 
 - Une saisie oubliée ne bloque pas la mise à jour plus d'une minute après la dernière frappe
-- Le texte non envoyé est perdu au redémarrage forcé (voir question 1)
-- Une fenêtre de dialogue modale ouverte (Paramètres) n'est pas surveillée (voir question 2)
+- Le texte non envoyé n'est pas perdu : il revient dans la saisie au redémarrage
+- Une fenêtre de dialogue modale ouverte (Paramètres) n'est pas surveillée (voir question 1)
 
 ## Modifications prévues
 
 - HAICtor.Core/Chat : `ChatViewModel` note l'heure de la dernière modification de `Draft`
 - HAICtor.Core/ViewModels : même chose pour le champ de réponse des cartes "À toi"
 - HAICtor/Sessions : `SessionManager` donne la saisie active (zones non vides modifiées depuis moins de 1 min, dictée en cours)
+- HAICtor/Sessions : `SessionManager` garde le texte non envoyé avant la fermeture pour mise à jour et le remet au redémarrage
 - HAICtor/Updates : `UpdateService.InstallWhenFree` et `OnWaitTick` attendent aussi la saisie, `BannerText` selon le cas
 - Localization : deux textes de bandeau en français et anglais
-- Tests : saisie active ou non selon l'heure, attente puis installation après 1 min, dictée qui bloque, bandeau selon le cas
+- Tests : saisie active ou non selon l'heure, attente puis installation après 1 min, dictée qui bloque, bandeau selon le cas, texte gardé puis remis au redémarrage
 
 ## Décisions et questions ouvertes
 
 ### Décisions prises
 
 - La saisie en cours bloque une mise à jour en attente, au plus 1 min après la dernière modification (Jean) : laisser finir le message sans qu'un texte oublié bloque la mise à jour indéfiniment
+- Texte non envoyé gardé et remis dans la saisie au redémarrage (Jean) : la mise à jour forcée ne fait plus rien perdre
 
 ### Questions ouvertes
 
 Priorité moyenne
-1. Texte non envoyé au moment du redémarrage forcé : le garder et le remettre dans la saisie au redémarrage (proposé), ou le perdre ?
-2. Paramètres ou une autre fenêtre de dialogue ouverte : bloque aussi la mise à jour, ou non (proposé ici) ?
+1. Paramètres ou une autre fenêtre de dialogue ouverte : bloque aussi la mise à jour, ou non (proposé ici) ?
 
 Priorité basse
-3. Délai de 1 min réglable dans Paramètres, ou fixe (proposé ici) ?
+2. Délai de 1 min réglable dans Paramètres, ou fixe (proposé ici) ?
