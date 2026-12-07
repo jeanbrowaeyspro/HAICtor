@@ -93,10 +93,10 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
   - HAICtor démarre la dictée de la session affichée dans la zone centrale, comme un "clic" du bouton micro
   - fenêtre réduite ou derrière une autre : HAICtor revient d'abord au premier plan, sur la session qui était affichée
   - le son de début de dictée indique quand parler (section suivante)
-  - la dictée s'arrête seule après un silence de 1,5 s (détection de voix locale), ou sur le mot "Stop", ou au clic du bouton micro
+  - la dictée s'arrête seule après un silence de 5 s (détection de voix locale), ou sur le mot "Stop", ou au clic du bouton micro
   - le son de fin de dictée indique que l'écoute est finie
   - le texte arrive dans la saisie et attend Entrée, comme une dictée à la main
-- Envoi à la voix : "Envoie" prononcé dans les 5 s qui suivent l'arrivée du texte dans la saisie envoie le texte, sans toucher au clavier
+- Envoi à la voix : le mot clé suivi de "Envoie" ("Hector, envoie"), dit d'une traite à tout moment, envoie la saisie sans toucher au clavier. Pendant une dictée (mot clé ou à la main), il l'arrête, attend le texte, retire les mots de la commande de la saisie puis envoie. "Envoie" seul ne fait rien
 - Pas de réveil :
   - pendant une annonce de Piper (évite que HAICtor se réveille lui-même)
   - pendant une dictée déjà en cours
@@ -105,7 +105,7 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
   - quand la session affichée ne permet pas la dictée (compte non Claude.ai, Claude Code arrêté) : son d'échec, aucune fenêtre
 - Pastille dans la barre d'état quand l'écoute est active (micro ouvert), cliquable pour la couper jusqu'au prochain démarrage de HAICtor
 - Moteur de reconnaissance local : Vosk (paquet NuGet, licence Apache 2.0), petit modèle français hors ligne (environ 40 Mo), téléchargé à l'activation comme la voix de Piper
-- Reconnaissance limitée par une grammaire aux seuls mots attendus (mot clé, "Stop", "Envoie") plus un mot "inconnu" qui absorbe le reste : moins de faux réveils, charge faible
+- Reconnaissance limitée par une grammaire aux seuls mots attendus (mot clé, "Stop", mot clé suivi de "Envoie") plus un mot "inconnu" qui absorbe le reste : moins de faux réveils, charge faible
 - Le mot clé s'écrit avec des mots du vocabulaire du modèle : "HAICtor" est reconnu comme "hector", prononciation à valider sur le poste
 
 ## Sons de début et de fin de dictée
@@ -115,12 +115,13 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 - Même son pour les trois façons de démarrer : mot clé, touche de la dictée, bouton micro
 - Son de fin, court et plus aigu, quand l'écoute s'arrête (passage de `Recording` à `Waiting`), quelle que soit la cause : silence, "Stop", touche, bouton micro. Utile surtout avec le mot clé, où la dictée s'arrête seule
 - Son d'échec, plus grave, si la dictée ne démarre pas (délai dépassé, micro refusé, compte sans dictée)
-- Sons courts et doux, distincts de celui des notifications Windows, joué par HAICtor sans Piper ni téléchargement
+- Sons nets et bien audibles (pleine amplitude, notes d'environ 0,5 s), distincts de celui des notifications Windows, joués par HAICtor sans Piper ni téléchargement, au volume réglé dans les Paramètres
 - Indépendant de l'annonce vocale : marche même si l'annonce est désactivée
 
 ## Paramètres
 
 - "Sons de début et de fin de dictée" : case, cochée par défaut (n'a d'effet que si on dicte)
+- "Volume des sons" : curseur, 100 % par défaut, grisé si les sons sont décochés. Le son de début est rejoué à chaque réglage
 - "Réveil de la dictée par mot clé" : case, décochée par défaut
 - "Mot clé" : "HAICtor" par défaut, champ libre refusé s'il contient un mot hors du vocabulaire de Vosk
 - "Sensibilité" : curseur (moins de faux réveils / moins de mots manqués)
@@ -195,6 +196,9 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 - Son de fin de dictée en plus de celui du début (Jean) : dit quand l'écoute est finie, surtout utile quand la dictée s'arrête seule sur un silence
 - Raccourci de "Fais le point" : Ctrl+Maj+0 (Jean), à côté de Ctrl+0 qui ouvre le tableau de bord
 - Envoi à la voix par "Envoie" gardé, case décochée par défaut (Jean) : va au bout de l'usage sans clavier
+- Envoi par le mot clé suivi de "Envoie", à tout moment, au lieu de "Envoie" seul dans les 5 s après la dictée (Jean, 2026-12-07) : un seul envoi réussi sur 9 dictées, la fenêtre de 5 s après un son de fin peu audible ne se trouvait pas
+- Silence de fin de dictée porté de 1,5 s à 5 s (Jean, 2026-12-07) : 1,5 s coupait la phrase à chaque respiration
+- Sons de dictée plus forts et plus longs, avec un volume réglable (Jean, 2026-12-07) : les sons d'origine étaient inaudibles
 
 ### Questions ouvertes
 

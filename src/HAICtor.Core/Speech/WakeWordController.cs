@@ -22,8 +22,8 @@ public interface IWakeWordHost
     /// <summary>Démarre la dictée de la session affichée, au curseur de la saisie.</summary>
     void StartDictation();
 
-    /// <summary>Retire de la fin de la saisie le mot de commande que la dictée de Claude Code a aussi écrit.</summary>
-    void RemoveCommandWord(string word);
+    /// <summary>Retire de la fin de la saisie les mots de commande que la dictée de Claude Code a aussi écrits.</summary>
+    void RemoveCommandWords(IReadOnlyList<string> words);
 
     /// <summary>Envoie la saisie de la session affichée, comme Entrée.</summary>
     void Send();
@@ -34,8 +34,9 @@ public interface IWakeWordHost
 
 /// <summary>
 /// Réveil de la dictée par mot clé : le mot clé démarre la dictée de la session affichée, qui s'arrête sur un silence ou
-/// sur "Stop" ; "Envoie" prononcé juste après envoie le texte. Rien pendant une annonce, une dictée déjà en cours, ou
-/// quand le micro est pris par une autre application.
+/// sur "Stop" ; le mot clé suivi de "envoie" ("hector envoie"), à tout moment, envoie la saisie, en finissant d'abord la
+/// dictée en cours. Pas de réveil pendant une annonce, une dictée déjà en cours, ou quand le micro est pris par une autre
+/// application.
 /// </summary>
 /// <param name="host">État et actions de HAICtor.</param>
 /// <param name="keyword">Mot clé réglé.</param>
@@ -45,61 +46,65 @@ public interface IWakeWordHost
 public sealed class WakeWordController(IWakeWordHost host, TimeProvider clock, Func<string> keyword, Func<int> sensitivity,
     Func<bool> voiceSend, bool french) : IDisposable
 {
-    /// <summary>Silence après la parole qui arrête la dictée.</summary>
-    public static readonly TimeSpan SilenceLimit = TimeSpan.FromSeconds(1.5);
+    /// <summary>Silence après la parole qui arrête la dictée : de quoi respirer ou chercher ses mots dans une phrase.</summary>
+    public static readonly TimeSpan SilenceLimit = TimeSpan.FromSeconds(5);
 
     /// <summary>Attente de la première parole une fois l'écoute commencée, avant d'arrêter la dictée.</summary>
     public static readonly TimeSpan FirstWordLimit = TimeSpan.FromSeconds(5);
 
-    /// <summary>Délai pour dire "Envoie" après l'arrivée du texte dans la saisie.</summary>
-    public static readonly TimeSpan SendWindow = TimeSpan.FromSeconds(5);
-
-    private enum Phase
-    {
-        Listening,
-        Dictating,
-        AwaitingSend,
-    }
-
-    private Phase _phase;
     private ChatDictation? _dictation;
     private bool _listening;
     private bool _speaking;
-    private bool _stoppedByWord;
+    private IReadOnlyList<string>? _commandWords;
+    private bool _sendAfter;
     private ITimer? _timer;
 
-    /// <summary>Une dictée démarrée par le mot clé est en cours.</summary>
-    public bool IsDictating => _phase == Phase.Dictating;
+    /// <summary>Une dictée démarrée ou reprise par le mot clé est en cours.</summary>
+    public bool IsDictating => _dictation is not null;
 
     /// <summary>Phrase finale reconnue par le moteur, avec la confiance du mot attendu le moins sûr.</summary>
     public void OnResult(string text, double confidence)
     {
-        var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (words.Length == 0 || confidence < WakeWords.MinimumConfidence(sensitivity()))
+        if (text.Length == 0 || confidence < WakeWords.MinimumConfidence(sensitivity()))
             return;
-        switch (_phase)
+        if (voiceSend() && WakeWords.EndsWith(text, WakeWords.SendWords(keyword(), french)))
+            SendByVoice();
+        else if (IsDictating && WakeWords.EndsWith(text, [WakeWords.Stop]))
         {
-            case Phase.Dictating when words[^1] == WakeWords.Stop:
-                Log.Info("Mot clé : \"stop\" entendu, fin de la dictée.");
-                _stoppedByWord = true;
-                _dictation?.Stop();
-                break;
-            case Phase.AwaitingSend when words[^1] == WakeWords.Send(french):
-                Log.Info("Mot clé : envoi à la voix.");
-                Reset();
-                host.Send();
-                break;
-            case Phase.Listening or Phase.AwaitingSend when text == WakeWords.Phrase(keyword()):
-                Wake();
-                break;
+            Log.Info("Mot clé : \"stop\" entendu, fin de la dictée.");
+            _commandWords ??= [WakeWords.Stop];
+            _dictation?.Stop();
         }
+        else if (!IsDictating && text == WakeWords.Phrase(keyword()))
+            Wake();
+    }
+
+    /// <summary>
+    /// "hector envoie" : envoie la saisie, ou, si une dictée est en cours (même démarrée à la main), l'arrête et envoie
+    /// quand son texte est arrivé, sans les mots de la commande.
+    /// </summary>
+    private void SendByVoice()
+    {
+        var words = WakeWords.SendWords(keyword(), french);
+        if (!IsDictating && host.Dictation is { IsActive: true } running)
+            Follow(running);
+        if (_dictation is { } dictation)
+        {
+            Log.Info("Mot clé : envoi à la voix, après la fin de la dictée.");
+            _commandWords = words;
+            _sendAfter = true;
+            dictation.Stop();
+            return;
+        }
+        Log.Info("Mot clé : envoi à la voix.");
+        host.Send();
     }
 
     /// <summary>Début ou fin de parole entendue au micro.</summary>
     public void OnVoice(bool speaking)
     {
         _speaking = speaking;
-        if (_phase != Phase.Dictating || !_listening)
+        if (!IsDictating || !_listening)
             return;
         if (speaking)
             StopTimer();
@@ -121,14 +126,19 @@ public sealed class WakeWordController(IWakeWordHost host, TimeProvider clock, F
             return;
         }
         Log.Info("Mot clé entendu : dictée de la session affichée.");
-        _dictation = dictation;
-        _dictation.Cue += OnCue;
-        _dictation.Finished += OnFinished;
-        _phase = Phase.Dictating;
+        Follow(dictation);
         host.BringToFront();
         host.StartDictation();
         if (!dictation.IsActive)
             Reset();
+    }
+
+    /// <summary>Suit la dictée : début et fin de l'écoute, arrivée du texte.</summary>
+    private void Follow(ChatDictation dictation)
+    {
+        _dictation = dictation;
+        _dictation.Cue += OnCue;
+        _dictation.Finished += OnFinished;
     }
 
     private void OnCue(DictationCue cue)
@@ -151,20 +161,15 @@ public sealed class WakeWordController(IWakeWordHost host, TimeProvider clock, F
 
     private void OnFinished(int caret)
     {
-        if (_stoppedByWord)
-            host.RemoveCommandWord(WakeWords.Stop);
+        if (_commandWords is { } words)
+            host.RemoveCommandWords(words);
+        var send = _sendAfter;
         Reset();
-        if (!voiceSend())
-            return;
-        _phase = Phase.AwaitingSend;
-        StartTimer(SendWindow, Reset);
+        if (send)
+            host.Send();
     }
 
-    private void StopDictation()
-    {
-        if (_phase == Phase.Dictating)
-            _dictation?.Stop();
-    }
+    private void StopDictation() => _dictation?.Stop();
 
     private void StartTimer(TimeSpan due, Action action)
     {
@@ -189,9 +194,9 @@ public sealed class WakeWordController(IWakeWordHost host, TimeProvider clock, F
             _dictation.Finished -= OnFinished;
             _dictation = null;
         }
-        _phase = Phase.Listening;
         _listening = false;
-        _stoppedByWord = false;
+        _commandWords = null;
+        _sendAfter = false;
     }
 
     public void Dispose() => Reset();

@@ -32,16 +32,18 @@ public partial class MainWindow : IWakeWordHost
 
     void IWakeWordHost.StartDictation() => ShownChatView?.StartDictation();
 
-    void IWakeWordHost.RemoveCommandWord(string word)
+    void IWakeWordHost.RemoveCommandWords(IReadOnlyList<string> words)
     {
         if (ShownChatModel is { } chat)
-            chat.Draft = WakeWords.RemoveCommandWord(chat.Draft, word);
+            chat.Draft = WakeWords.RemoveCommandWords(chat.Draft, words);
     }
 
     void IWakeWordHost.Send()
     {
         if (ShownChatModel?.SendCommand is { } send && send.CanExecute(null))
             send.Execute(null);
+        else
+            Core.Diagnostics.Log.Info("Mot clé : rien à envoyer dans la session affichée.");
     }
 
     void IWakeWordHost.PlayFailed() => _dictationSounds.Play(DictationCue.Failed);

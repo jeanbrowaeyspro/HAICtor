@@ -205,7 +205,11 @@ public sealed class SettingsTests
                 content.RetryButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
                 Assert.Equal(2, handler.Requests.Count);
 
+                Assert.Equal(100, content.DictationSoundsVolumeBox.Value);
+                // Sons décochés d'abord : le volume est grisé et le régler ne joue aucun son pendant le test.
                 content.DictationSoundsBox.IsChecked = false;
+                Assert.False(content.DictationSoundsVolumeBox.IsEnabled);
+                content.DictationSoundsVolumeBox.Value = 60;
                 content.WakeWordBox.IsChecked = true;
                 content.WakeWordTextBox.Text = "  ";
                 content.WakeWordSensitivityBox.Value = 70;
@@ -219,6 +223,7 @@ public sealed class SettingsTests
 
                 var saved = AppSettings.Load(paths);
                 Assert.False(saved.DictationSounds);
+                Assert.Equal(60, saved.DictationSoundsVolume);
                 Assert.True(saved.WakeWordEnabled);
                 Assert.Equal("HAICtor", saved.WakeWord);
                 Assert.Equal(70, saved.WakeWordSensitivity);

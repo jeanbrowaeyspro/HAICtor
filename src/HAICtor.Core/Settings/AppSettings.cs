@@ -173,6 +173,9 @@ public sealed class AppSettings
     /// <summary>Sons de début, de fin et d'échec de la dictée.</summary>
     public bool DictationSounds { get; set; } = true;
 
+    /// <summary>Volume des sons de la dictée, de 0 à 100.</summary>
+    public int DictationSoundsVolume { get; set; } = 100;
+
     /// <summary>Réveil de la dictée de la session affichée par un mot clé prononcé, reconnu sur le poste.</summary>
     public bool WakeWordEnabled { get; set; }
 
@@ -182,7 +185,7 @@ public sealed class AppSettings
     /// <summary>Sensibilité du mot clé, de 0 (moins de faux réveils) à 100 (moins de mots manqués).</summary>
     public int WakeWordSensitivity { get; set; } = 50;
 
-    /// <summary>Envoi du texte dicté par le mot "Envoie" prononcé juste après la dictée.</summary>
+    /// <summary>Envoi de la saisie par le mot clé suivi de "Envoie" ("Hector, envoie"), à tout moment.</summary>
     public bool VoiceSend { get; set; }
 
     /// <summary>Message envoyé par le bouton Reprendre : null pour celui par défaut (traduit), vide pour aucun message.</summary>

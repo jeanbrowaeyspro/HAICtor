@@ -8,6 +8,11 @@ Release.
 
 - Contrôle "Claude Code et HAICtor" : un menu du terminal sans pointeur n'est plus signalé pour une image passagère
   de l'écran, seulement s'il reste affiché 2 s. Le journal donne alors sa ligne d'aide.
+- Mot clé : la dictée s'arrête après 5 s de silence (au lieu de 1,5 s), de quoi respirer dans une phrase.
+- Envoi à la voix : dire le mot clé suivi de "Envoie" ("Hector, envoie"), à tout moment. Pendant une dictée, elle
+  s'arrête, les mots de la commande sont retirés de la saisie, puis le texte part. "Envoie" seul ne fait plus rien.
+- Sons de début et de fin de dictée plus forts et plus longs, avec un curseur "Volume des sons" dans les Paramètres
+  (le son de début est rejoué à chaque réglage).
 
 ## [2.2.5] - 2026-12-07
 

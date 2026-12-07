@@ -15,8 +15,11 @@ public static class WakeWords
     /// <summary>Mot qui arrête la dictée démarrée par le mot clé.</summary>
     public const string Stop = "stop";
 
-    /// <summary>Mot qui envoie le texte dicté, juste après la dictée, dans la langue du modèle.</summary>
+    /// <summary>Mot qui suit le mot clé pour envoyer la saisie, dans la langue du modèle.</summary>
     public static string Send(bool french) => french ? "envoie" : "send";
+
+    /// <summary>Mots de la commande d'envoi : le mot clé suivi de "envoie" ("hector envoie").</summary>
+    public static IReadOnlyList<string> SendWords(string keyword, bool french) => [.. Words(keyword), Send(french)];
 
     /// <summary>Mot qui absorbe tout le reste de la parole entendue.</summary>
     public const string Unknown = "[unk]";
@@ -31,11 +34,19 @@ public static class WakeWords
     public static string Phrase(string keyword) => string.Join(' ', Words(keyword));
 
     /// <summary>
-    /// Grammaire du moteur (JSON) : mot clé, "stop", "envoie" et un mot inconnu qui absorbe le reste. Moins de faux
-    /// réveils, charge faible.
+    /// Grammaire du moteur (JSON) : mot clé, "stop", mot clé suivi de "envoie" et un mot inconnu qui absorbe le reste.
+    /// Moins de faux réveils, charge faible.
     /// </summary>
     public static string Grammar(string keyword, bool french) =>
-        "[" + string.Join(", ", new[] { Phrase(keyword), Stop, Send(french), Unknown }.Select(word => "\"" + word + "\"")) + "]";
+        "[" + string.Join(", ", new[] { Phrase(keyword), Stop, string.Join(' ', SendWords(keyword, french)), Unknown }
+            .Select(word => "\"" + word + "\"")) + "]";
+
+    /// <summary>La phrase reconnue finit par ces mots.</summary>
+    public static bool EndsWith(string text, IReadOnlyList<string> words)
+    {
+        var heard = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return heard.Length >= words.Count && heard[^words.Count..].SequenceEqual(words);
+    }
 
     /// <summary>Mots du mot clé absents du vocabulaire du moteur : le mot clé est refusé s'il y en a.</summary>
     public static IReadOnlyList<string> Missing(string keyword, IReadOnlySet<string> vocabulary) =>
@@ -71,17 +82,29 @@ public static class WakeWords
     }
 
     /// <summary>
-    /// Saisie sans le mot de commande que la dictée de Claude Code a écrit à la fin ("..., stop." → "..."), ponctuation
-    /// qui l'entoure comprise. Saisie inchangée si elle ne finit pas par ce mot.
+    /// Saisie sans les mots de commande que la dictée de Claude Code a écrits à la fin ("..., stop." → "...",
+    /// "... Hector, envoie." → "..."), ponctuation qui les entoure comprise, majuscules, accents et "s" ou "e" final
+    /// ignorés ("envoi", "envoies"). Saisie inchangée si elle ne finit pas par ces mots.
     /// </summary>
-    public static string RemoveCommandWord(string draft, string word)
+    public static string RemoveCommandWords(string draft, IReadOnlyList<string> words)
     {
-        var text = draft.TrimEnd().TrimEnd('.', '!', '?', ',', ';', ':', ' ');
-        if (!text.EndsWith(word, StringComparison.OrdinalIgnoreCase)
-            || (text.Length > word.Length && char.IsLetterOrDigit(text[^(word.Length + 1)])))
-            return draft;
-        return text[..^word.Length].TrimEnd(',', ';', ':', ' ');
+        var text = draft;
+        for (var index = words.Count - 1; index >= 0; index--)
+        {
+            var end = text.Length;
+            while (end > 0 && !char.IsLetterOrDigit(text[end - 1]))
+                end--;
+            var start = end;
+            while (start > 0 && char.IsLetterOrDigit(text[start - 1]))
+                start--;
+            if (start == end || Loose(Normalize(text[start..end])) != Loose(words[index]))
+                return draft;
+            text = text[..start];
+        }
+        return text.TrimEnd(',', ';', ':', ' ', '\t', '\r', '\n');
     }
+
+    private static string Loose(string word) => word.TrimEnd('s', 'e');
 
     /// <summary>Minuscules, sans accents (é → e), ponctuation et chiffres remplacés par des espaces.</summary>
     public static string Normalize(string text)

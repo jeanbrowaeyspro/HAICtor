@@ -38,7 +38,7 @@ public sealed class WakeWordTests : IWakeWordHost
         _dictation.Start(_draft.Length);
     }
 
-    void IWakeWordHost.RemoveCommandWord(string word) => _draft = WakeWords.RemoveCommandWord(_draft, word);
+    void IWakeWordHost.RemoveCommandWords(IReadOnlyList<string> words) => _draft = WakeWords.RemoveCommandWords(_draft, words);
 
     void IWakeWordHost.Send() => _actions.Add("send");
 
@@ -57,8 +57,8 @@ public sealed class WakeWordTests : IWakeWordHost
     [Fact]
     public void Keyword_and_commands_are_written_as_the_engine_knows_them()
     {
-        Assert.Equal("[\"hector\", \"stop\", \"envoie\", \"[unk]\"]", WakeWords.Grammar("HAICtor", french: true));
-        Assert.Equal("[\"ok ordi\", \"stop\", \"send\", \"[unk]\"]", WakeWords.Grammar("OK, Ordi !", french: false));
+        Assert.Equal("[\"hector\", \"stop\", \"hector envoie\", \"[unk]\"]", WakeWords.Grammar("HAICtor", french: true));
+        Assert.Equal("[\"ok ordi\", \"stop\", \"ok ordi send\", \"[unk]\"]", WakeWords.Grammar("OK, Ordi !", french: false));
         Assert.Equal(["zebre"], WakeWords.Missing("Zèbre", new HashSet<string> { "hector" }));
         Assert.Equal(0.9, WakeWords.MinimumConfidence(0), 3);
         Assert.Equal(0.4, WakeWords.MinimumConfidence(100), 3);
@@ -67,15 +67,18 @@ public sealed class WakeWordTests : IWakeWordHost
         Assert.Equal(("[unk] stop", 0.95), WakeWords.Parse("{\"result\":[{\"conf\":0.3,\"word\":\"[unk]\"},{\"conf\":0.95,\"word\":\"stop\"}],\"text\":\"stop\"}"));
         Assert.Equal(("", 0), WakeWords.Parse("{\"text\":\"\"}"));
 
-        Assert.Equal("Bonjour tout le monde", WakeWords.RemoveCommandWord("Bonjour tout le monde, stop.", "stop"));
-        Assert.Equal("Arrêt", WakeWords.RemoveCommandWord("Arrêt Stop", "stop"));
-        Assert.Equal("Un stop ici", WakeWords.RemoveCommandWord("Un stop ici", "stop"));
+        Assert.Equal("Bonjour tout le monde", WakeWords.RemoveCommandWords("Bonjour tout le monde, stop.", ["stop"]));
+        Assert.Equal("Arrêt", WakeWords.RemoveCommandWords("Arrêt Stop", ["stop"]));
+        Assert.Equal("Un stop ici", WakeWords.RemoveCommandWords("Un stop ici", ["stop"]));
+        Assert.Equal("Corrige le test.", WakeWords.RemoveCommandWords("Corrige le test. Hector, envoi.", ["hector", "envoie"]));
+        Assert.Equal("Envoie le mail", WakeWords.RemoveCommandWords("Envoie le mail", ["hector", "envoie"]));
+        Assert.True(WakeWords.EndsWith("[unk] hector envoie", ["hector", "envoie"]));
+        Assert.False(WakeWords.EndsWith("envoie", ["hector", "envoie"]));
     }
 
     [Fact]
-    public void Keyword_starts_the_dictation_which_stops_after_a_silence_then_send_by_voice()
+    public void Keyword_starts_the_dictation_which_stops_after_a_silence()
     {
-        _voiceSend = true;
         _controller.OnResult("hector", 0.9);
         Assert.Equal(["front", "start"], _actions);
         Assert.True(_controller.IsDictating);
@@ -91,11 +94,41 @@ public sealed class WakeWordTests : IWakeWordHost
         FinishDictation("Bonjour.");
         Assert.Equal("Bonjour.", _draft);
         Assert.False(_controller.IsDictating);
+        Assert.Equal(["front", "start"], _actions);
+    }
 
-        _controller.OnResult("[unk] envoie", 0.9);
-        Assert.Equal(["front", "start", "send"], _actions);
+    [Fact]
+    public void Keyword_then_send_sends_at_any_time_after_the_dictation_text()
+    {
+        _voiceSend = true;
+        // Hors dictée : envoi immédiat. "envoie" seul ne fait rien.
         _controller.OnResult("envoie", 0.9);
-        Assert.Single(_actions, "send");
+        Assert.Empty(_actions);
+        _controller.OnResult("hector envoie", 0.9);
+        Assert.Equal(["send"], _actions);
+
+        // Pendant une dictée du mot clé : arrêt, puis envoi une fois le texte arrivé, sans les mots de la commande.
+        _actions.Clear();
+        _controller.OnResult("hector", 0.9);
+        _dictation.OnScreen(Screen("", listening: true));
+        _controller.OnVoice(true);
+        _controller.OnResult("[unk] [unk] hector envoie", 0.9);
+        Assert.Equal(DictationState.Waiting, _dictation.State);
+        Assert.Equal(["front", "start"], _actions);
+        FinishDictation("Lance les tests. Hector, envoie.");
+        Assert.Equal("Lance les tests.", _draft);
+        Assert.Equal(["front", "start", "send"], _actions);
+
+        // Pendant une dictée démarrée à la main : même chose.
+        _actions.Clear();
+        _draft = "";
+        _dictation.Start(0);
+        _dictation.OnScreen(Screen("", listening: true));
+        _controller.OnResult("hector envoie", 0.9);
+        Assert.Equal(DictationState.Waiting, _dictation.State);
+        FinishDictation("Oui Hector envoie");
+        Assert.Equal("Oui", _draft);
+        Assert.Equal(["send"], _actions);
     }
 
     [Fact]
@@ -109,8 +142,8 @@ public sealed class WakeWordTests : IWakeWordHost
         FinishDictation("Corrige le test. Stop.");
         Assert.Equal("Corrige le test.", _draft);
 
-        // Envoi à la voix non coché : "envoie" ne fait rien.
-        _controller.OnResult("envoie", 0.9);
+        // Envoi à la voix non coché : "hector envoie" ne fait rien.
+        _controller.OnResult("hector envoie", 0.9);
         Assert.DoesNotContain("send", _actions);
     }
 

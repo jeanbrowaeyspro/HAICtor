@@ -125,7 +125,7 @@ public partial class MainWindow : Window
         Reminders.Changed += (_, _) => RefreshRemindersItem();
         _ringer = new ReminderRinger(Reminders, this, alert => Notifications.ShowMessage(alert.Title, alert.Message), _bell);
         RefreshRemindersItem();
-        _dictationSounds = new DictationSounds(() => settings.DictationSounds);
+        _dictationSounds = new DictationSounds(() => settings.DictationSounds, () => settings.DictationSoundsVolume);
         WakeWord = new WakeWordService(settings, SpeechFiles, this, Dispatcher);
         WakeWordItem.DataContext = WakeWord;
         // Modèle Vosk arrivé par un téléchargement : l'écoute du mot clé démarre sans attendre le prochain démarrage.

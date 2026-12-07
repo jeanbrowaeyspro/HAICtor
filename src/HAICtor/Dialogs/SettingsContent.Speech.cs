@@ -31,6 +31,11 @@ public sealed partial class SettingsContent
 
     public CheckBox DictationSoundsBox { get; private set; } = null!;
 
+    /// <summary>Volume des sons de la dictée ; le son de début est rejoué à chaque réglage.</summary>
+    public Slider DictationSoundsVolumeBox { get; private set; } = null!;
+
+    private DictationSounds? _soundsPreview;
+
     public CheckBox WakeWordBox { get; private set; } = null!;
 
     public TextBox WakeWordTextBox { get; private set; } = null!;
@@ -62,10 +67,21 @@ public sealed partial class SettingsContent
     /// <summary>Relance du téléchargement après un échec.</summary>
     public Button RetryButton { get; private set; } = null!;
 
-    /// <summary>Lignes de la dictée : sons, réveil par mot clé, mot clé, sensibilité, envoi à la voix.</summary>
+    /// <summary>Lignes de la dictée : sons et leur volume, réveil par mot clé, mot clé, sensibilité, envoi à la voix.</summary>
     private void AddDictationVoiceRows(Grid grid)
     {
         DictationSoundsBox = Check("Dictation start and end sounds", _settings.DictationSounds);
+        DictationSoundsVolumeBox = PercentSlider(_settings.DictationSoundsVolume);
+        DictationSoundsVolumeBox.SetBinding(UIElement.IsEnabledProperty,
+            new Binding(nameof(CheckBox.IsChecked)) { Source = DictationSoundsBox });
+        DictationSoundsVolumeBox.ValueChanged += (_, _) =>
+        {
+            // Pendant un glissement, le son attend que le curseur soit lâché.
+            if (!DictationSoundsVolumeBox.IsMouseCaptureWithin)
+                PreviewDictationSound();
+        };
+        DictationSoundsVolumeBox.AddHandler(System.Windows.Controls.Primitives.Thumb.DragCompletedEvent,
+            new System.Windows.Controls.Primitives.DragCompletedEventHandler((_, _) => PreviewDictationSound()));
         WakeWordBox = Check("Wake the dictation with a keyword", _settings.WakeWordEnabled);
         WakeWordTextBox = new TextBox { Text = _settings.WakeWord, MinWidth = 190, HorizontalAlignment = HorizontalAlignment.Left };
         WakeWordSensitivityBox = PercentSlider(_settings.WakeWordSensitivity);
@@ -73,9 +89,10 @@ public sealed partial class SettingsContent
         WakeWordError = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 360, HorizontalAlignment = HorizontalAlignment.Left, Visibility = Visibility.Collapsed };
         WakeWordError.SetResourceReference(TextBlock.ForegroundProperty, "HaictorStateFailedBrush");
         WakeWordTextBox.LostFocus += (_, _) => CheckKeyword();
-        VoiceSendBox = Check("Send by saying \"Send\" after the dictation", _settings.VoiceSend);
+        VoiceSendBox = Check("Send by saying the keyword then \"Send\", at any time", _settings.VoiceSend);
         WakeWordBox.Checked += (_, _) => DownloadMissing();
         AddRow(grid, DictationSoundsBox);
+        AddRow(grid, DictationSoundsVolumeBox, "Sounds volume");
         AddRow(grid, WakeWordBox);
         AddRow(grid, WakeWordTextBox, "Keyword");
         AddRow(grid, WakeWordError);
@@ -186,9 +203,18 @@ public sealed partial class SettingsContent
         }
     }
 
+    private void PreviewDictationSound()
+    {
+        if (!DictationSoundsVolumeBox.IsEnabled)
+            return;
+        _soundsPreview ??= new DictationSounds(() => true, () => 100);
+        _soundsPreview.Preview(Core.Chat.DictationCue.Started, (int)DictationSoundsVolumeBox.Value);
+    }
+
     private void ApplyVoice()
     {
         _settings.DictationSounds = DictationSoundsBox.IsChecked == true;
+        _settings.DictationSoundsVolume = (int)DictationSoundsVolumeBox.Value;
         _settings.WakeWordEnabled = WakeWordBox.IsChecked == true;
         if (WakeWordTextBox.Text.Trim() is { Length: > 0 } keyword && WakeWords.Words(keyword).Count > 0
             && (keyword == _settings.WakeWord || UnknownKeywordWords(keyword).Count == 0))
