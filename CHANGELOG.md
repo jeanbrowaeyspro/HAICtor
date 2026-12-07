@@ -9,6 +9,14 @@ Release.
 - Mise à jour : elle attend aussi la fin de la saisie (texte non envoyé modifié depuis moins d'une minute, dictée en
   cours). Le texte non envoyé, saisie du chat ou réponse libre d'une question, est remis au redémarrage, sans être
   envoyé.
+- Annonce vocale : les sessions qui attendent sont annoncées à voix haute (voix locale Piper), avec la phrase du
+  résumé. Réglages dans Paramètres, rubrique "Annonce vocale" : attentes seules ou aussi fins de tour, voix, volume,
+  bouton "Écouter". Les fichiers vocaux sont téléchargés à l'activation, avec la progression et "Réessayer".
+- Tableau de bord : niveau de risque d'une autorisation en badge sur la carte "À toi", réponse suggérée soulignée ou
+  pré-remplie, bouton "Fais le point" (Ctrl+Maj+0) qui lit un point de situation de toutes les sessions.
+- Dictée : réveil par mot clé ("hector" par défaut, reconnaissance locale Vosk), arrêt sur un silence ou sur "Stop",
+  envoi en disant "Envoie" juste après. Icône micro dans la barre de menus : verte à l'écoute, un clic coupe ou
+  rallume l'écoute. Sons de début et de fin de dictée en option.
 
 ## [2.2.3] - 2026-12-07
 
