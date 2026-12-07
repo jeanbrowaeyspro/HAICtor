@@ -1,0 +1,185 @@
+# Cahier des charges : annonce vocale des attentes et réveil de la dictée
+
+## Objet
+
+Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran. La notification Windows dit qu'une session attend, pas pourquoi. L'annonce vocale dit à voix haute, en une phrase, ce que chaque session attend ("Lefebvre chariot veut lancer un script qui supprime le dossier build"). Haiku écrit la phrase, Piper la lit en local. Le tableau de bord gagne en plus un bouton "Fais le point" et deux aides de Haiku sur les cartes "À toi" : niveau de risque d'une autorisation et réponse suggérée. Enfin, un mot clé prononcé démarre la dictée sans toucher au clavier, pour répondre à voix haute après une annonce.
+
+## Principes retenus
+
+- La phrase vient du résumé de fin de tour déjà calculé par Haiku : une ligne de plus, pas d'appel de plus
+- Synthèse vocale locale par Piper, voix française, hors ligne, sans quota
+- Annonce au même moment et selon les mêmes règles que la notification Windows (`WaitingNotifier`)
+- Rien de nouveau dans Claude Code : tout passe par `BackgroundClaude` et ce que HAICtor lit déjà
+- Aucune réponse envoyée à la place de Jean : risque et suggestion ne font qu'aider à répondre
+- Mot clé détecté en local, sur le poste : rien n'est envoyé hors du poste avant le démarrage de la dictée. La dictée reste celle de Claude Code (CDC_Dictee_Vocale)
+- Tout se désactive dans Paramètres
+
+## Existant
+
+- Résumé de fin de tour : `TurnSummarizer` (HAICtor.Core/Chat), appelé par `SessionManager.Summarize` quand Claude cesse de travailler (réponse finie, question, autorisation). Copie jetable de la session (`BackgroundClaudeRequest.Fork`, sans outils), modèle réglé par `AppSettings.TurnSummaryModel` (Haiku par défaut), réponse "DONE:" / "LEFT:" lue par `TurnSummarizer.Parse`, rangée dans `TurnSummary(Done, Left)` et sessions.json
+- Délai maximal d'un résumé : 2 min (`TurnSummarizer.RunTimeout`)
+- Notifications : `WaitingNotifier` (HAICtor.Core/Notifications) décide quand prévenir (apaisement 1,5 s, au plus 5 s, regroupement, session affichée écartée, une relance après `GetNotifyAgainDelay`). `WaitingNotifications` (HAICtor/Notifications) l'appelle et affiche par `INotificationDisplay`
+- Raisons d'attente : `WaitReason` (`Finished`, `Question`, `Permission`)
+- Autorisations : `PermissionRequests` (HAICtor.Core/Activity), outil et cible connus
+- Dictée : `ChatDictation` (HAICtor.Core/Chat), dictée de Claude Code (`/voice`, mode hold par Espace répétée), états `Idle`, `Recording`, `Waiting`. Démarrage et arrêt par le bouton micro ou le raccourci (Verr. Maj), geste "maintenir" ou "clic / clic" (`DictationGesture`). Permise seulement avec un compte Claude.ai (`AllowsDictation`)
+- Tableau de bord : `DashboardViewModel`, `DashboardView`, ouvert par Ctrl+0 (`WindowShortcuts`)
+- Piper : absent de HAICtor et du poste
+
+## Phrase à dire (Haiku)
+
+- Le prompt de `TurnSummarizer` demande une troisième ligne "SAY:", une phrase de 20 mots au plus, écrite pour être lue à voix haute, sans chemin complet, sans code, sans Markdown
+- Contenu selon la raison :
+  - autorisation : ce que Claude veut faire, en clair (outil et cible), ex. "veut lancer un script qui supprime le dossier build"
+  - question : la question en une phrase, ex. "te demande quel format de date garder"
+  - réponse finie : ce qui reste, à partir de la ligne "LEFT"
+- Le nom court de la session est ajouté par HAICtor devant la phrase, pas par Haiku
+- `TurnSummary` gagne un champ `Say`, non gardé dans sessions.json (sert à l'annonce du moment seulement)
+- "SAY" absente ou illisible : "Fait / Reste" gardés, annonce par le texte fixe
+
+## Niveau de risque d'une autorisation (Haiku)
+
+- Pour une attente d'autorisation, le même appel ajoute une ligne "RISK:" avec un mot : `read`, `write` ou `delete`
+  - `read` : lecture seule (lire, chercher, lister, consulter une page)
+  - `write` : création ou modification de fichiers, commande qui change quelque chose
+  - `delete` : suppression, écrasement, réécriture d'historique git, envoi vers l'extérieur (push, mail, publication)
+- Badge sur la carte "À toi" : "Lecture" (gris), "Écriture" (orange), "Suppression" (rouge)
+- L'annonce vocale ajoute "sans risque" pour `read` et "attention, suppression" pour `delete`
+- Badge absent tant que le résumé n'est pas arrivé, ou si la ligne manque
+- Le badge ne change rien aux boutons Oui / Toujours / Non
+
+## Réponse suggérée (Haiku)
+
+- Pour une attente de question, le même appel ajoute une ligne "SUGGEST:" :
+  - question à choix : le libellé de l'option que Claude recommanderait
+  - question libre : une réponse courte (15 mots au plus)
+- Carte "À toi" : l'option suggérée est soulignée, ou le champ de réponse libre est pré-rempli, texte sélectionné pour être remplacé d'une frappe
+- Jamais envoyée sans clic ni Entrée de Jean
+- Pas de suggestion pour une autorisation ni pour une réponse finie
+
+## Lecture par Piper
+
+- Piper et une voix française livrés à part, téléchargés à la première activation dans le dossier de données de HAICtor (environ 25 Mo pour le programme, 60 Mo pour la voix), avec une barre de progression dans Paramètres
+- Une phrase = un appel de Piper, son produit en WAV, joué par HAICtor
+- File d'attente : une annonce à la fois, dans l'ordre d'arrivée. Une annonce dont la session n'attend plus au moment de la lire est retirée
+- Volume et voix réglables. Bouton "Écouter" dans Paramètres pour essayer
+- Piper absent ou en échec : pas de son, aucune fenêtre, une ligne dans le journal
+
+## Moment de l'annonce
+
+- Même décision que la notification Windows : `WaitingNotifier` donne les sessions à signaler, regroupées, session affichée dans la fenêtre active écartée
+- La notification Windows part comme aujourd'hui, sans attendre Haiku
+- L'annonce attend la ligne "SAY" de chaque session, au plus 20 s après la notification. Au-delà : texte fixe de la raison d'attente
+- Plusieurs sessions : "Deux sessions t'attendent. Lefebvre chariot veut ... HAICtor te demande ..." (trois phrases au plus, puis "et N autres")
+- Relance après le délai de `GetNotifyAgainDelay` : la phrase précédée de "Toujours en attente depuis 12 minutes"
+- Jamais pendant une dictée en cours (`ChatDictation` en `Recording`) : l'annonce attend la fin de la dictée
+- Jamais quand le micro est pris par une autre application (visio) : l'annonce est abandonnée, la notification Windows suffit
+- Jamais pendant le mode "Ne pas déranger" de Windows
+
+## Bouton "Fais le point" (tableau de bord)
+
+- Bouton en haut du tableau de bord, raccourci Ctrl+Maj+0 depuis toute la fenêtre
+- HAICtor envoie à un Claude Code invisible (`BackgroundClaude`, modèle du résumé, sans session reprise, sans outils) l'état de toutes les cartes : nom, bande, raison et temps d'attente, "Fait / Reste", action en cours
+- Réponse : deux ou trois phrases à dire, ex. "Deux sessions t'attendent, la plus ancienne depuis 14 minutes : Lefebvre chariot pour une suppression. Trois travaillent, Optix finit sa compilation."
+- Lue par Piper, et affichée sous le bouton jusqu'au prochain appui
+- Tableau vide : "Aucune session en cours" lu sans appeler Haiku
+- Pendant le calcul : bouton grisé avec la pastille de fond verte pulsée. Échec ou délai dépassé (30 s) : rien de dit, aucun message
+
+## Réveil de la dictée par mot clé
+
+- HAICtor écoute le micro en continu et repère un mot clé (ex. "Dis HAICtor"), par une reconnaissance locale hors ligne, sans rien enregistrer ni envoyer
+- Mot clé reconnu :
+  - un bip court confirme
+  - HAICtor amène la session cible à l'écran et démarre sa dictée, comme un "clic" du bouton micro
+  - la dictée s'arrête seule après un silence de 1,5 s (détection de voix locale), ou sur le mot "Stop", ou au clic du bouton micro
+  - le texte arrive dans la saisie et attend Entrée, comme une dictée à la main
+- Session cible :
+  - session affichée dans la zone centrale
+  - tableau de bord affiché : session de la plus ancienne carte "À toi"
+  - juste après une annonce (moins de 30 s) : la session annoncée en premier
+- Envoi à la voix : "Envoie" prononcé dans les 5 s qui suivent la fin de la dictée envoie le texte, sans toucher au clavier
+- Pas de réveil :
+  - pendant une annonce de Piper (évite que HAICtor se réveille lui-même)
+  - pendant une dictée déjà en cours
+  - quand le micro est pris par une autre application (visio)
+  - quand la session cible ne permet pas la dictée (compte non Claude.ai, Claude Code arrêté) : bip grave, aucune fenêtre
+- Pastille dans la barre d'état quand l'écoute est active (micro ouvert), cliquable pour la couper jusqu'au prochain démarrage de HAICtor
+- Moteur de reconnaissance local : petit modèle français hors ligne (Vosk limité à quelques mots, ou openWakeWord), téléchargé à l'activation comme la voix de Piper
+
+## Paramètres
+
+- "Réveil de la dictée par mot clé" : case, décochée par défaut
+- "Mot clé" : choix parmi les mots proposés par le moteur retenu
+- "Sensibilité" : curseur (moins de faux réveils / moins de mots manqués)
+- "Envoi à la voix" : case, décochée par défaut
+- "Annonce vocale" : Aucune / Attentes seulement / Attentes et fins de tour. Aucune par défaut
+- "Voix" : voix françaises de Piper proposées, une par défaut
+- "Volume" : curseur
+- "Niveau de risque des autorisations" : case, cochée par défaut
+- "Réponse suggérée" : case, cochée par défaut
+- Modèle du résumé sur "Aucun" : pas de phrase sur mesure, de risque ni de suggestion. L'annonce lit le texte fixe et "Fais le point" reste grisé
+- Synchronisés entre postes comme les autres réglages (dépôt GitHub privé). La voix téléchargée ne l'est pas : chaque poste la télécharge à l'activation
+
+## Comportement général
+
+- Bilingue : prompt en anglais avec réponse dans la langue de l'interface, textes fixes dans `FrenchCatalog.cs`, voix anglaise si l'interface est en anglais
+- Thème clair et sombre pour les badges et le bouton
+- Aucune fenêtre ouverte par Piper ni par le lecteur de son
+
+## Risques
+
+- Coût : la phrase, le risque et la suggestion ne coûtent que quelques jetons de plus dans l'appel existant. "Fais le point" coûte un appel par appui
+- Délai de Haiku (quelques secondes) : annonce décalée après la notification, au plus 20 s
+- Risque classé par Haiku : il peut se tromper, d'où un badge d'information seulement, jamais de réponse automatique
+- Détection du micro pris par une autre application : se fait par une clé de registre Windows non documentée, à valider sur le poste
+- Piper : source et licence du programme et de la voix à vérifier avant de le livrer
+- Écoute continue du micro : charge processeur à mesurer (quelques % visés), faux réveils dans un atelier bruyant ou pendant une conversation
+- Micro partagé entre la détection de HAICtor et la dictée de Claude Code : la détection se met en pause pendant la dictée, à valider sur le poste
+- Démarrage de la dictée sans geste maintenu : le mode hold de Claude Code demande une Espace répétée, HAICtor la tient jusqu'à la fin de parole détectée
+- Format des `.jsonl` non documenté par Anthropic : la copie jetable peut changer avec une version de Claude Code (risque déjà présent pour le résumé)
+
+## Modifications prévues
+
+- HAICtor.Core/Chat : `TurnSummarizer` (prompt, lecture de "SAY", "RISK", "SUGGEST"), `TurnSummary` (champs `Say`, `Risk`, `Suggestion`)
+- HAICtor.Core/Notifications : ajout d'un annonceur qui reçoit les alertes de `WaitingNotifier`, attend les phrases, compose le texte et gère la file
+- HAICtor.Core : interface `ISpeech` (faux dans les tests), point de situation du tableau de bord (prompt, appel, lecture de la réponse)
+- HAICtor/Notifications : `WaitingNotifications` relié à l'annonceur, contrôles dictée, micro et "Ne pas déranger"
+- HAICtor : lecteur Piper (lancement caché, WAV, lecture), téléchargement du programme et de la voix
+- HAICtor : écoute du micro et détection du mot clé, de "Stop" et "Envoie", fin de parole, interface `IWakeWord` (faux dans les tests)
+- HAICtor.Core/Chat : `ChatDictation` démarrée par le mot clé, arrêt sur fin de parole, choix de la session cible
+- HAICtor : pastille d'écoute dans la barre d'état
+- HAICtor.Core/ViewModels et HAICtor/Panels : badge de risque, suggestion sur la carte "À toi", bouton "Fais le point"
+- HAICtor/Dialogs : réglages de l'annonce vocale
+- `WindowShortcuts` : Ctrl+Maj+0
+- Localization : textes français et anglais
+- Tests : lecture des nouvelles lignes, composition des annonces, file, attente de 20 s, faux `ISpeech`, choix de la session cible et cas sans réveil avec un faux `IWakeWord`
+
+## Décisions et questions ouvertes
+
+### Décisions prises
+
+- Phrase écrite par Haiku dans l'appel du résumé de fin de tour : pas d'appel de plus, la copie jetable connaît déjà le contexte du tour
+- Piper en local : voix naturelle, hors ligne, sans quota
+- Même moment et mêmes règles que la notification Windows : un seul mécanisme de décision, pas d'annonce pour la session déjà sous les yeux
+- Risque et suggestion en information seulement : Jean garde la main sur chaque réponse
+- Réveil de la dictée par mot clé dans ce cahier des charges (demande de Jean) : il complète l'annonce vocale pour répondre sans clavier
+- Mot clé reconnu en local : le micro n'envoie rien hors du poste tant que la dictée n'a pas démarré
+
+### Questions ouvertes
+
+Priorité haute
+1. Piper livré avec HAICtor (installeur plus lourd) ou téléchargé à la première activation (proposé ici) ?
+2. Annonce par défaut : désactivée (proposé ici) ou "Attentes seulement" ?
+3. Mot clé : "Dis HAICtor", "HAICtor" seul, ou autre ?
+4. Moteur du mot clé : Vosk (français, hors ligne, mot clé libre parmi une petite liste) ou openWakeWord (plus léger, mot clé à entraîner) ?
+
+Priorité moyenne
+5. Attente de la phrase de Haiku : 20 s au plus (proposé ici), ou annonce immédiate du texte fixe puis rien ?
+6. Annonce des fins de tour : phrase complète ou simple "Lefebvre chariot a fini" ?
+7. Micro pris par une autre application : abandon de l'annonce (proposé ici) ou report jusqu'à la fin de l'appel ?
+8. Session cible du mot clé : règle proposée ici (affichée, plus ancienne carte "À toi", dernière annoncée), ou nom de session prononcé après le mot clé ("Dis HAICtor, Lefebvre") ?
+9. Écoute du mot clé seulement quand HAICtor est au premier plan, ou aussi fenêtre réduite (proposé ici) ?
+
+Priorité basse
+10. Choix de la voix française par défaut (à écouter avant de trancher)
+11. Raccourci de "Fais le point" : Ctrl+Maj+0 ou autre ?
+12. Envoi à la voix par "Envoie" : garder, ou toujours Entrée au clavier ?
