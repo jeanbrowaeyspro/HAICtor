@@ -13,6 +13,7 @@ using HAICtor.Core.Localization;
 using HAICtor.Core.Reminders;
 using HAICtor.Core.Requests;
 using HAICtor.Core.Sessions;
+using HAICtor.Core.Speech;
 using HAICtor.Core.Settings;
 using HAICtor.Core.Stats;
 using HAICtor.Core.Sync;
@@ -28,7 +29,7 @@ namespace HAICtor.Dialogs;
 /// permission, modèle et effort des nouvelles sessions (settings.json), accès à l'écran des prérequis, onglet des
 /// rappels programmés, onglet du compte Claude de Claude Code, onglet de synchronisation des réglages par GitHub, onglet des plugins, skills et connecteurs.
 /// </summary>
-public sealed class SettingsContent
+public sealed partial class SettingsContent
 {
     private readonly AppSettings _settings;
     private readonly StartupRegistration _startup;
@@ -54,10 +55,11 @@ public sealed class SettingsContent
     /// <param name="readExchangeRate">Lecture du taux dollar / euro du jour, null pour masquer le bouton.</param>
     /// <param name="commands">Commandes personnalisées de la session affichée, null pour ne pas afficher leur onglet.</param>
     /// <param name="accounts">Compte Claude de Claude Code, null pour ne pas afficher l'onglet Connexions.</param>
+    /// <param name="speech">Fichiers vocaux et leur téléchargement, null pour désactiver "Écouter" et le téléchargement.</param>
     public SettingsContent(AppSettings settings, StartupRegistration startup, ConfigSyncViewModel? sync = null,
         RemindersViewModel? reminders = null, ExtensionsViewModel? extensions = null,
         Func<Task<ExchangeRate?>>? readExchangeRate = null, CustomCommandsViewModel? commands = null,
-        AccountsViewModel? accounts = null)
+        AccountsViewModel? accounts = null, SpeechDownload? speech = null)
     {
         _accounts = accounts;
         _commands = commands;
@@ -175,6 +177,7 @@ public sealed class SettingsContent
         Panel.Children.Add(NewSessionsSection());
         Panel.Children.Add(DictationSection());
         Panel.Children.Add(DashboardSection());
+        Panel.Children.Add(AnnounceSection(speech));
         Panel.Children.Add(ExchangeRateSection());
         Panel.Children.Add(PrerequisitesButton);
     }
@@ -246,6 +249,7 @@ public sealed class SettingsContent
         AddRow(grid, DictationGestureBox, "Microphone button");
         AddRow(grid, DictationLanguageBox, "Language");
         AddRow(grid, DictationShortcutBox, "Keyboard shortcut");
+        AddDictationVoiceRows(grid);
         return grid;
     }
 
@@ -285,6 +289,7 @@ public sealed class SettingsContent
         AddRow(grid, new TextBlock { Text = Localizer.Instance["Dashboard"], FontWeight = FontWeights.SemiBold });
         AddRow(grid, TurnSummaryModelBox, "Turn summary model");
         AddRow(grid, WaitReminderBox, "Remind a wait after (min)");
+        AddDashboardVoiceRows(grid);
         return grid;
     }
 
@@ -549,6 +554,7 @@ public sealed class SettingsContent
         _settings.AutoCompact = AutoCompactBox.IsChecked == true;
         _settings.RegisterSessionsInClaudeApp = RegisterSessionsInClaudeAppBox.IsChecked == true;
         _settings.AcceptSessionRequests = AcceptSessionRequestsBox.IsChecked == true;
+        ApplyVoice();
         _settings.NewSessionOptions = new SessionOptions
         {
             PermissionMode = Selected<PermissionMode>(PermissionModeBox),

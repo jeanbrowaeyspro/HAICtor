@@ -109,6 +109,7 @@ public partial class MainWindow : Window
         };
         ClaudeApp = new ClaudeAppWatcher(store, settings, SidebarModel);
         SpeechFiles = new SpeechFiles(paths.SpeechDirectory);
+        SpeechDownload = new SpeechDownload(SpeechFiles, SpeechHttp);
         Notifications = new WaitingNotifications(Sessions, SidebarModel, settings, this, new TrayNotificationDisplay(),
             new PiperSpeech(SpeechFiles, () => SpeechFiles.VoiceFor(settings.AnnounceVoice), () => settings.AnnounceVolume, Dispatcher));
         SessionRequests = new SessionRequestService(paths, settings, store, SidebarModel, Dispatcher, AboutContent.Version,
@@ -181,6 +182,9 @@ public partial class MainWindow : Window
     /// <summary>Client HTTP du service d'utilisation du compte, partagé le temps de l'application.</summary>
     private static readonly HttpClient UsageHttp = new() { Timeout = TimeSpan.FromSeconds(20) };
 
+    /// <summary>Téléchargement des fichiers vocaux (Piper, voix, Vosk) : plusieurs dizaines de Mo.</summary>
+    private static readonly HttpClient SpeechHttp = new() { Timeout = TimeSpan.FromMinutes(30) };
+
     /// <summary>Interrogation des limites du compte (fenêtre affichée, toutes les 60 s, fin de réponse).</summary>
     private readonly AccountUsagePoller _usagePoller;
 
@@ -241,6 +245,9 @@ public partial class MainWindow : Window
 
     /// <summary>Fichiers de l'annonce vocale et du mot clé.</summary>
     internal SpeechFiles SpeechFiles { get; }
+
+    /// <summary>Téléchargement des fichiers vocaux, partagé avec les Paramètres.</summary>
+    internal SpeechDownload SpeechDownload { get; }
 
     /// <summary>Rappels programmés : bandeau, cloche de la barre de menu et onglet Rappels des Paramètres.</summary>
     internal ReminderScheduler Reminders { get; }
@@ -426,6 +433,7 @@ public partial class MainWindow : Window
         Reminders.Dispose();
         _bell.Dispose();
         _dictationSounds.Dispose();
+        SpeechDownload.Dispose();
         _usagePoller.Dispose();
         _ram.Dispose();
         _ramWindow?.Close();
@@ -521,7 +529,8 @@ public partial class MainWindow : Window
         var extensions = Extensions.ExtensionsView.CreateModel();
         extensions.PluginsChanged += (_, _) => Sessions.Plugins.ReloadAll();
         var content = new SettingsContent(_settings, new StartupRegistration(), _sync, reminders, extensions,
-            Statistics.ReadExchangeRateAsync, new Core.Chat.QuickActions.CustomCommandsViewModel(CreateCommandManager), accounts);
+            Statistics.ReadExchangeRateAsync, new Core.Chat.QuickActions.CustomCommandsViewModel(CreateCommandManager), accounts,
+            SpeechDownload);
         content.PrerequisitesButton.Click += (_, _) =>
             Prerequisites.Show().Closed += (_, _) => content.RefreshPrerequisiteUpdatesBox();
         if (content.CreateDialog(showReminders).ShowModal() != 0)
@@ -596,6 +605,8 @@ public partial class MainWindow : Window
             _usagePoller.Start();
             _ram.Start();
             Statistics.Start();
+            // Annonce ou mot clé activé sur un autre poste (réglages synchronisés) : fichiers vocaux téléchargés ici aussi.
+            SpeechDownload.InstallAsync(SpeechDownload.Missing(_settings, Localizer.Instance.IsFrench)).Forget();
             await Prerequisites.CheckAtStartupAsync();
             await AccountsDialog.CheckAtStartupAsync(_sync, () => IsVisible);
         }

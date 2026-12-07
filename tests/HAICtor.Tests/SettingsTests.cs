@@ -1,10 +1,14 @@
+using System.Net;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
+using System.Windows.Media;
 using HAICtor.Core.Compaction;
 using HAICtor.Core.Localization;
 using HAICtor.Core.Sessions;
 using HAICtor.Core.Settings;
+using HAICtor.Core.Speech;
 using HAICtor.Core.Storage;
 using HAICtor.Core.Sync;
 using HAICtor.Dialogs;
@@ -169,6 +173,70 @@ public sealed class SettingsTests
             Assert.False(old.AcceptSessionRequests);
             old.Save(paths);
             Assert.DoesNotContain("path_mappings", File.ReadAllText(paths.SettingsFile));
+        });
+    }
+
+    [Fact]
+    public void Settings_Voice_choices_saved_and_announcement_downloads_the_missing_files()
+    {
+        using var temp = new TempDirectory();
+        UiThread.Run(() =>
+        {
+            Localizer.Instance.SetLanguage(LanguageChoice.French);
+            try
+            {
+                var paths = new AppPaths(temp.Path);
+                var settings = AppSettings.Load(paths);
+                var handler = new FakeHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.NotFound));
+                using var download = new SpeechDownload(new SpeechFiles(Path.Combine(temp.Path, "speech")), new HttpClient(handler));
+                var content = new SettingsContent(settings, new StartupRegistration(TestKey), speech: download);
+                Assert.True(content.DictationSoundsBox.IsChecked);
+                Assert.False(content.WakeWordBox.IsChecked);
+                Assert.Equal("HAICtor", content.WakeWordTextBox.Text);
+                Assert.Equal("Aucune", ((ComboBoxItem)content.AnnounceBox.SelectedItem).Content);
+                Assert.Empty(handler.Requests);
+
+                // Activation de l'annonce : Piper et la voix téléchargés aussitôt, l'échec reste affiché sans fenêtre.
+                content.AnnounceBox.SelectedIndex = 1;
+                Assert.Equal(SpeechFiles.PiperUrl, Assert.Single(handler.Requests).RequestUri!.AbsoluteUri);
+                Assert.StartsWith("Échec du téléchargement : ", content.SpeechStatus.Text);
+                Assert.False(download.IsRunning);
+                Assert.Equal(Visibility.Visible, content.RetryButton.Visibility);
+                content.RetryButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                Assert.Equal(2, handler.Requests.Count);
+
+                content.DictationSoundsBox.IsChecked = false;
+                content.WakeWordBox.IsChecked = true;
+                content.WakeWordTextBox.Text = "  ";
+                content.WakeWordSensitivityBox.Value = 70;
+                content.VoiceSendBox.IsChecked = true;
+                content.SummaryRiskBox.IsChecked = true;
+                content.SummarySuggestionBox.IsChecked = true;
+                content.AnnounceVoiceBox.SelectedIndex = 1;
+                content.AnnounceVolumeBox.Value = 40;
+                content.Apply();
+                settings.Save(paths);
+
+                var saved = AppSettings.Load(paths);
+                Assert.False(saved.DictationSounds);
+                Assert.True(saved.WakeWordEnabled);
+                Assert.Equal("HAICtor", saved.WakeWord);
+                Assert.Equal(70, saved.WakeWordSensitivity);
+                Assert.True(saved.VoiceSend);
+                Assert.True(saved.SummaryRisk);
+                Assert.True(saved.SummarySuggestion);
+                Assert.Equal(AnnounceMode.Waits, saved.Announce);
+                Assert.Equal(SpeechFiles.Voices[1].Name, saved.AnnounceVoice);
+                Assert.Equal(40, saved.AnnounceVolume);
+
+                var host = new Border { Child = content.Panel, Padding = new Thickness(16), Background = Brushes.White };
+                var png = Environment.GetEnvironmentVariable("HAICTOR_CAPTURES") is { } dir ? Path.Combine(dir, "settings_voice.png") : null;
+                UiThread.Render(host, 520, 2400, png);
+            }
+            finally
+            {
+                Localizer.Instance.SetLanguage(LanguageChoice.English);
+            }
         });
     }
 }
