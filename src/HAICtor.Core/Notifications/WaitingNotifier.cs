@@ -17,8 +17,14 @@ public enum WaitReason
     Permission,
 }
 
-/// <summary>Notification à afficher : session ouverte par un clic, titre et texte.</summary>
-public sealed record WaitingAlert(Guid SessionId, string Title, string Message);
+/// <summary>Notification à afficher : session ouverte par un clic, titre et texte, sessions signalées (vide hors attente).</summary>
+public sealed record WaitingAlert(Guid SessionId, string Title, string Message)
+{
+    public IReadOnlyList<WaitingItem> Items { get; init; } = [];
+}
+
+/// <summary>Session signalée : nom affiché, raison de l'attente, temps d'attente pour une relance (null sinon).</summary>
+public sealed record WaitingItem(Guid SessionId, string Name, WaitReason Reason, TimeSpan? Waited = null);
 
 /// <summary>Affichage des notifications Windows ; remplacé par un faux dans les tests.</summary>
 public interface INotificationDisplay : IDisposable
@@ -62,7 +68,7 @@ public sealed class WaitingNotifier
     private DateTimeOffset _firstAt;
     private DateTimeOffset _lastAt;
 
-    /// <param name="enabled">Réglage de l'utilisateur, relu à chaque décision.</param>
+    /// <param name="enabled">Réglages de l'utilisateur (notification ou annonce vocale), relus à chaque décision.</param>
     /// <param name="inView">Vrai si la session est affichée dans la fenêtre de HAICtor et que celle-ci est active.</param>
     /// <param name="reminder">Délai de relance d'une attente, relu à chaque décision ; zéro pour ne jamais relancer.</param>
     public WaitingNotifier(Func<bool> enabled, Func<Guid, bool> inView, Func<TimeSpan>? reminder = null)
@@ -181,7 +187,10 @@ public sealed class WaitingNotifier
     }
 
     /// <summary>Une session : son nom et ce qu'elle attend ; plusieurs : leur nombre et leurs noms, clic sur la première.</summary>
-    private static WaitingAlert Alert(IReadOnlyList<Waiting> waiting)
+    private static WaitingAlert Alert(IReadOnlyList<Waiting> waiting) =>
+        Message(waiting) with { Items = [.. waiting.Select(w => new WaitingItem(w.SessionId, w.Name, w.Reason, w.Waited))] };
+
+    private static WaitingAlert Message(IReadOnlyList<Waiting> waiting)
     {
         var text = Localizer.Instance;
         if (waiting.Count == 1)
