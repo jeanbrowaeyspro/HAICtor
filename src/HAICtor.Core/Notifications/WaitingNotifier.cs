@@ -21,6 +21,12 @@ public enum WaitReason
 public sealed record WaitingAlert(Guid SessionId, string Title, string Message)
 {
     public IReadOnlyList<WaitingItem> Items { get; init; } = [];
+
+    /// <summary>Égalité sur le texte affiché : les sessions signalées ne servent qu'à l'annonce vocale.</summary>
+    public bool Equals(WaitingAlert? other) =>
+        other is not null && (SessionId, Title, Message) == (other.SessionId, other.Title, other.Message);
+
+    public override int GetHashCode() => HashCode.Combine(SessionId, Title, Message);
 }
 
 /// <summary>Session signalée : nom affiché, raison de l'attente, temps d'attente pour une relance (null sinon).</summary>

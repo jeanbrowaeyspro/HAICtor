@@ -145,6 +145,7 @@ public sealed class NotificationTests
 
         var alert = notifier.Flush(T0.AddSeconds(3));
         Assert.Equal(new WaitingAlert(B, "HAICtor", "2 sessions are waiting for you: Scierie, Pupitre"), alert);
+        Assert.Equal([WaitReason.Finished, WaitReason.Permission], alert!.Items.Select(item => item.Reason));
     }
 
     [Fact]
