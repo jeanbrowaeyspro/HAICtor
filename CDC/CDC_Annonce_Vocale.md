@@ -12,7 +12,9 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 - Rien de nouveau dans Claude Code : tout passe par `BackgroundClaude` et ce que HAICtor lit déjà
 - Aucune réponse envoyée à la place de Jean : risque et suggestion ne font qu'aider à répondre
 - Mot clé détecté en local, sur le poste : rien n'est envoyé hors du poste avant le démarrage de la dictée. La dictée reste celle de Claude Code (CDC_Dictee_Vocale)
-- Tout se désactive dans Paramètres
+- Désactivés par défaut : annonce vocale, usage de Haiku sur le tableau de bord (résumé "Fait / Reste" compris), mot clé ("HAICtor" par défaut)
+- Piper, la voix et le modèle du mot clé sont téléchargés à la première activation, pas livrés avec l'installeur
+- Un son indique quand parler, à chaque début de dictée (mot clé, touche, bouton micro)
 
 ## Existant
 
@@ -58,7 +60,7 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 
 ## Lecture par Piper
 
-- Piper et une voix française livrés à part, téléchargés à la première activation dans le dossier de données de HAICtor (environ 25 Mo pour le programme, 60 Mo pour la voix), avec une barre de progression dans Paramètres
+- Piper et une voix française téléchargés à la première activation dans le dossier de données de HAICtor (environ 25 Mo pour le programme, 60 Mo pour la voix), avec une barre de progression dans Paramètres
 - Une phrase = un appel de Piper, son produit en WAV, joué par HAICtor
 - File d'attente : une annonce à la fois, dans l'ordre d'arrivée. Une annonce dont la session n'attend plus au moment de la lire est retirée
 - Volume et voix réglables. Bouton "Écouter" dans Paramètres pour essayer
@@ -77,7 +79,7 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 
 ## Bouton "Fais le point" (tableau de bord)
 
-- Bouton en haut du tableau de bord, raccourci Ctrl+Maj+0 depuis toute la fenêtre
+- Bouton en haut du tableau de bord, visible seulement si un modèle de résumé est choisi, raccourci Ctrl+Maj+0 depuis toute la fenêtre
 - HAICtor envoie à un Claude Code invisible (`BackgroundClaude`, modèle du résumé, sans session reprise, sans outils) l'état de toutes les cartes : nom, bande, raison et temps d'attente, "Fait / Reste", action en cours
 - Réponse : deux ou trois phrases à dire, ex. "Deux sessions t'attendent, la plus ancienne depuis 14 minutes : Lefebvre chariot pour une suppression. Trois travaillent, Optix finit sa compilation."
 - Lue par Piper, et affichée sous le bouton jusqu'au prochain appui
@@ -86,10 +88,10 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 
 ## Réveil de la dictée par mot clé
 
-- HAICtor écoute le micro en continu et repère un mot clé (ex. "Dis HAICtor"), par une reconnaissance locale hors ligne, sans rien enregistrer ni envoyer
+- HAICtor écoute le micro en continu et repère un mot clé ("HAICtor" par défaut), par une reconnaissance locale hors ligne, sans rien enregistrer ni envoyer
 - Mot clé reconnu :
-  - un bip court confirme
   - HAICtor amène la session cible à l'écran et démarre sa dictée, comme un "clic" du bouton micro
+  - le son de début de dictée indique quand parler (section suivante)
   - la dictée s'arrête seule après un silence de 1,5 s (détection de voix locale), ou sur le mot "Stop", ou au clic du bouton micro
   - le texte arrive dans la saisie et attend Entrée, comme une dictée à la main
 - Session cible :
@@ -101,22 +103,34 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
   - pendant une annonce de Piper (évite que HAICtor se réveille lui-même)
   - pendant une dictée déjà en cours
   - quand le micro est pris par une autre application (visio)
-  - quand la session cible ne permet pas la dictée (compte non Claude.ai, Claude Code arrêté) : bip grave, aucune fenêtre
+  - quand la session cible ne permet pas la dictée (compte non Claude.ai, Claude Code arrêté) : son d'échec, aucune fenêtre
 - Pastille dans la barre d'état quand l'écoute est active (micro ouvert), cliquable pour la couper jusqu'au prochain démarrage de HAICtor
 - Moteur de reconnaissance local : petit modèle français hors ligne (Vosk limité à quelques mots, ou openWakeWord), téléchargé à l'activation comme la voix de Piper
 
+## Son de début de dictée
+
+- Aujourd'hui, rien n'indique quand commencer à parler : Claude Code met plusieurs secondes à écouter après l'appui
+- Un son court joue quand Claude Code écoute vraiment, c'est-à-dire au premier "listening…" lu à l'écran (`ChatDictation`, passage de `_listened` à vrai), pas à l'appui
+- Même son pour les trois façons de démarrer : mot clé, touche de la dictée, bouton micro
+- Son d'échec, plus grave, si la dictée ne démarre pas (délai dépassé, micro refusé, compte sans dictée)
+- Son court et doux, distinct de celui des notifications Windows, joué par HAICtor sans Piper ni téléchargement
+- Indépendant de l'annonce vocale : marche même si l'annonce est désactivée
+
 ## Paramètres
 
+- "Son au début de la dictée" : case, cochée par défaut (n'a d'effet que si on dicte)
 - "Réveil de la dictée par mot clé" : case, décochée par défaut
-- "Mot clé" : choix parmi les mots proposés par le moteur retenu
+- "Mot clé" : "HAICtor" par défaut, choix parmi les mots proposés par le moteur retenu
 - "Sensibilité" : curseur (moins de faux réveils / moins de mots manqués)
 - "Envoi à la voix" : case, décochée par défaut
 - "Annonce vocale" : Aucune / Attentes seulement / Attentes et fins de tour. Aucune par défaut
 - "Voix" : voix françaises de Piper proposées, une par défaut
 - "Volume" : curseur
-- "Niveau de risque des autorisations" : case, cochée par défaut
-- "Réponse suggérée" : case, cochée par défaut
-- Modèle du résumé sur "Aucun" : pas de phrase sur mesure, de risque ni de suggestion. L'annonce lit le texte fixe et "Fais le point" reste grisé
+- "Modèle du résumé de fin de tour" : "Aucun" par défaut (Haiku jusqu'ici), Haiku proposé en tête de liste
+- "Niveau de risque des autorisations" : case, décochée par défaut
+- "Réponse suggérée" : case, décochée par défaut
+- Modèle du résumé sur "Aucun" : pas de "Fait / Reste", de phrase sur mesure, de risque ni de suggestion. L'annonce lit le texte fixe et "Fais le point" reste grisé
+- Un réglage déjà enregistré sur un poste garde sa valeur : seul le défaut d'une installation neuve change
 - Synchronisés entre postes comme les autres réglages (dépôt GitHub privé). La voix téléchargée ne l'est pas : chaque poste la télécharge à l'activation
 
 ## Comportement général
@@ -147,6 +161,9 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 - HAICtor : écoute du micro et détection du mot clé, de "Stop" et "Envoie", fin de parole, interface `IWakeWord` (faux dans les tests)
 - HAICtor.Core/Chat : `ChatDictation` démarrée par le mot clé, arrêt sur fin de parole, choix de la session cible
 - HAICtor : pastille d'écoute dans la barre d'état
+- HAICtor.Core/Chat : `ChatDictation` signale le début d'écoute et l'échec, HAICtor joue les deux sons (fichiers WAV dans `Ressources\`)
+- HAICtor.Core/Settings : `AppSettings.TurnSummaryModel` vide par défaut, nouveaux réglages de la voix et du mot clé
+- CDC_Tableau_De_Bord : résumé désactivé par défaut
 - HAICtor.Core/ViewModels et HAICtor/Panels : badge de risque, suggestion sur la carte "À toi", bouton "Fais le point"
 - HAICtor/Dialogs : réglages de l'annonce vocale
 - `WindowShortcuts` : Ctrl+Maj+0
@@ -163,23 +180,25 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 - Risque et suggestion en information seulement : Jean garde la main sur chaque réponse
 - Réveil de la dictée par mot clé dans ce cahier des charges (demande de Jean) : il complète l'annonce vocale pour répondre sans clavier
 - Mot clé reconnu en local : le micro n'envoie rien hors du poste tant que la dictée n'a pas démarré
+- Piper, voix et modèle du mot clé téléchargés à la première activation (Jean) : installeur inchangé pour qui ne s'en sert pas
+- Désactivés par défaut : annonce vocale, Haiku sur le tableau de bord (résumé compris), mot clé (Jean)
+- Mot clé "HAICtor" par défaut (Jean)
+- Son de début de dictée pour les trois façons de démarrer (Jean) : on ne sait pas aujourd'hui quand commencer à parler. Joué au début réel de l'écoute, pas à l'appui, sinon il annoncerait trop tôt
 
 ### Questions ouvertes
 
 Priorité haute
-1. Piper livré avec HAICtor (installeur plus lourd) ou téléchargé à la première activation (proposé ici) ?
-2. Annonce par défaut : désactivée (proposé ici) ou "Attentes seulement" ?
-3. Mot clé : "Dis HAICtor", "HAICtor" seul, ou autre ?
-4. Moteur du mot clé : Vosk (français, hors ligne, mot clé libre parmi une petite liste) ou openWakeWord (plus léger, mot clé à entraîner) ?
+1. Moteur du mot clé : Vosk (français, hors ligne, mot clé libre parmi une petite liste) ou openWakeWord (plus léger, mot clé à entraîner) ?
 
 Priorité moyenne
-5. Attente de la phrase de Haiku : 20 s au plus (proposé ici), ou annonce immédiate du texte fixe puis rien ?
-6. Annonce des fins de tour : phrase complète ou simple "Lefebvre chariot a fini" ?
-7. Micro pris par une autre application : abandon de l'annonce (proposé ici) ou report jusqu'à la fin de l'appel ?
-8. Session cible du mot clé : règle proposée ici (affichée, plus ancienne carte "À toi", dernière annoncée), ou nom de session prononcé après le mot clé ("Dis HAICtor, Lefebvre") ?
-9. Écoute du mot clé seulement quand HAICtor est au premier plan, ou aussi fenêtre réduite (proposé ici) ?
+2. Attente de la phrase de Haiku : 20 s au plus (proposé ici), ou annonce immédiate du texte fixe puis rien ?
+3. Annonce des fins de tour : phrase complète ou simple "Lefebvre chariot a fini" ?
+4. Micro pris par une autre application : abandon de l'annonce (proposé ici) ou report jusqu'à la fin de l'appel ?
+5. Session cible du mot clé : règle proposée ici (affichée, plus ancienne carte "À toi", dernière annoncée), ou nom de session prononcé après le mot clé ("HAICtor, Lefebvre") ?
+6. Écoute du mot clé seulement quand HAICtor est au premier plan, ou aussi fenêtre réduite (proposé ici) ?
+7. Son de fin de dictée en plus de celui du début ?
 
 Priorité basse
-10. Choix de la voix française par défaut (à écouter avant de trancher)
-11. Raccourci de "Fais le point" : Ctrl+Maj+0 ou autre ?
-12. Envoi à la voix par "Envoie" : garder, ou toujours Entrée au clavier ?
+8. Choix de la voix française par défaut (à écouter avant de trancher)
+9. Raccourci de "Fais le point" : Ctrl+Maj+0 ou autre ?
+10. Envoi à la voix par "Envoie" : garder, ou toujours Entrée au clavier ?

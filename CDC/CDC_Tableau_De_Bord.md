@@ -12,7 +12,7 @@ Avec plusieurs sessions qui travaillent en parallèle, on perd vite le fil : que
 - Une ligne "Fait / Reste" par session, résumée en fin de tour
 - Rien de nouveau dans Claude Code : état, questions, activité, mémoire et contexte viennent de ce que HAICtor lit déjà
 - Sessions affichées : toutes celles lancées dans HAICtor (de projet et libres), pas celles qui tournent seulement dans l'application Claude
-- Résumé : modèle au choix dans Paramètres, Haiku par défaut, "Aucun" pour s'en passer
+- Résumé : modèle au choix dans Paramètres, "Aucun" par défaut (Haiku proposé en tête), voir CDC_Annonce_Vocale
 - Relance d'une attente longue par une nouvelle notification
 - Pas de filtre
 
@@ -64,7 +64,7 @@ Avec plusieurs sessions qui travaillent en parallèle, on perd vite le fil : que
 - Le résumé est gardé avec la session (sessions.json) et réaffiché au redémarrage de HAICtor
 - Pendant le calcul, la carte garde le résumé précédent
 - En cas d'échec ou de délai dépassé : pas de ligne, aucun message
-- Réglage dans Paramètres : liste "Modèle du résumé de fin de tour", avec "Aucun (pas de résumé)" puis les modèles de la liste des sessions (`SessionOptions.Models`, sans "Modèle par défaut"). Haiku par défaut
+- Réglage dans Paramètres : liste "Modèle du résumé de fin de tour", avec "Aucun (pas de résumé)" puis les modèles de la liste des sessions (`SessionOptions.Models`, sans "Modèle par défaut"). "Aucun" par défaut
 - "Aucun" : aucun appel, les cartes n'ont pas de ligne "Fait" ni "Reste"
 
 ## Relance d'une attente longue
@@ -106,7 +106,7 @@ Avec plusieurs sessions qui travaillent en parallèle, on perd vite le fil : que
 ### Décisions prises
 
 - Vue dans la zone centrale avec trois bandes et réponse directe depuis les cartes : demandé par Jean (combinaison du tableau de bord et de la file "À moi de jouer")
-- Résumé "Fait / Reste" : modèle au choix dans Paramètres, "Aucun" possible, Haiku par défaut (deux lignes suffisent, coût faible à chaque fin de tour)
+- Résumé "Fait / Reste" : modèle au choix dans Paramètres, "Aucun" possible. D'abord Haiku par défaut, puis "Aucun" par défaut (Jean, 2026-12-07 : tout usage de Haiku sur le tableau de bord désactivé par défaut)
 - Relance d'une attente longue dans ce cahier des charges
 - Sessions lancées dans HAICtor seulement, sessions libres comprises : HAICtor n'a l'état en direct que de celles-là
 - Bande "En cours" dans l'ordre de l'arbre : les cartes restent à leur place, on les retrouve d'un coup d'œil
