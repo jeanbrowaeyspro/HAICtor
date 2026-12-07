@@ -149,6 +149,13 @@ public partial class MainWindow : Window
         };
         SidebarModel.Dashboard.ChatOf = id => Sessions.Active.FirstOrDefault(a => a.Session.Id == id)?.Chat;
         SidebarModel.Dashboard.WaitReminder = settings.GetNotifyAgainDelay;
+        SidebarModel.Dashboard.BriefingModel = () => settings.TurnSummaryModel;
+        SidebarModel.Dashboard.Ask = Sessions.AskAsync;
+        SidebarModel.Dashboard.Speak = text =>
+        {
+            if (settings.Announce != AnnounceMode.None)
+                Notifications.Announcer.Say(text);
+        };
         DashboardPanel.DataContext = SidebarModel.Dashboard;
         Sidebar.DataContext = SidebarModel;
         Sidebar.TypeIntoSession = Sessions.TypeIntoShown;

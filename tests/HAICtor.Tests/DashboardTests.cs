@@ -55,6 +55,64 @@ public sealed class DashboardTests
     }
 
     [Fact]
+    public async Task Status_update_sends_the_cards_to_the_summary_model_and_speaks_the_answer()
+    {
+        using var temp = new TempDirectory();
+        var store = new WorkspaceStore(new AppPaths(temp.Path));
+        var project = store.AddProject(null, "Outil", @"C:\Outil");
+        var waiting = store.AddSession(project, project.Environments[0], "Chariot");
+        var running = store.AddSession(project, project.Environments[0], "Notice");
+        var clock = new ChatViewModelTests.TestClock(new DateTimeOffset(2026, 11, 17, 10, 0, 0, TimeSpan.Zero));
+        var model = "";
+        var asked = new List<(string Model, string Prompt)>();
+        string? answer = "**Chariot attend une autorisation.**\nNotice travaille.";
+        var spoken = new List<string>();
+        var dashboard = new DashboardViewModel(_ => { }, clock)
+        {
+            BriefingModel = () => model,
+            Ask = (m, prompt) => { asked.Add((m, prompt)); return Task.FromResult(answer); },
+            Speak = spoken.Add,
+        };
+        void Update() => dashboard.Update([new DashboardEntry(waiting, "Outil", null, null), new DashboardEntry(running, "Outil", null, null)]);
+
+        // Sans modèle de résumé : bouton masqué, aucun appel.
+        Update();
+        Assert.False(dashboard.CanBrief);
+        await dashboard.BriefAsync();
+        Assert.Empty(asked);
+
+        // Tableau vide : texte fixe lu sans appel.
+        model = "haiku";
+        Update();
+        Assert.True(dashboard.CanBrief);
+        await dashboard.BriefAsync();
+        Assert.Empty(asked);
+        Assert.Equal(Localizer.Instance["No session in progress"], dashboard.Briefing);
+        Assert.Equal([dashboard.Briefing], spoken);
+
+        store.SetState(waiting, SessionState.WaitingForInput);
+        store.SetSummary(waiting, new TurnSummary("Axes réglés.", "Valider la course.") { Say = "wants to delete the build folder" });
+        store.SetState(running, SessionState.Running);
+        Update();
+        clock.Advance(TimeSpan.FromMinutes(14));
+        await dashboard.BriefAsync();
+        var (sentModel, prompt) = Assert.Single(asked);
+        Assert.Equal("haiku", sentModel);
+        Assert.Contains("Chariot (Outil): waiting for the user for 14 min, reason: answer finished; done: Axes réglés.; " +
+            "left: Valider la course.; waits because it wants to delete the build folder", prompt);
+        Assert.Contains("Notice (Outil): working for 14 min", prompt);
+        Assert.Equal("Chariot attend une autorisation. Notice travaille.", dashboard.Briefing);
+        Assert.Equal("Chariot attend une autorisation. Notice travaille.", spoken[^1]);
+        Assert.False(dashboard.IsBriefing);
+
+        // Échec : rien d'affiché ni de dit.
+        answer = null;
+        await dashboard.BriefAsync();
+        Assert.Null(dashboard.Briefing);
+        Assert.Equal(2, spoken.Count);
+    }
+
+    [Fact]
     public void Memory_and_context_updates_reach_the_card_without_rebuilding_the_dashboard()
     {
         using var temp = new TempDirectory();
@@ -118,6 +176,7 @@ public sealed class DashboardTests
                 chat.ApplyRelay(new HookSnapshot(SessionState.Running, null, PermissionPending: true),
                     [RelayPermission.FromHookInput(RelayInputs.Permission(), "p1", DateTimeOffset.Now, 1)!]);
                 sidebar.Dashboard.ChatOf = id => id == waiting.Id ? chat : null;
+                sidebar.Dashboard.BriefingModel = () => "haiku";
                 store.SetSummary(waiting, new TurnSummary("Axes réglés.", "Valider la course.") { Risk = PermissionRisk.Delete });
                 store.SetSummary(finished, new TurnSummary("Plan fait.", "Relire le plan."));
                 sidebar.UpdateSessionState(finished, SessionState.Finished);
@@ -135,6 +194,7 @@ public sealed class DashboardTests
 
                 var texts = ChatViewRenderTests.Descendants<TextBlock>(view).Select(t => t.Text).ToList();
                 Assert.Contains("À toi (1)", texts);
+                Assert.Contains("Fais le point", texts);
                 Assert.Contains("En cours (1)", texts);
                 Assert.Contains("Clients / Scierie", texts);
                 Assert.Contains("Claude travaille…", texts);

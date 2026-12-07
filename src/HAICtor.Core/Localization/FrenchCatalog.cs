@@ -864,6 +864,8 @@ public static class FrenchCatalog
         // Tableau de bord
         ["Dashboard"] = "Tableau de bord",
         ["No session in progress"] = "Aucune session en cours",
+        ["Status update"] = "Fais le point",
+        ["Spoken summary of all sessions (Ctrl+Shift+0)"] = "Point de situation de toutes les sessions (Ctrl+Maj+0)",
         ["Your turn ({0})"] = "À toi ({0})",
         ["Working ({0})"] = "En cours ({0})",
         ["Finished, unread ({0})"] = "Terminées, non lues ({0})",

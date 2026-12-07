@@ -20,12 +20,91 @@ public sealed class DashboardViewModel : ObservableObject
     private readonly TimeProvider _clock;
     private readonly Dictionary<Guid, DashboardCard> _cards = [];
     private SessionState? _dotState;
+    private bool _isBriefing;
+    private string? _briefing;
 
     /// <param name="open">Ouvre la session (clic sur une carte, bouton "Ouvrir").</param>
     public DashboardViewModel(Action<Session> open, TimeProvider? clock = null)
     {
         _open = open;
         _clock = clock ?? TimeProvider.System;
+        BriefCommand = new RelayCommand(() => _ = BriefAsync());
+    }
+
+    /// <summary>Modèle du résumé de fin de tour (Paramètres), vide pour aucun : "Fais le point" est alors masqué.</summary>
+    public Func<string> BriefingModel { get; set; } = () => "";
+
+    /// <summary>Demande au modèle donné, sans session ni outils ; réponse brute, null sur un échec ou un délai dépassé.</summary>
+    public Func<string, string, Task<string?>> Ask { get; set; } = (_, _) => Task.FromResult<string?>(null);
+
+    /// <summary>Lecture à voix haute du point de situation, si l'annonce vocale est active.</summary>
+    public Action<string> Speak { get; set; } = _ => { };
+
+    /// <summary>Bouton "Fais le point" visible : un modèle de résumé est choisi.</summary>
+    public bool CanBrief => BriefingModel().Length > 0;
+
+    /// <summary>Point de situation en cours de calcul : bouton grisé, pastille verte pulsée.</summary>
+    public bool IsBriefing
+    {
+        get => _isBriefing;
+        private set
+        {
+            if (!SetField(ref _isBriefing, value))
+                return;
+            OnPropertyChanged(nameof(BriefingDot));
+            OnPropertyChanged(nameof(CanPressBrief));
+        }
+    }
+
+    /// <summary>Bouton "Fais le point" actif : aucun calcul en cours.</summary>
+    public bool CanPressBrief => !IsBriefing;
+
+    /// <summary>Pastille du bouton pendant le calcul (état "en cours"), null sinon.</summary>
+    public SessionState? BriefingDot => IsBriefing ? SessionState.Running : null;
+
+    /// <summary>Dernier point de situation, affiché sous le bouton jusqu'au prochain appui.</summary>
+    public string? Briefing
+    {
+        get => _briefing;
+        private set => SetField(ref _briefing, value);
+    }
+
+    /// <summary>"Fais le point" (bouton, Ctrl+Maj+0).</summary>
+    public ICommand BriefCommand { get; }
+
+    /// <summary>
+    /// Point de situation : "Aucune session en cours" sans appel si le tableau est vide, sinon l'état des cartes envoyé au
+    /// modèle du résumé. Échec ou délai dépassé : rien de dit ni d'affiché.
+    /// </summary>
+    public async Task BriefAsync()
+    {
+        if (IsBriefing || BriefingModel() is not { Length: > 0 } model)
+            return;
+        Briefing = null;
+        if (IsEmpty)
+        {
+            Briefing = Localizer.Instance["No session in progress"];
+            Speak(Briefing);
+            return;
+        }
+        IsBriefing = true;
+        try
+        {
+            var prompt = DashboardBriefing.Prompt([.. Waiting, .. Running, .. Finished], _clock.GetUtcNow());
+            if (DashboardBriefing.Clean(await Ask(model, prompt)) is { } text)
+            {
+                Briefing = text;
+                Speak(text);
+            }
+        }
+        catch (Exception exception)
+        {
+            Diagnostics.Log.Error("Point de situation en échec", exception);
+        }
+        finally
+        {
+            IsBriefing = false;
+        }
     }
 
     /// <summary>Chat d'une session en cours, null si elle ne tourne pas ; donné par la zone centrale.</summary>
@@ -91,6 +170,7 @@ public sealed class DashboardViewModel : ObservableObject
         OnPropertyChanged(nameof(HasRunning));
         OnPropertyChanged(nameof(HasFinished));
         OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(CanBrief));
         OnPropertyChanged(nameof(WaitingHeader));
         OnPropertyChanged(nameof(RunningHeader));
         OnPropertyChanged(nameof(FinishedHeader));

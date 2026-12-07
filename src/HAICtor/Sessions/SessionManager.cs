@@ -627,6 +627,19 @@ internal sealed class SessionManager : IDisposable
         }
     }
 
+    /// <summary>
+    /// Point de situation du tableau de bord : question au modèle donné, sans session ni outils, avec les variables
+    /// (compte) de la première session lancée ; réponse brute, null sur un échec ou un délai dépassé.
+    /// </summary>
+    internal async Task<string?> AskAsync(string model, string prompt)
+    {
+        var environment = _active.Values.Select(active => active.Source()).OfType<CompactionSource>().FirstOrDefault()?.Environment
+            ?? new Dictionary<string, string>();
+        var result = await BackgroundClaude.RunAsync(BackgroundClaudeRequest.Ask(model, prompt, Path.GetTempPath(), environment,
+            DashboardBriefing.RunTimeout), CancellationToken.None);
+        return result.ExitCode == 0 ? result.Output : null;
+    }
+
     /// <summary>Claude Code invisible qui résume les sessions ; remplacé par un faux dans les tests.</summary>
     internal IBackgroundClaude BackgroundClaude { get; init; } = new BackgroundClaudeRunner();
 

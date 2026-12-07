@@ -20,6 +20,12 @@ public sealed record BackgroundClaudeRequest(
         new(["-p", "--resume", source.SessionId.ToString("D"), "--fork-session", "--no-session-persistence", "--tools", "",
             "--output-format", "text", .. ModelArguments(model)], source.WorkingDirectory, source.Environment, timeout, input);
 
+    /// <summary>Question sans session reprise ni outils, rien d'enregistré, réponse en texte brut.</summary>
+    public static BackgroundClaudeRequest Ask(string? model, string input, string workingDirectory,
+        IReadOnlyDictionary<string, string> environment, TimeSpan timeout) =>
+        new(["-p", "--no-session-persistence", "--tools", "", "--output-format", "text", .. ModelArguments(model)],
+            workingDirectory, environment, timeout, input);
+
     /// <summary>Demande faite directement dans la session <paramref name="sessionId"/> (sans la dupliquer), <paramref name="prompt"/> en arguments.</summary>
     public static BackgroundClaudeRequest Resume(CompactionSource source, Guid sessionId, IEnumerable<string> prompt, TimeSpan timeout) =>
         new(["-p", .. prompt, "--resume", sessionId.ToString("D"), .. ModelArguments(source.Model)], source.WorkingDirectory,

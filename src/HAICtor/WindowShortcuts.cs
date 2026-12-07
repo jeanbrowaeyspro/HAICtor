@@ -6,7 +6,8 @@ namespace HAICtor;
 /// <summary>
 /// Raccourcis de la fenêtre, pris avant le contrôle qui a le focus (terminal compris) : Ctrl+N nouvelle session dans
 /// le projet sélectionné, Ctrl+Tab et Ctrl+Maj+Tab session ouverte suivante ou précédente, Ctrl+F recherche dans le
-/// chat affiché (barre latérale sans chat à l'écran), Ctrl+Maj+F recherche de la barre latérale, Ctrl+0 tableau de bord.
+/// chat affiché (barre latérale sans chat à l'écran), Ctrl+Maj+F recherche de la barre latérale, Ctrl+0 tableau de bord, Ctrl+Maj+0
+/// "Fais le point".
 /// </summary>
 internal static class WindowShortcuts
 {
@@ -24,6 +25,11 @@ internal static class WindowShortcuts
                 return sidebar.SelectOpenSession(-1);
             case (Key.D0 or Key.NumPad0, ModifierKeys.Control):
                 sidebar.IsDashboardSelected = true;
+                return true;
+            case (Key.D0 or Key.NumPad0, ModifierKeys.Control | ModifierKeys.Shift):
+                if (!sidebar.Dashboard.CanBrief)
+                    return false;
+                sidebar.Dashboard.BriefCommand.Execute(null);
                 return true;
             case (Key.F, ModifierKeys.Control):
                 if (!searchChat())

@@ -160,10 +160,27 @@
     </UserControl.Resources>
 
     <Grid>
-        <TextBlock Text="{l:Tr 'No session in progress'}" HorizontalAlignment="Center" VerticalAlignment="Center"
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <!-- "Fais le point" : visible avec un modèle de résumé, grisé avec la pastille verte pulsée pendant le calcul. -->
+        <StackPanel Margin="24,12,24,0" Visibility="{Binding CanBrief, Converter={StaticResource Visible}}">
+            <Button x:Name="BriefButton" HorizontalAlignment="Left" Command="{Binding BriefCommand}"
+                    IsEnabled="{Binding CanPressBrief}"
+                    ToolTip="{l:Tr 'Spoken summary of all sessions (Ctrl+Shift+0)'}">
+                <StackPanel Orientation="Horizontal">
+                    <Ellipse Style="{StaticResource StateDot}" Tag="{Binding BriefingDot}" Margin="0,0,8,0" />
+                    <TextBlock Text="{l:Tr 'Status update'}" />
+                </StackPanel>
+            </Button>
+            <TextBlock x:Name="BriefingText" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding Briefing}"
+                       Visibility="{Binding Briefing, Converter={StaticResource VisibleIfSet}}" />
+        </StackPanel>
+        <TextBlock Grid.Row="1" Text="{l:Tr 'No session in progress'}" HorizontalAlignment="Center" VerticalAlignment="Center"
                    Foreground="{DynamicResource HaictorMutedTextBrush}"
                    Visibility="{Binding IsEmpty, Converter={StaticResource Visible}}" />
-        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
             <StackPanel Margin="24,4,12,16">
                 <StackPanel Visibility="{Binding HasWaiting, Converter={StaticResource Visible}}">
                     <TextBlock Text="{Binding WaitingHeader}" Style="{StaticResource BandHeader}" />
