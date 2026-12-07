@@ -4,6 +4,10 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 (livraison). Le workflow de publication refuse une étiquette sans rubrique et en reprend le texte comme notes de la
 Release.
 
+## [2.2.2] - 2026-12-07
+
+- Mise à jour : une fenêtre de progression reste visible pendant l'installation.
+
 ## [2.2.1] - 2026-12-07
 
 - Rappels : au démarrage de HAICtor, rien ne sonne. Les rappels manqués ou non acquittés repartent de leur prochaine
