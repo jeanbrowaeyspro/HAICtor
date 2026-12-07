@@ -221,14 +221,18 @@ public sealed class ReminderRenderTests
         });
     }
 
-    [Fact]
-    public void BellSound_IsAnEmbeddedWaveFile()
+    [Theory]
+    [InlineData("bell")]
+    [InlineData("dictation-start")]
+    [InlineData("dictation-stop")]
+    [InlineData("dictation-fail")]
+    public void Sounds_are_embedded_wave_files(string name)
     {
-        using var stream = BellSound.Open();
+        using var stream = HAICtor.Audio.EmbeddedSound.Open(name);
         var header = new byte[12];
         stream.ReadExactly(header);
         Assert.Equal("RIFF", System.Text.Encoding.ASCII.GetString(header, 0, 4));
         Assert.Equal("WAVE", System.Text.Encoding.ASCII.GetString(header, 8, 4));
-        Assert.InRange(stream.Length, 10_000, 200_000);
+        Assert.InRange(stream.Length, 5_000, 200_000);
     }
 }

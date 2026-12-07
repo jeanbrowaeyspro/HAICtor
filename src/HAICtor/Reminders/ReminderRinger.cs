@@ -1,6 +1,6 @@
-using System.Media;
 using System.Windows;
 using System.Windows.Interop;
+using HAICtor.Audio;
 using HAICtor.Core.Notifications;
 using HAICtor.Core.Reminders;
 using Microsoft.Win32;
@@ -13,27 +13,19 @@ public interface IBellSound
     void Play();
 }
 
-/// <summary>Son de cloche intégré à HAICtor (Ressources\bell.wav, généré par make_bell.py), joué sans attendre sa fin.</summary>
+/// <summary>Son de cloche intégré à HAICtor (Ressourcesell.wav, généré par make_bell.py), joué sans attendre sa fin.</summary>
 public sealed class BellSound : IBellSound, IDisposable
 {
-    public const string ResourceName = "HAICtor.bell.wav";
+    private const string Name = "bell";
 
-    private SoundPlayer? _player;
+    private readonly EmbeddedSound _sound = new(Name);
 
     /// <summary>Son intégré, lu dans les ressources de HAICtor.</summary>
-    public static Stream Open() => typeof(BellSound).Assembly.GetManifestResourceStream(ResourceName)!;
+    public static Stream Open() => EmbeddedSound.Open(Name);
 
-    public void Play()
-    {
-        _player ??= new SoundPlayer(Open());
-        _player.Play();
-    }
+    public void Play() => _sound.Play();
 
-    public void Dispose()
-    {
-        _player?.Stream?.Dispose();
-        _player?.Dispose();
-    }
+    public void Dispose() => _sound.Dispose();
 }
 
 /// <summary>

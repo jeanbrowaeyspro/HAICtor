@@ -266,6 +266,7 @@ internal sealed class SessionManager : IDisposable
             AutoCompactWindows = ClaudeSettings.AutoCompactWindows(Path.GetDirectoryName(ProjectsRootOf(info))!, info.WorkingDirectory),
         };
         active.Exited += OnExited;
+        active.Chat.Dictation.Cue += cue => DictationCue?.Invoke(this, cue);
         active.InputReadyChanged += (_, _) => SendWhenReady(active);
         active.ScreenChanged += (_, screen) => ApplyActivity(active, active.Activity.WithScreen(screen, DateTimeOffset.Now));
         active.PromptSent += (_, _) =>
@@ -588,6 +589,9 @@ internal sealed class SessionManager : IDisposable
 
     /// <summary>Résumé de fin de tour arrivé pour une session, avec la phrase de l'annonce vocale.</summary>
     public event EventHandler<Session>? SummaryArrived;
+
+    /// <summary>Début d'écoute, fin d'écoute ou échec d'une dictée, dans n'importe quelle session.</summary>
+    public event EventHandler<DictationCue>? DictationCue;
 
     /// <summary>
     /// Fin d'un tour (réponse finie, question ou autorisation) : résumé "Fait / Reste" pour le tableau de bord, phrase de

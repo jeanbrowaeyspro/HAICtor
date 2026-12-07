@@ -21,6 +21,19 @@ public enum DictationState
     Waiting,
 }
 
+/// <summary>Moments de la dictée signalés par un son.</summary>
+public enum DictationCue
+{
+    /// <summary>Claude Code écoute vraiment : on peut parler.</summary>
+    Started,
+
+    /// <summary>L'écoute s'est arrêtée, quelle qu'en soit la cause.</summary>
+    Stopped,
+
+    /// <summary>La dictée n'a pas démarré.</summary>
+    Failed,
+}
+
 /// <summary>
 /// Dictée de Claude Code reprise dans la saisie de HAICtor : pendant l'enregistrement, la touche de la dictée (mode hold)
 /// est répétée dans le terminal ; le texte dicté, lu dans la saisie de Claude Code à chaque changement de l'écran,
@@ -78,6 +91,9 @@ public sealed class ChatDictation(ISessionConsole console, TimeProvider clock, F
 
     /// <summary>Dictée terminée : position du curseur, à la fin du passage dicté.</summary>
     public event Action<int>? Finished;
+
+    /// <summary>Début réel de l'écoute, fin de l'écoute ou échec du démarrage.</summary>
+    public event Action<DictationCue>? Cue;
 
     /// <summary>État montré par le bouton micro.</summary>
     public DictationState State => _phase switch
@@ -228,6 +244,8 @@ public sealed class ChatDictation(ISessionConsole console, TimeProvider clock, F
             _listened = true;
             if (_phase == Phase.Stopping)
                 RestartDeadline(FinalTimeout);
+            else
+                Cue?.Invoke(DictationCue.Started);
         }
         if (_phase == Phase.Recording)
             Level = dictation?.Level ?? -1;
@@ -298,6 +316,8 @@ public sealed class ChatDictation(ISessionConsole console, TimeProvider clock, F
             return;
         Log.Warning(_listened ? "Dictée : texte final non reçu, passage dicté retiré." : "Dictée : Claude Code n'a pas commencé l'écoute.");
         Message = Localizer.Instance[_listened ? TimeoutMessage : NotStartedMessage];
+        if (!_listened)
+            Cue?.Invoke(DictationCue.Failed);
         Show("");
         BeginClearing();
     }
@@ -321,7 +341,10 @@ public sealed class ChatDictation(ISessionConsole console, TimeProvider clock, F
             return;
         var wasActive = IsActive;
         var state = State;
+        var listening = _phase == Phase.Recording && _listened;
         _phase = phase;
+        if (listening)
+            Cue?.Invoke(DictationCue.Stopped);
         if (State != state)
             OnPropertyChanged(nameof(State));
         if (IsActive != wasActive)

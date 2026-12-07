@@ -30,6 +30,8 @@
     <None Remove="Ressources\make_icon.py" />
     <None Remove="Ressources\make_bell.py" />
     <EmbeddedResource Include="Ressources\bell.wav" LogicalName="HAICtor.bell.wav" />
+    <None Remove="Ressources\make_dictation_sounds.py" />
+    <EmbeddedResource Include="Ressources\dictation-*.wav" LogicalName="HAICtor.%(Filename).wav" />
     <EmbeddedResource Include="Ressources\Highlighting\*.xshd" LogicalName="HAICtor.Highlighting.%(Filename).xshd" />
     <Content Include="Ressources\prerequisites.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <Content Include="Ressources\Preview\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />

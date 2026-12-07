@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using HAICtor.Accounts;
+using HAICtor.Audio;
 using HAICtor.Core.Chat;
 using HAICtor.Core.Diagnostics;
 using HAICtor.Core.Localization;
@@ -120,6 +121,8 @@ public partial class MainWindow : Window
         Reminders.Changed += (_, _) => RefreshRemindersItem();
         _ringer = new ReminderRinger(Reminders, this, alert => Notifications.ShowMessage(alert.Title, alert.Message), _bell);
         RefreshRemindersItem();
+        _dictationSounds = new DictationSounds(() => settings.DictationSounds);
+        Sessions.DictationCue += (_, cue) => _dictationSounds.Play(cue);
         Sessions.ShellRequested += (_, _) =>
         {
             FoldRightPanel(false);
@@ -232,6 +235,7 @@ public partial class MainWindow : Window
     private readonly ReminderRinger _ringer;
 
     private readonly BellSound _bell = new();
+    private readonly DictationSounds _dictationSounds;
 
     /// <summary>Cloche de la barre de menu, affichée tant qu'un rappel actif reste à venir.</summary>
     private void RefreshRemindersItem() =>
@@ -408,6 +412,7 @@ public partial class MainWindow : Window
         ClaudeCodeWatch.Dispose();
         Reminders.Dispose();
         _bell.Dispose();
+        _dictationSounds.Dispose();
         _usagePoller.Dispose();
         _ram.Dispose();
         _ramWindow?.Close();

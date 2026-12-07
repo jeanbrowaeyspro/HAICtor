@@ -12,11 +12,13 @@ public sealed class ChatDictationTests
     private readonly ChatDictation _dictation;
     private string _draft = "Avant après";
     private int? _caret;
+    private readonly List<DictationCue> _cues = [];
 
     public ChatDictationTests()
     {
         _dictation = new ChatDictation(_console, _clock, () => _draft, text => _draft = text);
         _dictation.Finished += caret => _caret = caret;
+        _dictation.Cue += _cues.Add;
         _dictation.Refresh(true);
     }
 
@@ -34,8 +36,10 @@ public sealed class ChatDictationTests
         _dictation.OnScreen(Screen("", listening: true, level: 2));
         _dictation.OnScreen(Screen("Bonjour", listening: true, level: 3));
         Assert.Equal(("Avant Bonjour après", 3), (_draft, _dictation.Level));
+        Assert.Equal([DictationCue.Started], _cues);
 
         _dictation.Stop();
+        Assert.Equal([DictationCue.Started, DictationCue.Stopped], _cues);
         _clock.Advance(ChatDictation.RepeatInterval);
         Assert.Equal((DictationState.Waiting, 2, -1), (_dictation.State, Count(Voice.HoldKey), _dictation.Level));
         _dictation.OnScreen(Screen("Bonjour tout", listening: true, level: 1));
@@ -46,6 +50,7 @@ public sealed class ChatDictationTests
         Assert.Equal((DictationState.Waiting, 2), (_dictation.State, Count(Voice.ClearLine)));
         _dictation.OnScreen(Screen(""));
         Assert.Equal((DictationState.Idle, "Avant Bonjour, tout le monde.".Length), (_dictation.State, _caret));
+        Assert.Equal(2, _cues.Count);
     }
 
     [Fact]
@@ -65,6 +70,8 @@ public sealed class ChatDictationTests
         Assert.NotNull(_dictation.Message);
         _clock.Advance(ChatDictation.ClearTimeout);
         Assert.Equal(DictationState.Idle, _dictation.State);
+        // Fin d'écoute signalée aussi quand elle s'arrête seule, sans parole.
+        Assert.Equal([DictationCue.Started, DictationCue.Stopped, DictationCue.Started, DictationCue.Stopped], _cues);
     }
 
     [Fact]
@@ -75,6 +82,7 @@ public sealed class ChatDictationTests
         _clock.Advance(ChatDictation.StartGrace);
         Assert.Equal((DictationState.Idle, "Avant après"), (_dictation.State, _draft));
         Assert.NotNull(_dictation.Message);
+        Assert.Equal([DictationCue.Failed], _cues);
 
         _dictation.Start(0);
         Assert.Null(_dictation.Message);
