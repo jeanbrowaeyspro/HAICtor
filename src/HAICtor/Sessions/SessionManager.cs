@@ -579,22 +579,39 @@ internal sealed class SessionManager : IDisposable
 
     private TurnSummarizer? _summarizer;
 
-    private TurnSummarizer Summarizer => _summarizer ??= new TurnSummarizer(BackgroundClaude, SummaryModel);
+    /// <summary>Réglages "Niveau de risque des autorisations" et "Réponse suggérée" du résumé de fin de tour.</summary>
+    internal Func<bool> SummaryRisk { get; init; } = () => false;
 
-    /// <summary>Fin d'un tour (réponse finie, question ou autorisation) : résumé "Fait / Reste" pour le tableau de bord.</summary>
+    internal Func<bool> SummarySuggestion { get; init; } = () => false;
+
+    private TurnSummarizer Summarizer => _summarizer ??= new TurnSummarizer(BackgroundClaude, SummaryModel, SummaryRisk, SummarySuggestion);
+
+    /// <summary>Résumé de fin de tour arrivé pour une session, avec la phrase de l'annonce vocale.</summary>
+    public event EventHandler<Session>? SummaryArrived;
+
+    /// <summary>
+    /// Fin d'un tour (réponse finie, question ou autorisation) : résumé "Fait / Reste" pour le tableau de bord, phrase de
+    /// l'annonce vocale, risque ou suggestion. Ceux du tour précédent ne valent plus pour cette attente.
+    /// </summary>
     private async void Summarize(ActiveSession active)
     {
         if (active.Source() is not { } source)
             return;
         var session = active.Session;
+        if (session.Summary is { } previous && previous != previous.WithoutWaitDetails())
+        {
+            _store.SetSummary(session, previous.WithoutWaitDetails());
+            _sidebar.RefreshDashboard();
+        }
         try
         {
-            await Summarizer.SummarizeAsync(session.Id, source, summary =>
+            await Summarizer.SummarizeAsync(session.Id, source, active.Activity.WaitReason, summary =>
             {
                 if (Find(session) is null)
                     return;
                 _store.SetSummary(session, summary);
                 _sidebar.RefreshDashboard();
+                SummaryArrived?.Invoke(this, session);
             });
         }
         catch (Exception exception)

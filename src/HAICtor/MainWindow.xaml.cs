@@ -59,6 +59,8 @@ public partial class MainWindow : Window
         {
             AutoCompact = settings.GetAutoCompact,
             SummaryModel = () => settings.TurnSummaryModel,
+            SummaryRisk = () => settings.SummaryRisk,
+            SummarySuggestion = () => settings.SummarySuggestion,
             SleepAfter = settings.GetSleepAfter,
             SleepSkipsRemoteControl = () => settings.SleepSkipsRemoteControl,
             DictationLanguage = () => settings.DictationLanguage,

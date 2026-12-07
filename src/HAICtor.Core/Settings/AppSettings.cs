@@ -1,10 +1,24 @@
 using HAICtor.Core.Chat;
 using HAICtor.Core.Compaction;
 using HAICtor.Core.Localization;
+using HAICtor.Core.Speech;
 using HAICtor.Core.Sessions;
 using HAICtor.Core.Storage;
 
 namespace HAICtor.Core.Settings;
+
+/// <summary>Annonce vocale des sessions qui attendent.</summary>
+public enum AnnounceMode
+{
+    /// <summary>Pas d'annonce.</summary>
+    None,
+
+    /// <summary>Questions et autorisations.</summary>
+    Waits,
+
+    /// <summary>Questions, autorisations et fins de tour.</summary>
+    WaitsAndTurnEnds,
+}
 
 public enum ThemeChoice
 {
@@ -90,8 +104,26 @@ public sealed class AppSettings
     /// <summary>Notification Windows quand une session attend une réponse ou une autorisation.</summary>
     public bool NotifyWhenSessionWaits { get; set; } = true;
 
-    /// <summary>Modèle du résumé "Fait / Reste" de fin de tour du tableau de bord, vide pour aucun résumé.</summary>
-    public string TurnSummaryModel { get; set; } = "haiku";
+    /// <summary>
+    /// Modèle du résumé "Fait / Reste" de fin de tour du tableau de bord, de la phrase de l'annonce vocale, du risque,
+    /// de la suggestion et du point de situation ; vide pour aucun (défaut d'une installation neuve).
+    /// </summary>
+    public string TurnSummaryModel { get; set; } = "";
+
+    /// <summary>Niveau de risque des autorisations (Lecture, Écriture, Suppression) demandé au modèle du résumé.</summary>
+    public bool SummaryRisk { get; set; }
+
+    /// <summary>Réponse suggérée aux questions demandée au modèle du résumé.</summary>
+    public bool SummarySuggestion { get; set; }
+
+    /// <summary>Annonce vocale des sessions qui attendent, lue par Piper.</summary>
+    public AnnounceMode Announce { get; set; } = AnnounceMode.None;
+
+    /// <summary>Voix Piper de l'annonce (nom de la voix), vide pour celle par défaut de la langue de l'interface.</summary>
+    public string AnnounceVoice { get; set; } = "";
+
+    /// <summary>Volume de l'annonce vocale, de 0 à 100.</summary>
+    public int AnnounceVolume { get; set; } = 80;
 
     /// <summary>Attente (min) après laquelle une session qui attend toujours est relancée une fois, 0 pour jamais.</summary>
     public int NotifyAgainAfterMinutes { get; set; } = 10;
@@ -137,6 +169,21 @@ public sealed class AppSettings
 
     /// <summary>Touche du raccourci de la dictée (nom de touche WPF), vide pour aucun raccourci.</summary>
     public string DictationShortcut { get; set; } = DictationKeys.Default;
+
+    /// <summary>Sons de début, de fin et d'échec de la dictée.</summary>
+    public bool DictationSounds { get; set; } = true;
+
+    /// <summary>Réveil de la dictée de la session affichée par un mot clé prononcé, reconnu sur le poste.</summary>
+    public bool WakeWordEnabled { get; set; }
+
+    /// <summary>Mot clé qui démarre la dictée.</summary>
+    public string WakeWord { get; set; } = WakeWords.Default;
+
+    /// <summary>Sensibilité du mot clé, de 0 (moins de faux réveils) à 100 (moins de mots manqués).</summary>
+    public int WakeWordSensitivity { get; set; } = 50;
+
+    /// <summary>Envoi du texte dicté par le mot "Envoie" prononcé juste après la dictée.</summary>
+    public bool VoiceSend { get; set; }
 
     /// <summary>Message envoyé par le bouton Reprendre : null pour celui par défaut (traduit), vide pour aucun message.</summary>
     public string? ResumeMessage { get; set; }
