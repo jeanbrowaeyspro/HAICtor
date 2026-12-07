@@ -7,6 +7,7 @@ using HAICtor.Core.Localization;
 using HAICtor.Core.Requests;
 using HAICtor.Core.Settings;
 using HAICtor.Core.Storage;
+using HAICtor.Core.Updates;
 using HAICtor.Dialogs;
 using HAICtor.Theming;
 using HAICtor.Updates;
@@ -24,6 +25,11 @@ public partial class App : Application
         var paths = new AppPaths();
         Log.Current = new Log(paths.LogsDirectory);
         Log.Info($"HAICtor {AboutContent.Version} : démarrage");
+        if (UpdateRestartRequest.TryParse(e.Args) is { } update)
+        {
+            ShowUpdateRestart(paths, update);
+            return;
+        }
         // Avant la relance non élevée, qui ne reprend pas les arguments.
         PostRequestedFolder(paths, e.Args);
         if (Unelevation.RelaunchIfElevated())
@@ -56,6 +62,21 @@ public partial class App : Application
         window.Show();
         if (settings.CheckForUpdatesAtStartup)
             window.Updates.CheckAsync(manual: false, settings.IncludeTestVersions).Forget();
+    }
+
+    /// <summary>
+    /// Copie de HAICtor qui mène une mise à jour : seulement sa fenêtre, au thème et dans la langue des réglages, sans
+    /// instance unique (l'installeur attend la fin de celle de l'ancien HAICtor).
+    /// </summary>
+    private void ShowUpdateRestart(AppPaths paths, UpdateRestartRequest update)
+    {
+        var settings = AppSettings.Load(paths);
+        Localizer.Instance.SetLanguage(settings.Language);
+        _themeManager = new ThemeManager(this);
+        _themeManager.Apply(settings.Theme);
+        var window = new UpdateRestartWindow(update);
+        MainWindow = window;
+        window.Show();
     }
 
     /// <summary>

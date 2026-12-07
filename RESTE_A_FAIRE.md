@@ -38,6 +38,12 @@
 - Mise à jour pendant la saisie (CDC\CDC_Mise_A_Jour_Saisie.md), à valider par Jean à l'usage : bandeau "attend la fin
   de votre saisie" pendant la frappe, redémarrage 1 min après la dernière frappe, texte remis dans la saisie avec le
   curseur à la fin, réponse libre d'une carte "À toi" remise dans la question reposée.
+- Fenêtre de mise à jour (2.2.5) : copie de HAICtor.exe dans `%TEMP%\HAICtor-update`, lancée avec `--update-restart`
+  (`UpdateRestartRequest`), qui attend la fin de l'ancien HAICtor, lance l'installeur en /VERYSILENT puis relance
+  HAICtor et se ferme à l'apparition de sa fenêtre. Repli si la copie échoue : installeur en /SILENT à la sortie.
+  Visible seulement à partir de la mise à jour qui part d'une 2.2.5. À valider par Jean à l'usage : fenêtre présente
+  du clic jusqu'à la nouvelle fenêtre de HAICtor, étapes Fermeture / Installation / Redémarrage, message et bouton
+  "Relancer HAICtor" en cas d'échec.
 
 ## Fichiers .jsonl de Claude Code (état, contexte, sous-agents)
 - Relié : état "en cours" / "en attente de réponse" et jauge de contexte de chaque session active, lus dans `<config>\projects\<dossier encodé>\<id>.jsonl` (`src\HAICtor.Core\Transcripts`). Dossier encodé : tout caractère autre qu'une lettre ASCII ou un chiffre devient `-`. Dossier de config : `CLAUDE_CONFIG_DIR` de l'environnement de la session, sinon `%USERPROFILE%\.claude`.

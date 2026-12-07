@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
@@ -18,7 +19,7 @@ namespace HAICtor.Updates;
 /// </summary>
 public sealed class UpdateService : INotifyPropertyChanged
 {
-    // /SILENT et non /VERYSILENT : aucune question, mais la fenêtre de progression de l'installeur reste visible.
+    // Repli sans fenêtre de mise à jour : /SILENT, aucune question mais la progression de l'installeur reste visible.
     private const string InstallerArguments = "/SILENT /SUPPRESSMSGBOXES /NORESTART /LAUNCH=1";
 
     private static readonly Lazy<HttpClient> SharedHttp = new(() => new HttpClient { Timeout = TimeSpan.FromMinutes(10) });
@@ -134,7 +135,7 @@ public sealed class UpdateService : INotifyPropertyChanged
         var wait = CurrentWait();
         if (wait.IsFree)
         {
-            InstallAndExit(installer);
+            InstallAndExit(installer, version);
             return;
         }
         if (wait.WorkingSessions > 0)
@@ -142,7 +143,7 @@ public sealed class UpdateService : INotifyPropertyChanged
             switch (WorkingSessionsDialog.AskBeforeUpdate(version, WorkingSessions()))
             {
                 case UpdateWhileWorking.RestartNow:
-                    InstallAndExit(installer);
+                    InstallAndExit(installer, version);
                     return;
                 case UpdateWhileWorking.WaitForTasks:
                     break;
@@ -179,7 +180,7 @@ public sealed class UpdateService : INotifyPropertyChanged
         if (_waitingInstaller is not { } installer)
             return;
         CancelWait();
-        InstallAndExit(installer);
+        InstallAndExit(installer, _waitingVersion);
     }
 
     /// <summary>Bouton du bandeau : l'installation attendue est abandonnée.</summary>
@@ -260,20 +261,69 @@ public sealed class UpdateService : INotifyPropertyChanged
         return cancellation.IsCancellationRequested ? (default, null, true) : (result, failure, false);
     }
 
-    /// <summary>Ferme HAICtor ; l'installeur est lancé à la sortie de l'application.</summary>
-    private static void InstallAndExit(string installer)
+    /// <summary>
+    /// Lance la fenêtre de mise à jour (copie de HAICtor dans %TEMP%, qui attend la fin de celui-ci, installe et
+    /// relance), puis ferme HAICtor. Sans elle, l'installeur est lancé à la sortie de l'application.
+    /// </summary>
+    private static void InstallAndExit(string installer, string version)
     {
         PendingInstaller = installer;
+        using var restart = StartRestartWindow(installer, version);
+        _installerHandedOver = restart is not null;
         var window = Application.Current?.MainWindow;
         window?.Close();
-        if (window is { IsVisible: true })
-            PendingInstaller = null;
+        if (window is not { IsVisible: true })
+            return;
+        // Fermeture refusée : la mise à jour n'a pas lieu.
+        PendingInstaller = null;
+        _installerHandedOver = false;
+        try
+        {
+            restart?.Kill();
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+        }
     }
 
-    /// <summary>Lance l'installeur téléchargé, à appeler à la sortie de HAICtor.</summary>
+    /// <summary>Installeur confié à la fenêtre de mise à jour : il n'est pas lancé à la sortie.</summary>
+    private static bool _installerHandedOver;
+
+    /// <summary>
+    /// Copie de HAICtor.exe dans %TEMP% (l'installeur remplace l'original) lancée en fenêtre de mise à jour ; null
+    /// si elle n'a pas pu l'être.
+    /// </summary>
+    private static Process? StartRestartWindow(string installer, string version)
+    {
+        if (Environment.ProcessPath is not { } application)
+            return null;
+        var request = new UpdateRestartRequest(installer, version, Environment.ProcessId, application);
+        foreach (var folder in new[] { "HAICtor-update", $"HAICtor-update-{Environment.ProcessId}" })
+        {
+            try
+            {
+                var directory = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), folder)).FullName;
+                var copy = Path.Combine(directory, Path.GetFileName(application));
+                File.Copy(application, copy, overwrite: true);
+                var start = new ProcessStartInfo(copy) { UseShellExecute = false, WorkingDirectory = directory };
+                foreach (var argument in request.ToArguments())
+                    start.ArgumentList.Add(argument);
+                return Process.Start(start);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
+                or System.ComponentModel.Win32Exception or InvalidOperationException)
+            {
+                // Copie verrouillée par une fenêtre de mise à jour précédente : second dossier, puis repli.
+                Core.Diagnostics.Log.Warning($"Fenêtre de mise à jour impossible à lancer depuis {folder}", exception);
+            }
+        }
+        return null;
+    }
+
+    /// <summary>Repli sans fenêtre de mise à jour : lance l'installeur téléchargé, à appeler à la sortie de HAICtor.</summary>
     public static void LaunchPendingInstaller()
     {
-        if (PendingInstaller is not { } installer || !File.Exists(installer))
+        if (_installerHandedOver || PendingInstaller is not { } installer || !File.Exists(installer))
             return;
         PendingInstaller = null;
         ShellLauncher.TryStart(installer, InstallerArguments);

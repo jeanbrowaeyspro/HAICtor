@@ -200,6 +200,13 @@ public static class FrenchCatalog
         ["Could not check for updates: {0}"] ="Impossible de rechercher les mises à jour : {0}",
         ["HAICtor is up to date (version {0})."] = "HAICtor est à jour (version {0}).",
         ["Update available"] = "Mise à jour disponible",
+        ["HAICtor update"] = "Mise à jour de HAICtor",
+        ["Closing HAICtor..."] = "Fermeture de HAICtor...",
+        ["Installing version {0}..."] = "Installation de la version {0}...",
+        ["Restarting HAICtor..."] = "Redémarrage de HAICtor...",
+        ["Restart HAICtor"] = "Relancer HAICtor",
+        ["Could not start the installation: {0}"] = "Impossible de lancer l'installation : {0}",
+        ["The installation of version {0} failed (code {1})."] = "L'installation de la version {0} a échoué (code {1}).",
         ["Version {0} of HAICtor is available (installed version: {1})."] =
             "La version {0} de HAICtor est disponible (version installée : {1}).",
         ["Download and install it now? HAICtor will close during the installation and restart afterwards."] =

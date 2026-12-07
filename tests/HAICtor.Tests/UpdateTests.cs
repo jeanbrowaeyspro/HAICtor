@@ -124,6 +124,17 @@ public sealed class UpdateTests
         Assert.False(File.Exists(Path.Combine(temp.Path, "b", "HAICtor-Setup-1.4.0.exe")));
     }
 
+    [Fact]
+    public void RestartRequestRoundTripsThroughCommandLine()
+    {
+        var request = new UpdateRestartRequest(@"C:\Temp\HAICtor-Setup-1.4.10.exe", "1.4.10", 1234, @"C:\Programmes\HAICtor\HAICtor.exe");
+
+        Assert.Equal(request, UpdateRestartRequest.TryParse(request.ToArguments()));
+        Assert.Null(UpdateRestartRequest.TryParse([]));
+        Assert.Null(UpdateRestartRequest.TryParse(["--dossier", @"C:\Projet"]));
+        Assert.Null(UpdateRestartRequest.TryParse([UpdateRestartRequest.Switch, "a", "1.0.1", "pas un nombre", "b"]));
+    }
+
     private static HttpResponseMessage Json(string json) =>
         new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
 
