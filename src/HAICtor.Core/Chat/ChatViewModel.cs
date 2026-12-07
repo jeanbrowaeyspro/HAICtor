@@ -370,6 +370,9 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         RefreshDictation();
     }
 
+    /// <summary>Session arrêtée relancée seule, sans message ni saisie touchée (mot clé). Faux si elle tourne ou n'a pas pu démarrer.</summary>
+    public bool Relaunch() => IsEnded && _relaunch?.Invoke("") == true;
+
     public ICommand SendCommand { get; }
 
     public ICommand InterruptCommand { get; }

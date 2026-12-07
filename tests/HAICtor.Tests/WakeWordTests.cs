@@ -35,7 +35,19 @@ public sealed class WakeWordTests : IWakeWordHost
     void IWakeWordHost.StartDictation()
     {
         _actions.Add("start");
-        _dictation.Start(_draft.Length);
+        Dictation?.Start(_draft.Length);
+    }
+
+    /// <summary>Dictée de la session une fois relancée ; null : Claude Code tourne déjà, pas de relance.</summary>
+    private ChatDictation? _relaunched;
+
+    bool IWakeWordHost.Relaunch()
+    {
+        if (_relaunched is null)
+            return false;
+        _actions.Add("relaunch");
+        Dictation = _relaunched;
+        return true;
     }
 
     void IWakeWordHost.RemoveCommandWords(IReadOnlyList<string> words) => _draft = WakeWords.RemoveCommandWords(_draft, words);
@@ -178,6 +190,36 @@ public sealed class WakeWordTests : IWakeWordHost
         _dictation.Refresh(false);
         _controller.OnResult("hector", 0.9);
         Assert.Equal(["failed"], _actions);
+    }
+
+    [Fact]
+    public void Keyword_relaunches_a_stopped_session_then_dictates_once_it_is_ready()
+    {
+        _dictation.Refresh(false);
+        var launched = new ChatDictation(_console, _clock, () => _draft, text => _draft = text);
+        _relaunched = launched;
+        _controller.OnResult("hector", 0.9);
+        Assert.Equal(["relaunch", "front"], _actions);
+
+        // Mot clé redit pendant le démarrage : rien de plus.
+        _controller.OnResult("hector", 0.9);
+        launched.Refresh(true);
+        Assert.Equal(["relaunch", "front", "front", "start"], _actions);
+        Assert.Equal(DictationState.Recording, launched.State);
+        Assert.True(_controller.IsDictating);
+
+        // Session jamais prête : abandon au bout de l'attente, avec le son d'échec.
+        launched.Cancel();
+        _controller.Dispose();
+        _actions.Clear();
+        launched.Refresh(false);
+        _relaunched = new ChatDictation(_console, _clock, () => _draft, text => _draft = text);
+        Dictation = launched;
+        _controller.OnResult("hector", 0.9);
+        _clock.Advance(WakeWordController.LaunchLimit);
+        _relaunched.Refresh(true);
+        Assert.Equal(["relaunch", "front", "failed"], _actions);
+        Assert.Equal(DictationState.Idle, _relaunched.State);
     }
 
     /// <summary>Bloc de 100 ms d'une sinusoïde de l'amplitude donnée, en PCM 16 bits.</summary>

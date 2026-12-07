@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using HAICtor.Core.Chat;
 using HAICtor.Core.Diagnostics;
 using HAICtor.Core.Threading;
@@ -22,6 +23,9 @@ public interface IWakeWordHost
     /// <summary>Démarre la dictée de la session affichée, au curseur de la saisie.</summary>
     void StartDictation();
 
+    /// <summary>Relance Claude Code de la session affichée s'il est arrêté, sans message. Faux s'il tourne ou n'a pas pu démarrer.</summary>
+    bool Relaunch();
+
     /// <summary>Retire de la fin de la saisie les mots de commande que la dictée de Claude Code a aussi écrits.</summary>
     void RemoveCommandWords(IReadOnlyList<string> words);
 
@@ -33,8 +37,8 @@ public interface IWakeWordHost
 }
 
 /// <summary>
-/// Réveil de la dictée par mot clé : le mot clé démarre la dictée de la session affichée, qui s'arrête sur un silence ou
-/// sur "Stop" ; le mot clé suivi de "envoie" ("hector envoie"), à tout moment, envoie la saisie, en finissant d'abord la
+/// Réveil de la dictée par mot clé : le mot clé démarre la dictée de la session affichée (en relançant d'abord son Claude
+/// Code s'il est arrêté), qui s'arrête sur un silence ou sur "Stop" ; le mot clé suivi de "envoie" ("hector envoie"), à tout moment, envoie la saisie, en finissant d'abord la
 /// dictée en cours. Pas de réveil pendant une annonce, une dictée déjà en cours, ou quand le micro est pris par une autre
 /// application.
 /// </summary>
@@ -52,7 +56,11 @@ public sealed class WakeWordController(IWakeWordHost host, TimeProvider clock, F
     /// <summary>Attente de la première parole une fois l'écoute commencée, avant d'arrêter la dictée.</summary>
     public static readonly TimeSpan FirstWordLimit = TimeSpan.FromSeconds(5);
 
+    /// <summary>Attente d'une session relancée par le mot clé, avant d'abandonner sa dictée.</summary>
+    public static readonly TimeSpan LaunchLimit = TimeSpan.FromSeconds(60);
+
     private ChatDictation? _dictation;
+    private ChatDictation? _launching;
     private bool _listening;
     private bool _speaking;
     private IReadOnlyList<string>? _commandWords;
@@ -114,23 +122,56 @@ public sealed class WakeWordController(IWakeWordHost host, TimeProvider clock, F
 
     private void Wake()
     {
-        if (host.IsSpeaking || host.MicrophoneBusy)
+        if (host.IsSpeaking || host.MicrophoneBusy || _launching is not null)
             return;
         if (host.Dictation is not { } dictation || dictation.IsActive)
             return;
         Reset();
-        if (!dictation.IsAvailable)
+        if (dictation.IsAvailable)
+            Dictate(dictation);
+        else if (host.Relaunch() && host.Dictation is { } launched)
+            AwaitLaunch(launched);
+        else
         {
             Log.Info("Mot clé entendu, dictée impossible dans la session affichée.");
             host.PlayFailed();
-            return;
         }
+    }
+
+    private void Dictate(ChatDictation dictation)
+    {
         Log.Info("Mot clé entendu : dictée de la session affichée.");
         Follow(dictation);
         host.BringToFront();
         host.StartDictation();
         if (!dictation.IsActive)
             Reset();
+    }
+
+    /// <summary>Session relancée par le mot clé : la dictée démarre dès que Claude Code accepte la saisie.</summary>
+    private void AwaitLaunch(ChatDictation dictation)
+    {
+        Log.Info("Mot clé entendu : relance de la session affichée, dictée dès qu'elle est prête.");
+        _launching = dictation;
+        dictation.PropertyChanged += OnLaunchProgress;
+        host.BringToFront();
+        StartTimer(LaunchLimit, () =>
+        {
+            Log.Info("Mot clé : la session relancée n'est pas prête à temps, dictée abandonnée.");
+            Reset();
+            host.PlayFailed();
+        });
+    }
+
+    private void OnLaunchProgress(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(ChatDictation.IsAvailable) || _launching is not { IsAvailable: true } dictation)
+            return;
+        Reset();
+        if (host.Dictation != dictation || dictation.IsActive)
+            Log.Info("Mot clé : session relancée prête, mais plus affichée ou déjà en dictée.");
+        else
+            Dictate(dictation);
     }
 
     /// <summary>Suit la dictée : début et fin de l'écoute, arrivée du texte.</summary>
@@ -193,6 +234,11 @@ public sealed class WakeWordController(IWakeWordHost host, TimeProvider clock, F
             _dictation.Cue -= OnCue;
             _dictation.Finished -= OnFinished;
             _dictation = null;
+        }
+        if (_launching is not null)
+        {
+            _launching.PropertyChanged -= OnLaunchProgress;
+            _launching = null;
         }
         _listening = false;
         _commandWords = null;

@@ -4,6 +4,12 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 (livraison). Le workflow de publication refuse une étiquette sans rubrique et en reprend le texte comme notes de la
 Release.
 
+## [2.2.7] - 2026-12-07
+
+- Mot clé dans une session arrêtée : Claude Code est relancé (sans message), puis la dictée démarre dès qu'il est
+  prêt. Sans session prête au bout d'une minute, le son d'échec retentit.
+- Bouton Reprendre sans message de reprise : la saisie n'est plus vidée si la session ne peut pas démarrer.
+
 ## [2.2.6] - 2026-12-07
 
 - Contrôle "Claude Code et HAICtor" : un menu du terminal sans pointeur n'est plus signalé pour une image passagère

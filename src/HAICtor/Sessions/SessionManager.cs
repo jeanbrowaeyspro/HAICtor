@@ -559,8 +559,8 @@ internal sealed class SessionManager : IDisposable
         Start(session, text.Length > 0 ? text : null);
         if (Find(session) is not null)
             return true;
-        // Démarrage refusé ou en échec : le message reste dans la saisie affichée.
-        if (_shown == session && _host.Content is SessionView view)
+        // Démarrage refusé ou en échec : le message reste dans la saisie affichée ; sans message, elle n'est pas touchée.
+        if (text.Length > 0 && _shown == session && _host.Content is SessionView view)
             view.Chat.RestoreDraft(text);
         return false;
     }

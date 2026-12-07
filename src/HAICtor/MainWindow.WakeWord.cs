@@ -32,6 +32,8 @@ public partial class MainWindow : IWakeWordHost
 
     void IWakeWordHost.StartDictation() => ShownChatView?.StartDictation();
 
+    bool IWakeWordHost.Relaunch() => ShownChatModel?.Relaunch() == true;
+
     void IWakeWordHost.RemoveCommandWords(IReadOnlyList<string> words)
     {
         if (ShownChatModel is { } chat)
