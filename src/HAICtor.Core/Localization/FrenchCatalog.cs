@@ -586,6 +586,7 @@ public static class FrenchCatalog
         ["Reading"] = "Lecture",
         ["Editing"] = "Modification",
         ["Writing"] = "Écriture",
+        ["Deletion"] = "Suppression",
         ["Running command"] = "Commande",
         ["Searching"] = "Recherche",
         ["Finding files"] = "Recherche de fichiers",

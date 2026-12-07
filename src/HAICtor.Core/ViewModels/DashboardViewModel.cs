@@ -191,6 +191,18 @@ public sealed class DashboardCard : ObservableObject
     /// <summary>"Reste : ..." du résumé de fin de tour, null sans résumé.</summary>
     public string? Left => Session.Summary is { } summary ? Localizer.Instance.Format("Left: {0}", summary.Left) : null;
 
+    /// <summary>Risque de l'autorisation attendue, classé par le modèle du résumé ; null hors attente ou sans classement.</summary>
+    public PermissionRisk? Risk => State == SessionState.WaitingForInput ? Session.Summary?.Risk : null;
+
+    /// <summary>Libellé du badge de risque : "Lecture", "Écriture", "Suppression".</summary>
+    public string? RiskText => Risk switch
+    {
+        PermissionRisk.Read => Localizer.Instance["Reading"],
+        PermissionRisk.Write => Localizer.Instance["Writing"],
+        PermissionRisk.Delete => Localizer.Instance["Deletion"],
+        _ => null,
+    };
+
     public ICommand OpenCommand { get; }
 
     internal void Update(DashboardEntry entry, ChatViewModel? chat, DateTimeOffset now, TimeSpan reminder)
@@ -205,6 +217,8 @@ public sealed class DashboardCard : ObservableObject
             State = entry.Session.State;
             Since = now;
         }
+        OnPropertyChanged(nameof(Risk));
+        OnPropertyChanged(nameof(RiskText));
         UpdateResources(entry.MemoryBytes, entry.ContextPercent);
         RefreshElapsed(now, reminder);
     }

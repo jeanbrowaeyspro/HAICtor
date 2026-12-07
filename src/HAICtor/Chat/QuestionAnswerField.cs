@@ -10,6 +10,7 @@ namespace HAICtor.Chat;
 /// Clavier du champ de réponse libre d'une question de carte (<see cref="ChatQuestionItem"/>), dans le fil comme au
 /// tableau de bord : Entrée envoie la carte, ou passe au champ de la prochaine question sans réponse
 /// (<see cref="ChatQuestionItem.Advance"/>) ; Maj+Entrée et Alt+Entrée passent à la ligne, comme dans la saisie du chat.
+/// Une réponse suggérée est sélectionnée à l'arrivée dans le champ.
 /// </summary>
 public static class QuestionAnswerField
 {
@@ -28,8 +29,20 @@ public static class QuestionAnswerField
         if (element is not TextBox box)
             return;
         box.PreviewKeyDown -= OnKeyDown;
+        box.GotKeyboardFocus -= OnFocus;
         if ((bool)e.NewValue)
+        {
             box.PreviewKeyDown += OnKeyDown;
+            box.GotKeyboardFocus += OnFocus;
+        }
+    }
+
+    /// <summary>Réponse suggérée pas encore retouchée : sélectionnée, remplacée à la première frappe.</summary>
+    private static void OnFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        var box = (TextBox)sender;
+        if (box.DataContext is ChatQuestion { IsOtherTextSuggested: true })
+            box.Dispatcher.BeginInvoke(box.SelectAll);
     }
 
     private static void OnKeyDown(object sender, KeyEventArgs e)

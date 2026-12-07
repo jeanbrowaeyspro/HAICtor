@@ -291,7 +291,7 @@
                            FontFamily="{StaticResource IconFont}" Text="&#xE73E;" />
                 <StackPanel>
                     <WrapPanel>
-                        <TextBlock TextWrapping="Wrap" FontWeight="SemiBold" FontSize="{x:Static local:ChatText.Size}" Text="{Binding Label}" />
+                        <TextBlock x:Name="Label" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="{x:Static local:ChatText.Size}" Text="{Binding Label}" />
                         <Border Margin="8,1,0,0" Padding="6,0" CornerRadius="4" VerticalAlignment="Center" BorderThickness="1"
                                 BorderBrush="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                 Visibility="{Binding Recommended, Converter={StaticResource Visible}}">
@@ -313,6 +313,10 @@
         <DataTemplate.Triggers>
             <DataTrigger Binding="{Binding Preview}" Value="">
                 <Setter TargetName="Preview" Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+            <!-- Choix suggéré par le modèle du résumé. -->
+            <DataTrigger Binding="{Binding IsSuggested}" Value="True">
+                <Setter TargetName="Label" Property="TextDecorations" Value="Underline" />
             </DataTrigger>
             <DataTrigger Binding="{Binding IsSelected}" Value="True">
                 <Setter TargetName="Option" Property="Style" Value="{DynamicResource AccentButtonStyle}" />

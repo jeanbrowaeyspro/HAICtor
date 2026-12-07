@@ -35,6 +35,35 @@
                 <EventSetter Event="ButtonBase.Click" Handler="OnCardButtonClick" />
             </Style>
 
+            <!-- Badge du risque d'une autorisation : Lecture (gris), Écriture (orange), Suppression (rouge). -->
+            <Style x:Key="RiskBadge" TargetType="Border">
+                <Setter Property="Margin" Value="16,6,0,0" />
+                <Setter Property="Padding" Value="6,0" />
+                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="HorizontalAlignment" Value="Left" />
+                <Setter Property="TextElement.FontSize" Value="12" />
+                <Setter Property="Visibility" Value="Collapsed" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Risk}" Value="Read">
+                        <Setter Property="Visibility" Value="Visible" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource HaictorStateEndedBrush}" />
+                        <Setter Property="TextElement.Foreground" Value="{DynamicResource HaictorStateEndedBrush}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Risk}" Value="Write">
+                        <Setter Property="Visibility" Value="Visible" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource HaictorStateWaitingBrush}" />
+                        <Setter Property="TextElement.Foreground" Value="{DynamicResource HaictorStateWaitingBrush}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Risk}" Value="Delete">
+                        <Setter Property="Visibility" Value="Visible" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource HaictorStateFailedBrush}" />
+                        <Setter Property="TextElement.Foreground" Value="{DynamicResource HaictorStateFailedBrush}" />
+                        <Setter Property="TextElement.FontWeight" Value="SemiBold" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+
             <ItemsPanelTemplate x:Key="Wrap">
                 <WrapPanel />
             </ItemsPanelTemplate>
@@ -75,6 +104,9 @@
                         BorderBrush="{DynamicResource HaictorStateWaitingBrush}">
                     <StackPanel>
                         <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource CardHeader}" />
+                        <Border x:Name="Risk" Style="{StaticResource RiskBadge}">
+                            <TextBlock Text="{Binding RiskText}" />
+                        </Border>
                         <TextBlock Margin="16,6,0,0" TextWrapping="Wrap" Text="{Binding Done}"
                                    Style="{StaticResource CollapsedWhenEmpty}" />
                         <StackPanel Margin="0,10,0,0">

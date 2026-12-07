@@ -14,6 +14,7 @@ namespace HAICtor.Core.Chat;
 public sealed class ChatQuestionOption : ObservableObject
 {
     private bool _isSelected;
+    private bool _isSuggested;
 
     public ChatQuestionOption(QuestionOption option, Action<ChatQuestionOption> pick)
     {
@@ -38,6 +39,13 @@ public sealed class ChatQuestionOption : ObservableObject
     {
         get => _isSelected;
         set => SetField(ref _isSelected, value);
+    }
+
+    /// <summary>Choix suggéré par le modèle du résumé : libellé souligné, rien n'est choisi pour autant.</summary>
+    public bool IsSuggested
+    {
+        get => _isSuggested;
+        set => SetField(ref _isSuggested, value);
     }
 
     /// <summary>Clic sur le choix : choisi (choix simple), coché ou décoché (choix multiple).</summary>
@@ -88,6 +96,7 @@ public sealed class ChatQuestion : ObservableObject
         {
             if (!SetField(ref _otherText, value))
                 return;
+            IsOtherTextSuggested = false;
             OnPropertyChanged(nameof(HasOtherText));
             if (!MultiSelect && value.Trim().Length > 0)
                 Select(null);
@@ -97,6 +106,30 @@ public sealed class ChatQuestion : ObservableObject
 
     /// <summary>Réponse libre écrite : champ mis en avant comme un choix pris.</summary>
     public bool HasOtherText => OtherText.Trim().Length > 0;
+
+    /// <summary>Réponse libre pré-remplie par la suggestion et pas encore retouchée : texte sélectionné à l'arrivée dans le champ.</summary>
+    public bool IsOtherTextSuggested { get; private set; }
+
+    /// <summary>
+    /// Réponse suggérée par le modèle du résumé : le choix de même libellé est souligné, sinon la réponse libre est pré-remplie
+    /// (si elle est vide). Rien ne part sans clic ni Entrée.
+    /// </summary>
+    public void Suggest(string suggestion)
+    {
+        var wanted = Normalize(suggestion);
+        if (Options.FirstOrDefault(option => Normalize(option.Label) == wanted || Normalize(option.Option.Label) == wanted) is { } match)
+        {
+            foreach (var option in Options)
+                option.IsSuggested = option == match;
+            return;
+        }
+        if (IsAnswered || wanted.Length == 0)
+            return;
+        OtherText = suggestion.Trim();
+        IsOtherTextSuggested = true;
+    }
+
+    private static string Normalize(string text) => text.Trim().TrimEnd('.').Trim().ToLowerInvariant();
 
     public bool IsAnswered =>Options.Any(option => option.IsSelected) || HasOtherText;
 
@@ -308,6 +341,16 @@ public sealed class ChatQuestionItem : ChatItem
     public ICommand CancelCommand { get; }
 
     public ICommand TerminalCommand { get; }
+
+    /// <summary>
+    /// Réponse suggérée par le modèle du résumé, portée sur la première question sans réponse (sinon la première, un choix
+    /// recommandé pouvant être pris d'avance) ; rien pour un plan.
+    /// </summary>
+    public void Suggest(string suggestion)
+    {
+        if (!IsPlan && !IsSending)
+            (Questions.FirstOrDefault(question => !question.IsAnswered) ?? Questions.FirstOrDefault())?.Suggest(suggestion);
+    }
 
     /// <summary>Choix d'un plan, ceux du terminal ; la réponse libre tient lieu de "No, keep planning".</summary>
     private static QuestionItem PlanQuestion() =>

@@ -118,7 +118,7 @@ public sealed class DashboardTests
                 chat.ApplyRelay(new HookSnapshot(SessionState.Running, null, PermissionPending: true),
                     [RelayPermission.FromHookInput(RelayInputs.Permission(), "p1", DateTimeOffset.Now, 1)!]);
                 sidebar.Dashboard.ChatOf = id => id == waiting.Id ? chat : null;
-                store.SetSummary(waiting, new TurnSummary("Axes réglés.", "Valider la course."));
+                store.SetSummary(waiting, new TurnSummary("Axes réglés.", "Valider la course.") { Risk = PermissionRisk.Delete });
                 store.SetSummary(finished, new TurnSummary("Plan fait.", "Relire le plan."));
                 sidebar.UpdateSessionState(finished, SessionState.Finished);
                 sidebar.UpdateSessionState(waiting, SessionState.WaitingForInput);
@@ -142,6 +142,8 @@ public sealed class DashboardTests
                 Assert.Contains("Reste : Relire le plan.", texts);
                 Assert.DoesNotContain("Reste : Valider la course.", texts);
                 Assert.DoesNotContain("Fait : Plan fait.", texts);
+                var badge = ChatViewRenderTests.Descendants<Border>(view).Single(b => b.Child is TextBlock { Text: "Suppression" });
+                Assert.Equal(System.Windows.Visibility.Visible, badge.Visibility);
             }
             finally
             {

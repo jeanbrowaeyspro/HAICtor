@@ -73,6 +73,39 @@ public class QuestionTests
     }
 
     [Fact]
+    public void Suggestion_underlines_the_option_or_fills_the_free_answer_without_sending()
+    {
+        var (chat, responder) = Create();
+        chat.ApplyRelay(Asking, [Request("q1")]);
+        var card = chat.PendingQuestion!;
+        var question = card.Questions.Single();
+
+        card.Suggest("postgresql.");
+        Assert.Equal([false, true], question.Options.Select(option => option.IsSuggested));
+        Assert.Equal("", question.OtherText);
+
+        card.Suggest("sqlite (Recommended)");
+        Assert.Equal([true, false], question.Options.Select(option => option.IsSuggested));
+
+        // Choix recommandé pris d'avance : la réponse libre reste vide.
+        card.Suggest("Une base en mémoire");
+        Assert.Equal("", question.OtherText);
+
+        chat.ApplyRelay(Asking, [Request("q2", input: """{"questions":[{"question":"Nom ?","options":[{"label":"A"},{"label":"B"}]}]}""")]);
+        card = chat.PendingQuestion!;
+        question = card.Questions.Single();
+        card.Suggest("Une base en mémoire");
+        Assert.Equal("Une base en mémoire", question.OtherText);
+        Assert.True(question.IsOtherTextSuggested);
+        Assert.Empty(responder.Answers);
+
+        question.OtherText = "Autre";
+        Assert.False(question.IsOtherTextSuggested);
+        card.Suggest("Encore une autre");
+        Assert.Equal("Autre", question.OtherText);
+    }
+
+    [Fact]
     public void One_click_answers_a_single_choice_through_the_relay()
     {
         var (chat, responder) = Create();

@@ -614,6 +614,8 @@ internal sealed class SessionManager : IDisposable
                 if (Find(session) is null)
                     return;
                 _store.SetSummary(session, summary);
+                if (summary.Suggestion is { } suggestion)
+                    active.Chat.PendingQuestion?.Suggest(suggestion);
                 _sidebar.RefreshDashboard();
                 SummaryArrived?.Invoke(this, session);
             });
