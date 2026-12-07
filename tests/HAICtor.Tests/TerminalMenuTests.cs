@@ -47,6 +47,17 @@ public class TerminalMenuTests
     }
 
     [Fact]
+    public void A_menu_screen_without_pointer_keeps_its_help_line()
+    {
+        var panel = TerminalScreen.Read([new(Rule), new("  Status"), new("  Version: 2.1.327"), new(""), new("  Esc to close  "), new("")]);
+
+        Assert.True(panel.Menu);
+        Assert.Null(panel.Choices);
+        Assert.Equal("Esc to close", panel.PointerlessMenuHelp);
+        Assert.Null(Trust().PointerlessMenuHelp);
+    }
+
+    [Fact]
     public void A_choice_set_apart_by_a_blank_line_is_kept()
     {
         var setup = TerminalScreen.Read([new(Rule), new("  Teach auto mode about your environment?"), new(""),

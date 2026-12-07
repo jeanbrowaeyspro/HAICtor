@@ -1,5 +1,4 @@
 using System.Text.RegularExpressions;
-using HAICtor.Core.ClaudeCode;
 using static HAICtor.Core.ClaudeCode.ClaudeCodeFormat;
 
 namespace HAICtor.Core.Activity;
@@ -41,14 +40,9 @@ public sealed partial record TerminalMenu(string Text, string Options, int Focus
     /// </summary>
     public static TerminalMenu? Read(IReadOnlyList<ScreenRow> rows)
     {
-        // Sans aide en bas (récapitulatif des réponses), les choix vont jusqu'à la fin de l'écran.
-        var help = TerminalScreen.EndsWithMenuHelp(rows) ? LastIndex(rows.Count, index => rows[index].Text.Trim().Length > 0) : rows.Count;
-        var pointer = LastIndex(help, index => rows[index].Text.TrimStart().StartsWith(Screen.Pointer, StringComparison.Ordinal));
+        var pointer = PointerRow(rows, out var help);
         if (pointer < 0)
-        {
-            FormatDrift.Shared.Report(FunctionFamily.Questions, "menu du terminal sans pointeur " + Screen.Pointer);
             return null;
-        }
         var line = rows[pointer].Text;
         var after = line.IndexOf(Screen.Pointer, StringComparison.Ordinal) + Screen.Pointer.Length;
         var column = after + (line.Length - after - line[after..].TrimStart().Length);
@@ -85,6 +79,17 @@ public sealed partial record TerminalMenu(string Text, string Options, int Focus
             return null;
         return Create(rows, first, boxes.Select(box => box!.Value.Text), focused, boxes.Select(box => box!.Value.Checked),
             rows[submit].Text.Trim());
+    }
+
+    /// <summary>
+    /// Ligne du pointeur d'un menu, la dernière qui commence par lui au-dessus de l'aide ; -1 sans pointeur.
+    /// <paramref name="help"/> : ligne de l'aide, nombre de lignes sans aide en bas (récapitulatif des réponses), les
+    /// choix allant alors jusqu'à la fin de l'écran.
+    /// </summary>
+    internal static int PointerRow(IReadOnlyList<ScreenRow> rows, out int help)
+    {
+        help = TerminalScreen.EndsWithMenuHelp(rows) ? LastIndex(rows.Count, index => rows[index].Text.Trim().Length > 0) : rows.Count;
+        return LastIndex(help, index => rows[index].Text.TrimStart().StartsWith(Screen.Pointer, StringComparison.Ordinal));
     }
 
     /// <summary>

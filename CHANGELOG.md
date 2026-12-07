@@ -4,6 +4,11 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 (livraison). Le workflow de publication refuse une étiquette sans rubrique et en reprend le texte comme notes de la
 Release.
 
+## [2.2.6] - 2026-12-07
+
+- Contrôle "Claude Code et HAICtor" : un menu du terminal sans pointeur n'est plus signalé pour une image passagère
+  de l'écran, seulement s'il reste affiché 2 s. Le journal donne alors sa ligne d'aide.
+
 ## [2.2.5] - 2026-12-07
 
 - Mise à jour : une fenêtre "Mise à jour de HAICtor" reste affichée du clic sur Installer jusqu'au redémarrage

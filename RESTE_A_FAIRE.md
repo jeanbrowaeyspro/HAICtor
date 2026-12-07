@@ -198,6 +198,7 @@
 
 ## Questions dans le chat (AskUserQuestion, ExitPlanMode)
 - Sens inverse non traité : une question répondue dans HAICtor reste affichée dans l'application Claude (Claude Code ne lui dit pas que le hook a répondu).
+- Écart "menu du terminal sans pointeur" (2026-12-07, une image isolée en plein tour, écran non connu) : signalé seulement si l'écran reste 2 s, avec sa ligne d'aide dans le journal. S'il revient, lire cette ligne : un panneau sans choix ("Esc to close", "Esc to go back") est à exclure de la détection des menus, pas un écart de format.
 
 ## Sessions libres d'un groupe
 - Modèle : chaque groupe porte un projet caché (jamais enregistré dans workspace.json) dont l'identifiant et celui de son unique environnement sont ceux du groupe. Le fichier des sessions ne change pas de format, une session libre y est notée avec l'identifiant du groupe comme projet et comme environnement.

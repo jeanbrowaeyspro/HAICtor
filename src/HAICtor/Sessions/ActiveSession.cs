@@ -4,6 +4,7 @@ using HAICtor.Chat;
 using HAICtor.Core.Accounts;
 using HAICtor.Core.Activity;
 using HAICtor.Core.Chat;
+using HAICtor.Core.ClaudeCode;
 using HAICtor.Core.Compaction;
 using HAICtor.Core.Diagnostics;
 using HAICtor.Core.Diff;
@@ -28,6 +29,12 @@ internal sealed class ActiveSession : ISessionConsole, IPermissionResponder, IDi
 {
     /// <summary>Durée après le lancement pendant laquelle le message de connexion est cherché dans le terminal.</summary>
     private static readonly TimeSpan LoginPromptWindow = TimeSpan.FromSeconds(20);
+
+    /// <summary>
+    /// Durée au-delà de laquelle un menu sans pointeur resté seul à l'écran est un écart de format, pas une image
+    /// passagère (écran en cours de redessin).
+    /// </summary>
+    private static readonly TimeSpan PointerlessMenuDelay = TimeSpan.FromSeconds(2);
 
     private bool _disposed;
     private int _screenReadPending;
@@ -280,6 +287,20 @@ internal sealed class ActiveSession : ISessionConsole, IPermissionResponder, IDi
             return;
         Screen = screen;
         ScreenChanged?.Invoke(this, screen);
+        if (screen.PointerlessMenuHelp is not null)
+            ReportPointerlessMenu(screen);
+    }
+
+    /// <summary>
+    /// Signale un menu sans pointeur, avec sa ligne d'aide, s'il est encore l'écran lu après
+    /// <see cref="PointerlessMenuDelay"/>.
+    /// </summary>
+    private async void ReportPointerlessMenu(TerminalScreen screen)
+    {
+        await Task.Delay(PointerlessMenuDelay);
+        if (!_disposed && ReferenceEquals(Screen, screen))
+            FormatDrift.Shared.Report(FunctionFamily.Questions, "menu du terminal sans pointeur " + ClaudeCodeFormat.Screen.Pointer,
+                screen.PointerlessMenuHelp);
     }
 
     /// <summary>Texte d'une ligne de l'émulateur, avec la position de son premier caractère atténué.</summary>

@@ -23,6 +23,12 @@ public sealed partial record TerminalScreen(string? Suggestion = null, bool Inpu
     /// <summary>Menu à l'écran lu de façon générale, pour une carte qui y répond d'un clic ; null sans menu ou s'il ne se lit pas.</summary>
     public TerminalMenu? Choices { get; init; }
 
+    /// <summary>
+    /// Aide en dernière ligne d'un écran pris pour un menu mais sans pointeur ; null sinon. Image passagère ou écran
+    /// que HAICtor ne sait pas lire : la session décide s'il s'agit d'un écart de format (<see cref="ClaudeCode.FormatDrift"/>).
+    /// </summary>
+    public string? PointerlessMenuHelp { get; init; }
+
     /// <summary>Écran du premier lancement de Claude Code (thème, connexion...), qui attend une réponse dans le terminal.</summary>
     public bool Setup { get; init; }
 
@@ -38,6 +44,7 @@ public sealed partial record TerminalScreen(string? Suggestion = null, bool Inpu
         {
             Rewind = input < 0 ? RewindMenu.Read(rows) : null,
             Choices = menu ? TerminalMenu.Read(rows) : null,
+            PointerlessMenuHelp = menu && TerminalMenu.PointerRow(rows, out _) < 0 ? rows.Last(row => row.Text.Trim().Length > 0).Text.Trim() : null,
             Setup = input < 0 && rows.Any(row => Screen.SetupTexts.Any(text => row.Text.Contains(text, StringComparison.Ordinal))),
             Dictation = ReadDictation(rows, input),
         };
