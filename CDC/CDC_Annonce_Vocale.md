@@ -91,6 +91,7 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 - HAICtor écoute le micro en continu et repère un mot clé ("HAICtor" par défaut), par une reconnaissance locale hors ligne, sans rien enregistrer ni envoyer
 - Mot clé reconnu :
   - HAICtor démarre la dictée de la session affichée dans la zone centrale, comme un "clic" du bouton micro
+  - fenêtre réduite ou derrière une autre : HAICtor revient d'abord au premier plan, sur la session qui était affichée
   - le son de début de dictée indique quand parler (section suivante)
   - la dictée s'arrête seule après un silence de 1,5 s (détection de voix locale), ou sur le mot "Stop", ou au clic du bouton micro
   - le texte arrive dans la saisie et attend Entrée, comme une dictée à la main
@@ -148,6 +149,7 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 - Vosk ne connaît pas "HAICtor" : reconnu par un mot proche ("hector"), faux réveils possibles sur ce prénom
 - Écoute continue du micro : charge processeur à mesurer (quelques % visés), faux réveils dans un atelier bruyant ou pendant une conversation
 - Micro partagé entre la détection de HAICtor et la dictée de Claude Code : la détection se met en pause pendant la dictée, à valider sur le poste
+- Retour au premier plan depuis l'arrière-plan : Windows peut le refuser à une application qui n'a pas la main (bouton qui clignote dans la barre des tâches), à valider sur le poste. La dictée démarre quand même
 - Démarrage de la dictée sans geste maintenu : le mode hold de Claude Code demande une Espace répétée, HAICtor la tient jusqu'à la fin de parole détectée
 - Format des `.jsonl` non documenté par Anthropic : la copie jetable peut changer avec une version de Claude Code (risque déjà présent pour le résumé)
 
@@ -191,15 +193,15 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 - Fin de tour annoncée par une phrase simple "<session> a fini" (Jean) : la phrase complète reste pour les questions et autorisations, qui demandent une action
 - Micro pris par une autre application : annonce abandonnée, pas reportée (Jean). La notification Windows et la carte du tableau de bord restent, et un report lâcherait plusieurs annonces d'un coup à la fin de l'appel
 - Mot clé pour la session affichée seulement (Jean). Rien quand le tableau de bord est à l'écran, pour l'instant
+- Mot clé écouté aussi fenêtre réduite ou derrière une autre (Jean) : HAICtor revient au premier plan, sinon il faudrait cliquer dessus d'abord
 
 ### Questions ouvertes
 
 Priorité moyenne
-1. Écoute du mot clé seulement quand HAICtor est au premier plan, ou aussi fenêtre réduite (proposé ici) ?
-2. Son de fin de dictée en plus de celui du début ?
+1. Son de fin de dictée en plus de celui du début ?
 
 Priorité basse
-3. Choix de la voix française par défaut (à écouter avant de trancher)
-4. Raccourci de "Fais le point" : Ctrl+Maj+0 ou autre ?
-5. Envoi à la voix par "Envoie" : garder, ou toujours Entrée au clavier ?
-6. Mot clé dit quand le tableau de bord est à l'écran : que faire (rien pour l'instant) ?
+2. Choix de la voix française par défaut (à écouter avant de trancher)
+3. Raccourci de "Fais le point" : Ctrl+Maj+0 ou autre ?
+4. Envoi à la voix par "Envoie" : garder, ou toujours Entrée au clavier ?
+5. Mot clé dit quand le tableau de bord est à l'écran : que faire (rien pour l'instant) ?
