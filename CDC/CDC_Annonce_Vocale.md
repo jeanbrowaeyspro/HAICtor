@@ -90,20 +90,17 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 
 - HAICtor écoute le micro en continu et repère un mot clé ("HAICtor" par défaut), par une reconnaissance locale hors ligne, sans rien enregistrer ni envoyer
 - Mot clé reconnu :
-  - HAICtor amène la session cible à l'écran et démarre sa dictée, comme un "clic" du bouton micro
+  - HAICtor démarre la dictée de la session affichée dans la zone centrale, comme un "clic" du bouton micro
   - le son de début de dictée indique quand parler (section suivante)
   - la dictée s'arrête seule après un silence de 1,5 s (détection de voix locale), ou sur le mot "Stop", ou au clic du bouton micro
   - le texte arrive dans la saisie et attend Entrée, comme une dictée à la main
-- Session cible :
-  - session affichée dans la zone centrale
-  - tableau de bord affiché : session de la plus ancienne carte "À toi"
-  - juste après une annonce (moins de 30 s) : la session annoncée en premier
 - Envoi à la voix : "Envoie" prononcé dans les 5 s qui suivent la fin de la dictée envoie le texte, sans toucher au clavier
 - Pas de réveil :
   - pendant une annonce de Piper (évite que HAICtor se réveille lui-même)
   - pendant une dictée déjà en cours
   - quand le micro est pris par une autre application (visio)
-  - quand la session cible ne permet pas la dictée (compte non Claude.ai, Claude Code arrêté) : son d'échec, aucune fenêtre
+  - quand aucune session n'est affichée (tableau de bord à l'écran)
+  - quand la session affichée ne permet pas la dictée (compte non Claude.ai, Claude Code arrêté) : son d'échec, aucune fenêtre
 - Pastille dans la barre d'état quand l'écoute est active (micro ouvert), cliquable pour la couper jusqu'au prochain démarrage de HAICtor
 - Moteur de reconnaissance local : Vosk (paquet NuGet, licence Apache 2.0), petit modèle français hors ligne (environ 40 Mo), téléchargé à l'activation comme la voix de Piper
 - Reconnaissance limitée par une grammaire aux seuls mots attendus (mot clé, "Stop", "Envoie") plus un mot "inconnu" qui absorbe le reste : moins de faux réveils, charge faible
@@ -162,7 +159,7 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 - HAICtor/Notifications : `WaitingNotifications` relié à l'annonceur, contrôles dictée, micro et "Ne pas déranger"
 - HAICtor : lecteur Piper (lancement caché, WAV, lecture), téléchargement du programme et de la voix
 - HAICtor : écoute du micro et détection du mot clé, de "Stop" et "Envoie", fin de parole, interface `IWakeWord` (faux dans les tests)
-- HAICtor.Core/Chat : `ChatDictation` démarrée par le mot clé, arrêt sur fin de parole, choix de la session cible
+- HAICtor.Core/Chat : `ChatDictation` démarrée par le mot clé, arrêt sur fin de parole
 - HAICtor : pastille d'écoute dans la barre d'état
 - HAICtor.Core/Chat : `ChatDictation` signale le début d'écoute et l'échec, HAICtor joue les deux sons (fichiers WAV dans `Ressources\`)
 - HAICtor.Core/Settings : `AppSettings.TurnSummaryModel` vide par défaut, nouveaux réglages de la voix et du mot clé
@@ -171,7 +168,7 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 - HAICtor/Dialogs : réglages de l'annonce vocale
 - `WindowShortcuts` : Ctrl+Maj+0
 - Localization : textes français et anglais
-- Tests : lecture des nouvelles lignes, composition des annonces, file, attente de 20 s, faux `ISpeech`, choix de la session cible et cas sans réveil avec un faux `IWakeWord`
+- Tests : lecture des nouvelles lignes, composition des annonces, file, attente de 20 s, faux `ISpeech`, cas sans réveil avec un faux `IWakeWord`
 
 ## Décisions et questions ouvertes
 
@@ -193,15 +190,16 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 
 - Fin de tour annoncée par une phrase simple "<session> a fini" (Jean) : la phrase complète reste pour les questions et autorisations, qui demandent une action
 - Micro pris par une autre application : annonce abandonnée, pas reportée (Jean). La notification Windows et la carte du tableau de bord restent, et un report lâcherait plusieurs annonces d'un coup à la fin de l'appel
+- Mot clé pour la session affichée seulement (Jean). Rien quand le tableau de bord est à l'écran, pour l'instant
 
 ### Questions ouvertes
 
 Priorité moyenne
-1. Session cible du mot clé : règle proposée ici (affichée, plus ancienne carte "À toi", dernière annoncée), ou nom de session prononcé après le mot clé ("HAICtor, Lefebvre") ?
-2. Écoute du mot clé seulement quand HAICtor est au premier plan, ou aussi fenêtre réduite (proposé ici) ?
-3. Son de fin de dictée en plus de celui du début ?
+1. Écoute du mot clé seulement quand HAICtor est au premier plan, ou aussi fenêtre réduite (proposé ici) ?
+2. Son de fin de dictée en plus de celui du début ?
 
 Priorité basse
-4. Choix de la voix française par défaut (à écouter avant de trancher)
-5. Raccourci de "Fais le point" : Ctrl+Maj+0 ou autre ?
-6. Envoi à la voix par "Envoie" : garder, ou toujours Entrée au clavier ?
+3. Choix de la voix française par défaut (à écouter avant de trancher)
+4. Raccourci de "Fais le point" : Ctrl+Maj+0 ou autre ?
+5. Envoi à la voix par "Envoie" : garder, ou toujours Entrée au clavier ?
+6. Mot clé dit quand le tableau de bord est à l'écran : que faire (rien pour l'instant) ?
