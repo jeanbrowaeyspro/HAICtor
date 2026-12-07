@@ -28,7 +28,7 @@ public sealed class ReminderAlert
     /// <summary>Heure prévue de l'échéance.</summary>
     public DateTimeOffset Scheduled { get; }
 
-    /// <summary>Échéance passée pendant que HAICtor était fermé, le PC en veille ou l'horloge déplacée.</summary>
+    /// <summary>Échéance passée pendant que le PC était en veille ou l'horloge déplacée.</summary>
     public bool Missed { get; }
 
     /// <summary>Heure prévue en clair : "9 h 00", ou "prévu à 9 h 00" pour un rappel manqué.</summary>
@@ -89,21 +89,29 @@ public sealed class ReminderScheduler : IDisposable
     public Reminder? Next => Reminders.Where(reminder => reminder.Due is not null).MinBy(reminder => reminder.Due);
 
     /// <summary>
-    /// Démarrage : les échéances passées pendant que HAICtor était fermé sonnent comme manquées, un rappel qui sonnait
-    /// à la fermeture sonne de nouveau, puis la minuterie est programmée. Les échéances reviennent sur le fil appelant.
+    /// Démarrage : rien ne sonne. Les échéances passées pendant que HAICtor était fermé, un rappel qui sonnait encore
+    /// à la fermeture et un report échu sont abandonnés, le rappel repart de sa prochaine échéance (désactivé s'il ne
+    /// sonnera plus). Un report encore à venir est gardé. Les échéances reviennent sur le fil appelant.
     /// </summary>
     public void Start()
     {
         _context = SynchronizationContext.Current;
         var now = Now;
-        foreach (var reminder in Reminders.Where(reminder => reminder.Active && reminder.NextDue is null && reminder.Pending is null))
-            reminder.NextDue = reminder.NextAfter(now, Zone);
-        Check();
-        foreach (var reminder in Reminders.Where(reminder => reminder.Active && reminder.Pending is { } && reminder.SnoozedUntil is null).ToList())
+        var dropped = false;
+        foreach (var reminder in Reminders.Where(reminder => reminder.Active))
         {
-            if (Alerts.All(alert => alert.Reminder != reminder))
-                Ring(reminder, reminder.Pending!.Value, missed: true, now);
+            if (reminder.SnoozedUntil > now || reminder is { Pending: null, SnoozedUntil: null, NextDue: { } next } && next > now)
+                continue;
+            reminder.Pending = null;
+            reminder.SnoozedUntil = null;
+            reminder.NextDue = reminder.NextAfter(now, Zone);
+            reminder.Active = reminder.NextDue is not null;
+            dropped = true;
         }
+        if (dropped)
+            Commit();
+        else
+            Arm();
     }
 
     /// <summary>

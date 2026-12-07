@@ -79,7 +79,7 @@ public sealed class ReminderRenderTests
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
-    /// <summary>Deux rappels en retard dans le fichier : à l'heure (1 min) et manqué, avec et sans cloche.</summary>
+    /// <summary>Deux rappels en retard (au réveil du PC) : à l'heure (1 min) et manqué, avec et sans cloche.</summary>
     private static ReminderStore StoreWithDueReminders(TempDirectory temp)
     {
         var store = new ReminderStore(new AppPaths(temp.Path).RemindersFile);
@@ -111,7 +111,7 @@ public sealed class ReminderRenderTests
             var notified = new List<WaitingAlert>();
             var bell = new SilentBell();
             using var ringer = new ReminderRinger(scheduler, window, notified.Add, bell);
-            scheduler.Start();
+            scheduler.Check();
             Assert.Equal(["Rappel de 9 h 00", "Rappel, prévu à 7 h 30"], notified.Select(alert => alert.Title));
             Assert.Equal("Relever le courrier", notified[0].Message);
             Assert.Equal(1, bell.Count);

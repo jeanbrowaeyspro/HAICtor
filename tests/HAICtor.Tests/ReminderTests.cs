@@ -184,7 +184,7 @@ public sealed class ReminderTests
     });
 
     [Fact]
-    public void Missed_occurrences_ring_once_as_missed_and_a_finished_once_reminder_becomes_inactive() => French(() =>
+    public void Startup_drops_missed_and_unacknowledged_reminders_and_keeps_a_future_snooze() => French(() =>
     {
         using var temp = new TempDirectory();
         var store = new ReminderStore(new AppPaths(temp.Path).RemindersFile);
@@ -195,27 +195,35 @@ public sealed class ReminderTests
         first.Add(new Reminder { Text = "Toutes les 5 minutes", Rule = new IntervalRule { Count = 5 } });
         first.Dispose();
 
-        // HAICtor fermé trois jours : une seule alerte par rappel, malgré des centaines d'échéances passées.
+        // HAICtor fermé trois jours : rien ne sonne au démarrage, chaque rappel repart de sa prochaine échéance.
         clock.Advance(TimeSpan.FromDays(3) + TimeSpan.FromHours(3));
         var (second, rang) = Start(store, clock);
-        Assert.Equal(3, rang.Count);
-        Assert.All(rang, alert => Assert.True(alert.Missed));
-        Assert.Equal("prévu le lundi 16 novembre 2026 à 9 h 00", rang[0].When);
-        Assert.Equal("Rappel, prévu le lundi 16 novembre 2026 à 9 h 00", rang[0].Notification.Title);
-        Assert.Equal("prévu le lundi 16 novembre 2026 à 8 h 05", rang[2].When);
-        Assert.Equal("2026-11-20 09:00", Local(rang[0].Reminder.NextDue!.Value));
-        Assert.Equal("2026-11-19 11:05", Local(rang[2].Reminder.NextDue!.Value));
-        Assert.Null(rang[1].Reminder.NextDue);
+        Assert.Empty(rang);
+        Assert.Empty(second.Alerts);
+        var reminders = second.Reminders.ToDictionary(reminder => reminder.Text);
+        Assert.Equal("2026-11-20 09:00", Local(reminders["Tous les jours"].NextDue!.Value));
+        Assert.Equal("2026-11-19 11:05", Local(reminders["Toutes les 5 minutes"].NextDue!.Value));
+        Assert.False(reminders["Une fois"].Active);
+        Assert.False(store.Load().Single(reminder => reminder.Text == "Une fois").Active);
 
-        second.Done(rang[1]);
-        Assert.False(rang[1].Reminder.Active);
-        Assert.Null(rang[1].Reminder.Due);
+        // Un rappel qui sonne, puis un autre reporté au-delà du redémarrage.
+        clock.Advance(TimeSpan.FromMinutes(5));
+        Assert.Equal("Toutes les 5 minutes", Assert.Single(rang).Text);
+        second.Remove(reminders["Toutes les 5 minutes"]);
+        second.Add(new Reminder { Text = "Pause", Rule = new DailyRule { Time = new TimeOnly(11, 6) } });
+        clock.Advance(TimeSpan.FromMinutes(1));
+        second.Snooze(rang[^1], TimeSpan.FromMinutes(30));
+        second.Add(new Reminder { Text = "Café", Rule = new DailyRule { Time = new TimeOnly(11, 7) } });
+        clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal("Café", Assert.Single(second.Alerts).Text);
         second.Dispose();
 
-        // Rappel encore affiché à la fermeture : il sonne de nouveau au démarrage suivant.
+        // Redémarrage : le rappel non acquitté ne ressonne pas, le report à venir sonne à son heure.
         var (third, again) = Start(store, clock);
-        Assert.Equal(["Tous les jours", "Toutes les 5 minutes"], again.Select(alert => alert.Text));
-        Assert.False(third.Reminders.Single(reminder => reminder.Text == "Une fois").Active);
+        Assert.Empty(again);
+        Assert.Null(third.Reminders.Single(reminder => reminder.Text == "Café").Pending);
+        clock.Advance(TimeSpan.FromMinutes(29));
+        Assert.Equal("Pause", Assert.Single(again).Text);
         third.Dispose();
     });
 
