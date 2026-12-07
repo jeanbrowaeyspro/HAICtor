@@ -70,7 +70,7 @@ public sealed class DashboardTests
         var dashboard = new DashboardViewModel(_ => { }, clock)
         {
             BriefingModel = () => model,
-            Ask = (m, prompt) => { asked.Add((m, prompt)); return Task.FromResult(answer); },
+            Ask = (m, prompt) => { asked.Add((m, prompt)); return Task.FromResult<string?>(answer); },
             Speak = spoken.Add,
         };
         void Update() => dashboard.Update([new DashboardEntry(waiting, "Outil", null, null), new DashboardEntry(running, "Outil", null, null)]);
@@ -88,7 +88,7 @@ public sealed class DashboardTests
         await dashboard.BriefAsync();
         Assert.Empty(asked);
         Assert.Equal(Localizer.Instance["No session in progress"], dashboard.Briefing);
-        Assert.Equal([dashboard.Briefing], spoken);
+        Assert.Equal([dashboard.Briefing!], spoken);
 
         store.SetState(waiting, SessionState.WaitingForInput);
         store.SetSummary(waiting, new TurnSummary("Axes réglés.", "Valider la course.") { Say = "wants to delete the build folder" });
