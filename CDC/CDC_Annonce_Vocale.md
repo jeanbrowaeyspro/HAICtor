@@ -2,7 +2,7 @@
 
 ## Objet
 
-Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran. La notification Windows dit qu'une session attend, pas pourquoi. L'annonce vocale dit à voix haute, en une phrase, ce que chaque session attend ("Lefebvre chariot veut lancer un script qui supprime le dossier build"). Haiku écrit la phrase, Piper la lit en local. Le tableau de bord gagne en plus un bouton "Fais le point" et deux aides de Haiku sur les cartes "À toi" : niveau de risque d'une autorisation et réponse suggérée. Enfin, un mot clé prononcé démarre la dictée sans toucher au clavier, pour répondre à voix haute après une annonce.
+Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran. La notification Windows dit qu'une session attend, pas pourquoi. L'annonce vocale dit à voix haute, en une phrase, ce que chaque session attend ("Lefebvre chariot veut lancer un script qui supprime le dossier build"). Haiku écrit la phrase, Piper la lit en local. Le tableau de bord gagne en plus un bouton "Fais le point" et deux aides de Haiku sur les cartes "À toi" : niveau de risque d'une autorisation et réponse suggérée. Enfin, un mot clé prononcé démarre la dictée de la session affichée sans toucher au clavier, même fenêtre réduite.
 
 ## Principes retenus
 
@@ -14,7 +14,7 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 - Mot clé détecté en local, sur le poste : rien n'est envoyé hors du poste avant le démarrage de la dictée. La dictée reste celle de Claude Code (CDC_Dictee_Vocale)
 - Désactivés par défaut : annonce vocale, usage de Haiku sur le tableau de bord (résumé "Fait / Reste" compris), mot clé ("HAICtor" par défaut)
 - Piper, la voix et le modèle du mot clé sont téléchargés à la première activation, pas livrés avec l'installeur
-- Un son indique quand parler, à chaque début de dictée (mot clé, touche, bouton micro)
+- Un son indique quand parler, à chaque début de dictée (mot clé, touche, bouton micro), un autre quand l'écoute s'arrête
 
 ## Existant
 
@@ -32,7 +32,7 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 - Le prompt de `TurnSummarizer` demande une troisième ligne "SAY:", une phrase de 20 mots au plus, écrite pour être lue à voix haute, sans chemin complet, sans code, sans Markdown
 - Contenu selon la raison :
   - autorisation : ce que Claude veut faire, en clair (outil et cible), ex. "veut lancer un script qui supprime le dossier build"
-  - question : la question en une phrase, ex. "te demande quel format de date garder"
+  - question : la question en une phrase, ex. "vous demande quel format de date garder"
   - réponse finie : pas de phrase de Haiku, HAICtor dit seulement "<session> a fini", sans attendre le résumé
 - Le nom court de la session est ajouté par HAICtor devant la phrase, pas par Haiku
 - `TurnSummary` gagne un champ `Say`, non gardé dans sessions.json (sert à l'annonce du moment seulement)
@@ -71,7 +71,7 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 - Même décision que la notification Windows : `WaitingNotifier` donne les sessions à signaler, regroupées, session affichée dans la fenêtre active écartée
 - La notification Windows part comme aujourd'hui, sans attendre Haiku
 - L'annonce attend la ligne "SAY" de chaque session, au plus 20 s après la notification. Au-delà : texte fixe de la raison d'attente
-- Plusieurs sessions : "Deux sessions t'attendent. Lefebvre chariot veut ... HAICtor te demande ..." (trois phrases au plus, puis "et N autres")
+- Plusieurs sessions : "Deux sessions vous attendent. Lefebvre chariot veut ... HAICtor vous demande ..." (trois phrases au plus, puis "et N autres")
 - Relance après le délai de `GetNotifyAgainDelay` : la phrase précédée de "Toujours en attente depuis 12 minutes"
 - Jamais pendant une dictée en cours (`ChatDictation` en `Recording`) : l'annonce attend la fin de la dictée
 - Jamais quand le micro est pris par une autre application (visio) : l'annonce est abandonnée, la notification Windows suffit
@@ -81,8 +81,8 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 
 - Bouton en haut du tableau de bord, visible seulement si un modèle de résumé est choisi, raccourci Ctrl+Maj+0 depuis toute la fenêtre
 - HAICtor envoie à un Claude Code invisible (`BackgroundClaude`, modèle du résumé, sans session reprise, sans outils) l'état de toutes les cartes : nom, bande, raison et temps d'attente, "Fait / Reste", action en cours
-- Réponse : deux ou trois phrases à dire, ex. "Deux sessions t'attendent, la plus ancienne depuis 14 minutes : Lefebvre chariot pour une suppression. Trois travaillent, Optix finit sa compilation."
-- Lue par Piper, et affichée sous le bouton jusqu'au prochain appui
+- Réponse : deux ou trois phrases à dire, ex. "Deux sessions vous attendent, la plus ancienne depuis 14 minutes : Lefebvre chariot pour une suppression. Trois travaillent, Optix finit sa compilation."
+- Affichée sous le bouton jusqu'au prochain appui, et lue par Piper si l'annonce vocale est activée (sinon Piper n'est pas téléchargé)
 - Tableau vide : "Aucune session en cours" lu sans appeler Haiku
 - Pendant le calcul : bouton grisé avec la pastille de fond verte pulsée. Échec ou délai dépassé (30 s) : rien de dit, aucun message
 
@@ -96,7 +96,7 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
   - la dictée s'arrête seule après un silence de 1,5 s (détection de voix locale), ou sur le mot "Stop", ou au clic du bouton micro
   - le son de fin de dictée indique que l'écoute est finie
   - le texte arrive dans la saisie et attend Entrée, comme une dictée à la main
-- Envoi à la voix : "Envoie" prononcé dans les 5 s qui suivent la fin de la dictée envoie le texte, sans toucher au clavier
+- Envoi à la voix : "Envoie" prononcé dans les 5 s qui suivent l'arrivée du texte dans la saisie envoie le texte, sans toucher au clavier
 - Pas de réveil :
   - pendant une annonce de Piper (évite que HAICtor se réveille lui-même)
   - pendant une dictée déjà en cours
@@ -115,7 +115,7 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 - Même son pour les trois façons de démarrer : mot clé, touche de la dictée, bouton micro
 - Son de fin, court et plus aigu, quand l'écoute s'arrête (passage de `Recording` à `Waiting`), quelle que soit la cause : silence, "Stop", touche, bouton micro. Utile surtout avec le mot clé, où la dictée s'arrête seule
 - Son d'échec, plus grave, si la dictée ne démarre pas (délai dépassé, micro refusé, compte sans dictée)
-- Son court et doux, distinct de celui des notifications Windows, joué par HAICtor sans Piper ni téléchargement
+- Sons courts et doux, distincts de celui des notifications Windows, joué par HAICtor sans Piper ni téléchargement
 - Indépendant de l'annonce vocale : marche même si l'annonce est désactivée
 
 ## Paramètres
@@ -131,9 +131,9 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 - "Modèle du résumé de fin de tour" : "Aucun" par défaut (Haiku jusqu'ici), Haiku proposé en tête de liste
 - "Niveau de risque des autorisations" : case, décochée par défaut
 - "Réponse suggérée" : case, décochée par défaut
-- Modèle du résumé sur "Aucun" : pas de "Fait / Reste", de phrase sur mesure, de risque ni de suggestion. L'annonce lit le texte fixe et "Fais le point" reste grisé
+- Modèle du résumé sur "Aucun" : pas de "Fait / Reste", de phrase sur mesure, de risque ni de suggestion. L'annonce lit le texte fixe et "Fais le point" est masqué
 - Un réglage déjà enregistré sur un poste garde sa valeur : seul le défaut d'une installation neuve change
-- Synchronisés entre postes comme les autres réglages (dépôt GitHub privé). La voix téléchargée ne l'est pas : chaque poste la télécharge à l'activation
+- Synchronisés entre postes comme les autres réglages (dépôt GitHub privé). Piper, la voix et le modèle du mot clé ne le sont pas : chaque poste les télécharge à l'activation
 
 ## Comportement général
 
@@ -163,11 +163,9 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 - HAICtor/Notifications : `WaitingNotifications` relié à l'annonceur, contrôles dictée, micro et "Ne pas déranger"
 - HAICtor : lecteur Piper (lancement caché, WAV, lecture), téléchargement du programme et de la voix
 - HAICtor : écoute du micro et détection du mot clé, de "Stop" et "Envoie", fin de parole, interface `IWakeWord` (faux dans les tests)
-- HAICtor.Core/Chat : `ChatDictation` démarrée par le mot clé, arrêt sur fin de parole
-- HAICtor : pastille d'écoute dans la barre d'état
-- HAICtor.Core/Chat : `ChatDictation` signale le début d'écoute et l'échec, HAICtor joue les deux sons (fichiers WAV dans `Ressources\`)
+- HAICtor.Core/Chat : `ChatDictation` démarrée par le mot clé, arrêt sur fin de parole, signale le début d'écoute, la fin d'écoute et l'échec
+- HAICtor : pastille d'écoute dans la barre d'état, lecture des trois sons de dictée (fichiers WAV dans `Ressources\`)
 - HAICtor.Core/Settings : `AppSettings.TurnSummaryModel` vide par défaut, nouveaux réglages de la voix et du mot clé
-- CDC_Tableau_De_Bord : résumé désactivé par défaut
 - HAICtor.Core/ViewModels et HAICtor/Panels : badge de risque, suggestion sur la carte "À toi", bouton "Fais le point"
 - HAICtor/Dialogs : réglages de l'annonce vocale
 - `WindowShortcuts` : Ctrl+Maj+0
@@ -182,16 +180,14 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 - Piper en local : voix naturelle, hors ligne, sans quota
 - Même moment et mêmes règles que la notification Windows : un seul mécanisme de décision, pas d'annonce pour la session déjà sous les yeux
 - Risque et suggestion en information seulement : Jean garde la main sur chaque réponse
-- Réveil de la dictée par mot clé dans ce cahier des charges (demande de Jean) : il complète l'annonce vocale pour répondre sans clavier
+- Réveil de la dictée par mot clé dans ce cahier des charges (demande de Jean) : il complète l'annonce vocale pour dicter sans clavier
 - Mot clé reconnu en local : le micro n'envoie rien hors du poste tant que la dictée n'a pas démarré
 - Piper, voix et modèle du mot clé téléchargés à la première activation (Jean) : installeur inchangé pour qui ne s'en sert pas
 - Désactivés par défaut : annonce vocale, Haiku sur le tableau de bord (résumé compris), mot clé (Jean)
 - Mot clé "HAICtor" par défaut (Jean)
 - Son de début de dictée pour les trois façons de démarrer (Jean) : on ne sait pas aujourd'hui quand commencer à parler. Joué au début réel de l'écoute, pas à l'appui, sinon il annoncerait trop tôt
-
 - Moteur du mot clé : Vosk (Jean). Français, hors ligne, mot clé modifiable sans entraînement
 - Annonce qui attend la phrase de Haiku 20 s au plus, puis texte fixe (Jean) : la phrase sur mesure vaut quelques secondes de décalage, la notification Windows part sans attendre
-
 - Fin de tour annoncée par une phrase simple "<session> a fini" (Jean) : la phrase complète reste pour les questions et autorisations, qui demandent une action
 - Micro pris par une autre application : annonce abandonnée, pas reportée (Jean). La notification Windows et la carte du tableau de bord restent, et un report lâcherait plusieurs annonces d'un coup à la fin de l'appel
 - Mot clé pour la session affichée seulement (Jean). Rien quand le tableau de bord est à l'écran, pour l'instant

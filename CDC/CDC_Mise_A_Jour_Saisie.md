@@ -2,19 +2,20 @@
 
 ## Objet
 
-Une mise à jour acceptée ferme HAICtor dès qu'aucune session ne travaille. Si Jean est en train d'écrire un message à ce moment-là, HAICtor se ferme sous ses doigts et le texte est perdu. La mise à jour doit aussi attendre la fin de la saisie : elle laisse finir le message, et ne passe outre qu'au bout d'une minute sans aucune modification du texte non envoyé.
+Une mise à jour acceptée ferme HAICtor dès qu'aucune session ne travaille. Si Jean est en train d'écrire un message à ce moment-là, HAICtor se ferme sous ses doigts et le texte est perdu. La mise à jour doit aussi attendre la fin de la saisie : elle laisse finir le message, et ne passe outre qu'au bout d'une minute sans aucune modification du texte non envoyé. Le texte non envoyé est remis dans la saisie au redémarrage.
 
 ## Principes retenus
 
 - La saisie en cours bloque la mise à jour comme une session au travail
 - Une saisie immobile depuis 1 min ne bloque plus : la mise à jour se fait quand même
 - Même bandeau d'attente qu'aujourd'hui, texte complété
+- Aucun texte non envoyé perdu à la fermeture pour mise à jour
 - Rien ne change à la proposition de mise à jour ni au téléchargement
 
 ## Existant
 
 - `UpdateService` (HAICtor/Updates) : après "Installer" et le téléchargement, `InstallWhenFree` installe tout de suite si `WorkingSessions()` est vide, sinon demande "Redémarrer maintenant" / "Attendre la fin des tâches" / renoncer (`WorkingSessionsDialog`)
-- Attente : minuterie de 2 s (`OnWaitTick`), installation dès que `WorkingSessions()` est vide, bandeau "La mise à jour vers la version {0} attend la fin de {1} session(s) au travail" avec "Redémarrer maintenant" et "Annuler"
+- Attente : minuterie de 2 s (`OnWaitTick`), installation dès que `WorkingSessions()` est vide, bandeau "La mise à jour vers la version {0} attend la fin de {1} session(s) en cours de travail. HAICtor redémarrera ensuite tout seul." avec "Redémarrer maintenant" et "Annuler"
 - `WorkingSessions` : sessions qui travaillent ou ont un sous-agent en cours (`SessionManager`)
 - Au redémarrage, les sessions arrêtées sur une question sont relancées (`KeepQuestionsForRestart`)
 - Texte de la saisie du chat : `ChatViewModel.Draft`, non gardé à la fermeture de HAICtor
@@ -53,7 +54,7 @@ Une mise à jour acceptée ferme HAICtor dès qu'aucune session ne travaille. Si
 
 - Sessions au travail seulement : texte actuel
 - Saisie active seulement : "La mise à jour vers la version {0} attend la fin de votre saisie. HAICtor redémarrera seul 1 min après votre dernière frappe si le message n'est pas envoyé. Votre texte sera remis dans la saisie."
-- Les deux : "La mise à jour vers la version {0} attend la fin de {1} session(s) au travail et de votre saisie."
+- Les deux : "La mise à jour vers la version {0} attend la fin de {1} session(s) en cours de travail et de votre saisie. Votre texte sera remis dans la saisie."
 
 ## Sécurités conservées et risques
 
