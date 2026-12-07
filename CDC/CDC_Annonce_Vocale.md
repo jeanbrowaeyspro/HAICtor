@@ -94,6 +94,7 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
   - fenêtre réduite ou derrière une autre : HAICtor revient d'abord au premier plan, sur la session qui était affichée
   - le son de début de dictée indique quand parler (section suivante)
   - la dictée s'arrête seule après un silence de 1,5 s (détection de voix locale), ou sur le mot "Stop", ou au clic du bouton micro
+  - le son de fin de dictée indique que l'écoute est finie
   - le texte arrive dans la saisie et attend Entrée, comme une dictée à la main
 - Envoi à la voix : "Envoie" prononcé dans les 5 s qui suivent la fin de la dictée envoie le texte, sans toucher au clavier
 - Pas de réveil :
@@ -107,18 +108,19 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 - Reconnaissance limitée par une grammaire aux seuls mots attendus (mot clé, "Stop", "Envoie") plus un mot "inconnu" qui absorbe le reste : moins de faux réveils, charge faible
 - Le mot clé s'écrit avec des mots du vocabulaire du modèle : "HAICtor" est reconnu comme "hector", prononciation à valider sur le poste
 
-## Son de début de dictée
+## Sons de début et de fin de dictée
 
 - Aujourd'hui, rien n'indique quand commencer à parler : Claude Code met plusieurs secondes à écouter après l'appui
 - Un son court joue quand Claude Code écoute vraiment, c'est-à-dire au premier "listening…" lu à l'écran (`ChatDictation`, passage de `_listened` à vrai), pas à l'appui
 - Même son pour les trois façons de démarrer : mot clé, touche de la dictée, bouton micro
+- Son de fin, court et plus aigu, quand l'écoute s'arrête (passage de `Recording` à `Waiting`), quelle que soit la cause : silence, "Stop", touche, bouton micro. Utile surtout avec le mot clé, où la dictée s'arrête seule
 - Son d'échec, plus grave, si la dictée ne démarre pas (délai dépassé, micro refusé, compte sans dictée)
 - Son court et doux, distinct de celui des notifications Windows, joué par HAICtor sans Piper ni téléchargement
 - Indépendant de l'annonce vocale : marche même si l'annonce est désactivée
 
 ## Paramètres
 
-- "Son au début de la dictée" : case, cochée par défaut (n'a d'effet que si on dicte)
+- "Sons de début et de fin de dictée" : case, cochée par défaut (n'a d'effet que si on dicte)
 - "Réveil de la dictée par mot clé" : case, décochée par défaut
 - "Mot clé" : "HAICtor" par défaut, champ libre refusé s'il contient un mot hors du vocabulaire de Vosk
 - "Sensibilité" : curseur (moins de faux réveils / moins de mots manqués)
@@ -194,14 +196,12 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 - Micro pris par une autre application : annonce abandonnée, pas reportée (Jean). La notification Windows et la carte du tableau de bord restent, et un report lâcherait plusieurs annonces d'un coup à la fin de l'appel
 - Mot clé pour la session affichée seulement (Jean). Rien quand le tableau de bord est à l'écran, pour l'instant
 - Mot clé écouté aussi fenêtre réduite ou derrière une autre (Jean) : HAICtor revient au premier plan, sinon il faudrait cliquer dessus d'abord
+- Son de fin de dictée en plus de celui du début (Jean) : dit quand l'écoute est finie, surtout utile quand la dictée s'arrête seule sur un silence
 
 ### Questions ouvertes
 
-Priorité moyenne
-1. Son de fin de dictée en plus de celui du début ?
-
 Priorité basse
-2. Choix de la voix française par défaut (à écouter avant de trancher)
-3. Raccourci de "Fais le point" : Ctrl+Maj+0 ou autre ?
-4. Envoi à la voix par "Envoie" : garder, ou toujours Entrée au clavier ?
-5. Mot clé dit quand le tableau de bord est à l'écran : que faire (rien pour l'instant) ?
+1. Choix de la voix française par défaut (à écouter avant de trancher)
+2. Raccourci de "Fais le point" : Ctrl+Maj+0 ou autre ?
+3. Envoi à la voix par "Envoie" : garder, ou toujours Entrée au clavier ?
+4. Mot clé dit quand le tableau de bord est à l'écran : que faire (rien pour l'instant) ?
