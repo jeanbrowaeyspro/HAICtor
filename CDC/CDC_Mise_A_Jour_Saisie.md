@@ -78,8 +78,8 @@ Une mise à jour acceptée ferme HAICtor dès qu'aucune session ne travaille. Si
 - La saisie en cours bloque une mise à jour en attente, au plus 1 min après la dernière modification (Jean) : laisser finir le message sans qu'un texte oublié bloque la mise à jour indéfiniment
 - Texte non envoyé gardé et remis dans la saisie au redémarrage (Jean) : la mise à jour forcée ne fait plus rien perdre
 - Une fenêtre de dialogue ouverte (Paramètres) ne retarde pas la mise à jour (Jean) : seules la saisie et la dictée comptent, une fenêtre oubliée ne bloque rien
+- Délai de 1 min fixe, pas de réglage dans Paramètres (Jean) : cas rare, 1 min suffit pour finir une phrase
 
 ### Questions ouvertes
 
-Priorité basse
-1. Délai de 1 min réglable dans Paramètres, ou fixe (proposé ici) ?
+Aucune.
