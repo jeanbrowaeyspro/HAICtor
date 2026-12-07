@@ -4,6 +4,11 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 (livraison). Le workflow de publication refuse une étiquette sans rubrique et en reprend le texte comme notes de la
 Release.
 
+## [2.2.1] - 2026-12-07
+
+- Rappels : au démarrage de HAICtor, rien ne sonne. Les rappels manqués ou non acquittés repartent de leur prochaine
+  échéance.
+
 ## [2.2.0] - 2026-12-03
 
 - Carte de question : Entrée dans la réponse libre passe à la prochaine question sans réponse, ou envoie la carte
