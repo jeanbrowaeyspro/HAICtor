@@ -1,6 +1,9 @@
 using HAICtor.Core.Model;
 using HAICtor.Core.Notifications;
+using HAICtor.Audio;
+using HAICtor.Core.Settings;
 using HAICtor.Core.Speech;
+using HAICtor.Notifications;
 
 namespace HAICtor.Tests;
 
@@ -113,6 +116,25 @@ public sealed class WaitingAnnouncerTests : IDisposable
         Assert.EndsWith("S veut lire le journal.", reminder);
         Assert.Contains("1", WaitingAnnouncer.Duration(TimeSpan.FromMinutes(75)));
         Assert.EndsWith(" 15", WaitingAnnouncer.Duration(TimeSpan.FromMinutes(75)));
+    }
+
+    [Fact]
+    public void Announced_sessions_follow_the_setting()
+    {
+        WaitingItem[] items = [Add("A", WaitReason.Finished), Add("B", WaitReason.Question)];
+        Assert.Empty(WaitingNotifications.Announced(items, AnnounceMode.None));
+        Assert.Equal([items[1]], WaitingNotifications.Announced(items, AnnounceMode.Waits));
+        Assert.Equal(items, WaitingNotifications.Announced(items, AnnounceMode.WaitsAndTurnEnds));
+    }
+
+    [Fact]
+    public void Microphone_is_busy_only_when_another_application_uses_it()
+    {
+        const string own = @"C:\Program Files\HAICtor\HAICtor.exe";
+        Assert.False(SystemAttention.MicrophoneBusy([("C:#Program Files#HAICtor#HAICtor.exe", 0), ("Teams", 133_000_000)], own));
+        Assert.True(SystemAttention.MicrophoneBusy([("Microsoft.Teams_8wekyb3d8bbwe", 0)], own));
+        Assert.True(SystemAttention.IsQuiet(6));
+        Assert.False(SystemAttention.IsQuiet(5));
     }
 
     public void Dispose() => _announcer.Dispose();

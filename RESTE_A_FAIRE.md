@@ -230,3 +230,7 @@
 - Verr. Maj comme raccourci : vérifier à l'essai que l'appui simulé rend bien à la touche son état d'avant (voyant du clavier, majuscules dans un autre logiciel ensuite).
 - Micro refusé par Windows ou absent : relever le message réel de Claude Code pour le reprendre sous la saisie (aujourd'hui, message générique qui renvoie au terminal).
 - Pas de test automatique du raccourci clavier : l'appui simulé sur Verr. Maj toucherait le clavier du poste.
+
+## Annonce vocale et mot clé (CDC\CDC_Annonce_Vocale.md)
+- Licences des fichiers téléchargés à l'activation (jamais livrés avec l'installeur) : Piper (MIT, utilise espeak-ng sous GPL v3, exécuté comme programme séparé), voix siwis (CC BY 4.0), tom et upmc (voir la fiche de chaque voix sur rhasspy/piper-voices), lessac, amy et alba (voir leur fiche), Vosk (Apache 2.0), modèles small fr et en (Apache 2.0). À relire avant une diffusion hors du poste de Jean.
+- À valider par Jean à l'usage : voix et volume de l'annonce, délai de la phrase du résumé (20 s), annonce abandonnée pendant une visio (micro pris) et en mode "Ne pas déranger" (Windows 11 : vérifier que SHQueryUserNotificationState le signale bien).

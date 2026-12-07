@@ -52,6 +52,9 @@ public sealed class AppPaths
     /// <summary>Dossiers où ouvrir une session, passés par un second lancement de HAICtor (menu contextuel de l'Explorateur).</summary>
     public string FolderRequestsDirectory => Path.Combine(LocalDataDirectory, "Echanges", "Dossiers");
 
+    /// <summary>Annonce vocale et mot clé : Piper, ses voix, Vosk et son modèle, téléchargés à l'activation.</summary>
+    public string SpeechDirectory => Path.Combine(LocalDataDirectory, "voix");
+
     /// <summary>Journal horodaté de l'application (<see cref="Diagnostics.Log"/>), un fichier par jour.</summary>
     public string LogsDirectory => Path.Combine(LocalDataDirectory, "logs");
 

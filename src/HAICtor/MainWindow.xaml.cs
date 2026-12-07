@@ -9,6 +9,7 @@ using HAICtor.Core.Diagnostics;
 using HAICtor.Core.Localization;
 using HAICtor.Core.Reminders;
 using HAICtor.Core.Settings;
+using HAICtor.Core.Speech;
 using HAICtor.Core.Stats;
 using HAICtor.Core.Storage;
 using HAICtor.Core.Sync;
@@ -107,7 +108,9 @@ public partial class MainWindow : Window
             CommandsView.Chat = (SessionHost.Content as Chat.SessionView)?.Chat;
         };
         ClaudeApp = new ClaudeAppWatcher(store, settings, SidebarModel);
-        Notifications = new WaitingNotifications(Sessions, SidebarModel, settings, this, new TrayNotificationDisplay());
+        SpeechFiles = new SpeechFiles(paths.SpeechDirectory);
+        Notifications = new WaitingNotifications(Sessions, SidebarModel, settings, this, new TrayNotificationDisplay(),
+            new PiperSpeech(SpeechFiles, () => SpeechFiles.VoiceFor(settings.AnnounceVoice), () => settings.AnnounceVolume, Dispatcher));
         SessionRequests = new SessionRequestService(paths, settings, store, SidebarModel, Dispatcher, AboutContent.Version,
             (id, message) => Notifications.ShowMessage("HAICtor", message, id));
         Prerequisites = new PrerequisitesOpener(settings, paths, this, PrerequisiteUpdatesItem, (title, message) => Notifications.ShowMessage(title, message));
@@ -228,6 +231,9 @@ public partial class MainWindow : Window
 
     /// <summary>Notifications Windows des sessions qui attendent l'utilisateur.</summary>
     internal WaitingNotifications Notifications { get; }
+
+    /// <summary>Fichiers de l'annonce vocale et du mot clé.</summary>
+    internal SpeechFiles SpeechFiles { get; }
 
     /// <summary>Rappels programmés : bandeau, cloche de la barre de menu et onglet Rappels des Paramètres.</summary>
     internal ReminderScheduler Reminders { get; }

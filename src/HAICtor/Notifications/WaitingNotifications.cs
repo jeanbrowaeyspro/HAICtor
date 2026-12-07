@@ -3,7 +3,9 @@ using System.Windows.Threading;
 using HAICtor.Core.Model;
 using HAICtor.Core.Notifications;
 using HAICtor.Core.Settings;
+using HAICtor.Core.Speech;
 using HAICtor.Core.ViewModels;
+using HAICtor.Audio;
 using HAICtor.Sessions;
 
 namespace HAICtor.Notifications;
@@ -11,7 +13,8 @@ namespace HAICtor.Notifications;
 /// <summary>
 /// Relie les sessions actives aux notifications Windows : chaque relecture d'activité passe par
 /// <see cref="WaitingNotifier"/>, une minuterie affiche la notification à l'échéance, un clic ramène la fenêtre au
-/// premier plan sur la session concernée.
+/// premier plan sur la session concernée. Les mêmes sessions sont annoncées à voix haute par <see cref="WaitingAnnouncer"/>
+/// si l'annonce vocale est réglée.
 /// </summary>
 internal sealed class WaitingNotifications : IDisposable
 {
@@ -23,16 +26,23 @@ internal sealed class WaitingNotifications : IDisposable
     private readonly INotificationDisplay _display;
     private readonly TimeProvider _clock;
     private readonly DispatcherTimer _timer;
+    private readonly AppSettings _settings;
 
+    /// <param name="speech">Lecture à voix haute des annonces.</param>
     public WaitingNotifications(SessionManager sessions, SidebarViewModel sidebar, AppSettings settings, Window window,
-        INotificationDisplay display, TimeProvider? clock = null)
+        INotificationDisplay display, ISpeech speech, TimeProvider? clock = null)
     {
         _sessions = sessions;
         _sidebar = sidebar;
+        _settings = settings;
         _window = window;
         _display = display;
         _clock = clock ?? TimeProvider.System;
-        Notifier = new WaitingNotifier(() => settings.NotifyWhenSessionWaits, IsInView, settings.GetNotifyAgainDelay);
+        Notifier = new WaitingNotifier(() => settings.NotifyWhenSessionWaits || settings.Announce != AnnounceMode.None, IsInView,
+            settings.GetNotifyAgainDelay);
+        Announcer = new WaitingAnnouncer(speech, _clock, Spoken, () => settings.TurnSummaryModel.Length > 0,
+            () => _sessions.Active.Any(active => active.Chat.Dictation.IsActive), SystemAttention.MicrophoneBusy, SystemAttention.DoNotDisturb);
+        _sessions.SummaryArrived += OnSummaryArrived;
         _timer = new DispatcherTimer(DispatcherPriority.Background, window.Dispatcher);
         _timer.Tick += (_, _) => Flush();
         _sessions.ActivityChanged += OnActivityChanged;
@@ -42,6 +52,16 @@ internal sealed class WaitingNotifications : IDisposable
     }
 
     public WaitingNotifier Notifier { get; }
+
+    public WaitingAnnouncer Announcer { get; }
+
+    /// <summary>Session lancée telle qu'il faut l'annoncer : nom court, attente toujours en cours (réponse pas encore vue), résumé.</summary>
+    private SpokenSession? Spoken(Guid sessionId) =>
+        _sessions.Active.FirstOrDefault(active => active.Session.Id == sessionId)?.Session is { } session
+            ? new SpokenSession(session.Name, session.State is SessionState.WaitingForInput or SessionState.Finished, session.Summary)
+            : null;
+
+    private void OnSummaryArrived(object? sender, Session session) => Announcer.OnSummary(session.Id);
 
     /// <summary>La session est sous les yeux de l'utilisateur : fenêtre active, non réduite, qui l'affiche.</summary>
     private bool IsInView(Guid sessionId) =>
@@ -64,9 +84,21 @@ internal sealed class WaitingNotifications : IDisposable
     {
         _timer.Stop();
         if (Notifier.Flush(_clock.GetUtcNow()) is { } alert)
-            _display.Show(alert);
+        {
+            if (_settings.NotifyWhenSessionWaits)
+                _display.Show(alert);
+            Announcer.Announce(Announced(alert.Items, _settings.Announce));
+        }
         Schedule();
     }
+
+    /// <summary>Sessions à annoncer selon le réglage : aucune, les attentes seules, ou aussi les fins de tour.</summary>
+    internal static IReadOnlyList<WaitingItem> Announced(IReadOnlyList<WaitingItem> items, AnnounceMode mode) => mode switch
+    {
+        AnnounceMode.None => [],
+        AnnounceMode.Waits => [.. items.Where(item => item.Reason != WaitReason.Finished)],
+        _ => items,
+    };
 
     private void Schedule()
     {
@@ -102,6 +134,8 @@ internal sealed class WaitingNotifications : IDisposable
     public void Dispose()
     {
         _timer.Stop();
+        Announcer.Dispose();
+        _sessions.SummaryArrived -= OnSummaryArrived;
         _sessions.ActivityChanged -= OnActivityChanged;
         _sidebar.SessionStateChanged -= OnSessionStateChanged;
         _display.Clicked -= OnClicked;
