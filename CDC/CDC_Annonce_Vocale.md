@@ -33,7 +33,7 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 - Contenu selon la raison :
   - autorisation : ce que Claude veut faire, en clair (outil et cible), ex. "veut lancer un script qui supprime le dossier build"
   - question : la question en une phrase, ex. "te demande quel format de date garder"
-  - réponse finie : ce qui reste, à partir de la ligne "LEFT"
+  - réponse finie : pas de phrase de Haiku, HAICtor dit seulement "<session> a fini", sans attendre le résumé
 - Le nom court de la session est ajouté par HAICtor devant la phrase, pas par Haiku
 - `TurnSummary` gagne un champ `Say`, non gardé dans sessions.json (sert à l'annonce du moment seulement)
 - "SAY" absente ou illisible : "Fait / Reste" gardés, annonce par le texte fixe
@@ -191,16 +191,17 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 - Moteur du mot clé : Vosk (Jean). Français, hors ligne, mot clé modifiable sans entraînement
 - Annonce qui attend la phrase de Haiku 20 s au plus, puis texte fixe (Jean) : la phrase sur mesure vaut quelques secondes de décalage, la notification Windows part sans attendre
 
+- Fin de tour annoncée par une phrase simple "<session> a fini" (Jean) : la phrase complète reste pour les questions et autorisations, qui demandent une action
+
 ### Questions ouvertes
 
 Priorité moyenne
-1. Annonce des fins de tour : phrase complète ou simple "Lefebvre chariot a fini" ?
-2. Micro pris par une autre application : abandon de l'annonce (proposé ici) ou report jusqu'à la fin de l'appel ?
-3. Session cible du mot clé : règle proposée ici (affichée, plus ancienne carte "À toi", dernière annoncée), ou nom de session prononcé après le mot clé ("HAICtor, Lefebvre") ?
-4. Écoute du mot clé seulement quand HAICtor est au premier plan, ou aussi fenêtre réduite (proposé ici) ?
-5. Son de fin de dictée en plus de celui du début ?
+1. Micro pris par une autre application : abandon de l'annonce (proposé ici) ou report jusqu'à la fin de l'appel ?
+2. Session cible du mot clé : règle proposée ici (affichée, plus ancienne carte "À toi", dernière annoncée), ou nom de session prononcé après le mot clé ("HAICtor, Lefebvre") ?
+3. Écoute du mot clé seulement quand HAICtor est au premier plan, ou aussi fenêtre réduite (proposé ici) ?
+4. Son de fin de dictée en plus de celui du début ?
 
 Priorité basse
-6. Choix de la voix française par défaut (à écouter avant de trancher)
-7. Raccourci de "Fais le point" : Ctrl+Maj+0 ou autre ?
-8. Envoi à la voix par "Envoie" : garder, ou toujours Entrée au clavier ?
+5. Choix de la voix française par défaut (à écouter avant de trancher)
+6. Raccourci de "Fais le point" : Ctrl+Maj+0 ou autre ?
+7. Envoi à la voix par "Envoie" : garder, ou toujours Entrée au clavier ?
