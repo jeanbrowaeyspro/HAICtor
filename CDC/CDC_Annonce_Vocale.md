@@ -105,7 +105,9 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
   - quand le micro est pris par une autre application (visio)
   - quand la session cible ne permet pas la dictée (compte non Claude.ai, Claude Code arrêté) : son d'échec, aucune fenêtre
 - Pastille dans la barre d'état quand l'écoute est active (micro ouvert), cliquable pour la couper jusqu'au prochain démarrage de HAICtor
-- Moteur de reconnaissance local : petit modèle français hors ligne (Vosk limité à quelques mots, ou openWakeWord), téléchargé à l'activation comme la voix de Piper
+- Moteur de reconnaissance local : Vosk (paquet NuGet, licence Apache 2.0), petit modèle français hors ligne (environ 40 Mo), téléchargé à l'activation comme la voix de Piper
+- Reconnaissance limitée par une grammaire aux seuls mots attendus (mot clé, "Stop", "Envoie") plus un mot "inconnu" qui absorbe le reste : moins de faux réveils, charge faible
+- Le mot clé s'écrit avec des mots du vocabulaire du modèle : "HAICtor" est reconnu comme "hector", prononciation à valider sur le poste
 
 ## Son de début de dictée
 
@@ -120,7 +122,7 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 
 - "Son au début de la dictée" : case, cochée par défaut (n'a d'effet que si on dicte)
 - "Réveil de la dictée par mot clé" : case, décochée par défaut
-- "Mot clé" : "HAICtor" par défaut, choix parmi les mots proposés par le moteur retenu
+- "Mot clé" : "HAICtor" par défaut, champ libre refusé s'il contient un mot hors du vocabulaire de Vosk
 - "Sensibilité" : curseur (moins de faux réveils / moins de mots manqués)
 - "Envoi à la voix" : case, décochée par défaut
 - "Annonce vocale" : Aucune / Attentes seulement / Attentes et fins de tour. Aucune par défaut
@@ -146,6 +148,7 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 - Risque classé par Haiku : il peut se tromper, d'où un badge d'information seulement, jamais de réponse automatique
 - Détection du micro pris par une autre application : se fait par une clé de registre Windows non documentée, à valider sur le poste
 - Piper : source et licence du programme et de la voix à vérifier avant de le livrer
+- Vosk ne connaît pas "HAICtor" : reconnu par un mot proche ("hector"), faux réveils possibles sur ce prénom
 - Écoute continue du micro : charge processeur à mesurer (quelques % visés), faux réveils dans un atelier bruyant ou pendant une conversation
 - Micro partagé entre la détection de HAICtor et la dictée de Claude Code : la détection se met en pause pendant la dictée, à valider sur le poste
 - Démarrage de la dictée sans geste maintenu : le mode hold de Claude Code demande une Espace répétée, HAICtor la tient jusqu'à la fin de parole détectée
@@ -185,20 +188,19 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 - Mot clé "HAICtor" par défaut (Jean)
 - Son de début de dictée pour les trois façons de démarrer (Jean) : on ne sait pas aujourd'hui quand commencer à parler. Joué au début réel de l'écoute, pas à l'appui, sinon il annoncerait trop tôt
 
+- Moteur du mot clé : Vosk (Jean). Français, hors ligne, mot clé modifiable sans entraînement
+
 ### Questions ouvertes
 
-Priorité haute
-1. Moteur du mot clé : Vosk (français, hors ligne, mot clé libre parmi une petite liste) ou openWakeWord (plus léger, mot clé à entraîner) ?
-
 Priorité moyenne
-2. Attente de la phrase de Haiku : 20 s au plus (proposé ici), ou annonce immédiate du texte fixe puis rien ?
-3. Annonce des fins de tour : phrase complète ou simple "Lefebvre chariot a fini" ?
-4. Micro pris par une autre application : abandon de l'annonce (proposé ici) ou report jusqu'à la fin de l'appel ?
-5. Session cible du mot clé : règle proposée ici (affichée, plus ancienne carte "À toi", dernière annoncée), ou nom de session prononcé après le mot clé ("HAICtor, Lefebvre") ?
-6. Écoute du mot clé seulement quand HAICtor est au premier plan, ou aussi fenêtre réduite (proposé ici) ?
-7. Son de fin de dictée en plus de celui du début ?
+1. Attente de la phrase de Haiku : 20 s au plus (proposé ici), ou annonce immédiate du texte fixe puis rien ?
+2. Annonce des fins de tour : phrase complète ou simple "Lefebvre chariot a fini" ?
+3. Micro pris par une autre application : abandon de l'annonce (proposé ici) ou report jusqu'à la fin de l'appel ?
+4. Session cible du mot clé : règle proposée ici (affichée, plus ancienne carte "À toi", dernière annoncée), ou nom de session prononcé après le mot clé ("HAICtor, Lefebvre") ?
+5. Écoute du mot clé seulement quand HAICtor est au premier plan, ou aussi fenêtre réduite (proposé ici) ?
+6. Son de fin de dictée en plus de celui du début ?
 
 Priorité basse
-8. Choix de la voix française par défaut (à écouter avant de trancher)
-9. Raccourci de "Fais le point" : Ctrl+Maj+0 ou autre ?
-10. Envoi à la voix par "Envoie" : garder, ou toujours Entrée au clavier ?
+7. Choix de la voix française par défaut (à écouter avant de trancher)
+8. Raccourci de "Fais le point" : Ctrl+Maj+0 ou autre ?
+9. Envoi à la voix par "Envoie" : garder, ou toujours Entrée au clavier ?
