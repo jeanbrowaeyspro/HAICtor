@@ -192,16 +192,16 @@ Avec plusieurs sessions en parallèle, Jean n'a pas toujours l'œil sur l'écran
 - Annonce qui attend la phrase de Haiku 20 s au plus, puis texte fixe (Jean) : la phrase sur mesure vaut quelques secondes de décalage, la notification Windows part sans attendre
 
 - Fin de tour annoncée par une phrase simple "<session> a fini" (Jean) : la phrase complète reste pour les questions et autorisations, qui demandent une action
+- Micro pris par une autre application : annonce abandonnée, pas reportée (Jean). La notification Windows et la carte du tableau de bord restent, et un report lâcherait plusieurs annonces d'un coup à la fin de l'appel
 
 ### Questions ouvertes
 
 Priorité moyenne
-1. Micro pris par une autre application : abandon de l'annonce (proposé ici) ou report jusqu'à la fin de l'appel ?
-2. Session cible du mot clé : règle proposée ici (affichée, plus ancienne carte "À toi", dernière annoncée), ou nom de session prononcé après le mot clé ("HAICtor, Lefebvre") ?
-3. Écoute du mot clé seulement quand HAICtor est au premier plan, ou aussi fenêtre réduite (proposé ici) ?
-4. Son de fin de dictée en plus de celui du début ?
+1. Session cible du mot clé : règle proposée ici (affichée, plus ancienne carte "À toi", dernière annoncée), ou nom de session prononcé après le mot clé ("HAICtor, Lefebvre") ?
+2. Écoute du mot clé seulement quand HAICtor est au premier plan, ou aussi fenêtre réduite (proposé ici) ?
+3. Son de fin de dictée en plus de celui du début ?
 
 Priorité basse
-5. Choix de la voix française par défaut (à écouter avant de trancher)
-6. Raccourci de "Fais le point" : Ctrl+Maj+0 ou autre ?
-7. Envoi à la voix par "Envoie" : garder, ou toujours Entrée au clavier ?
+4. Choix de la voix française par défaut (à écouter avant de trancher)
+5. Raccourci de "Fais le point" : Ctrl+Maj+0 ou autre ?
+6. Envoi à la voix par "Envoie" : garder, ou toujours Entrée au clavier ?
