@@ -1,0 +1,48 @@
+using System.Windows;
+using HAICtor.Audio;
+using HAICtor.Core.Chat;
+using HAICtor.Core.Speech;
+
+namespace HAICtor;
+
+/// <summary>Réveil de la dictée par mot clé : ce que l'écoute lit de la fenêtre et ce qu'elle lui demande.</summary>
+public partial class MainWindow : IWakeWordHost
+{
+    /// <summary>Écoute du mot clé et icône du micro de la barre de menus.</summary>
+    internal WakeWordService WakeWord { get; }
+
+    private Chat.ChatView? ShownChatView => (SessionHost.Content as Chat.SessionView)?.ShownChat;
+
+    private ChatViewModel? ShownChatModel => ShownChatView?.DataContext as ChatViewModel;
+
+    private void OnWakeWordClick(object sender, RoutedEventArgs e) => WakeWord.Toggle();
+
+    bool IWakeWordHost.IsSpeaking => Notifications.Announcer.IsSpeaking;
+
+    bool IWakeWordHost.MicrophoneBusy => SystemAttention.MicrophoneBusy();
+
+    ChatDictation? IWakeWordHost.Dictation => ShownChatModel?.Dictation;
+
+    void IWakeWordHost.BringToFront()
+    {
+        if (WindowState == WindowState.Minimized)
+            WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    void IWakeWordHost.StartDictation() => ShownChatView?.StartDictation();
+
+    void IWakeWordHost.RemoveCommandWord(string word)
+    {
+        if (ShownChatModel is { } chat)
+            chat.Draft = WakeWords.RemoveCommandWord(chat.Draft, word);
+    }
+
+    void IWakeWordHost.Send()
+    {
+        if (ShownChatModel?.SendCommand is { } send && send.CanExecute(null))
+            send.Execute(null);
+    }
+
+    void IWakeWordHost.PlayFailed() => _dictationSounds.Play(DictationCue.Failed);
+}

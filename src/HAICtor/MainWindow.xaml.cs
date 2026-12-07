@@ -126,6 +126,14 @@ public partial class MainWindow : Window
         _ringer = new ReminderRinger(Reminders, this, alert => Notifications.ShowMessage(alert.Title, alert.Message), _bell);
         RefreshRemindersItem();
         _dictationSounds = new DictationSounds(() => settings.DictationSounds);
+        WakeWord = new WakeWordService(settings, SpeechFiles, this, Dispatcher);
+        WakeWordItem.DataContext = WakeWord;
+        // Modèle Vosk arrivé par un téléchargement : l'écoute du mot clé démarre sans attendre le prochain démarrage.
+        SpeechDownload.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SpeechDownload.IsRunning) && !SpeechDownload.IsRunning && !WakeWord.IsListening)
+                WakeWord.Restart();
+        };
         Sessions.DictationCue += (_, cue) => _dictationSounds.Play(cue);
         Sessions.ShellRequested += (_, _) =>
         {
@@ -432,6 +440,7 @@ public partial class MainWindow : Window
         ClaudeCodeWatch.Dispose();
         Reminders.Dispose();
         _bell.Dispose();
+        WakeWord.Dispose();
         _dictationSounds.Dispose();
         SpeechDownload.Dispose();
         _usagePoller.Dispose();
@@ -498,6 +507,7 @@ public partial class MainWindow : Window
         Localizer.Instance.SetLanguage(_settings.Language);
         _settings.Save(_paths);
         RefreshMenuChecks();
+        WakeWord.Restart();
     }
 
     private void OnOpenLogClick(object sender, RoutedEventArgs e) => ShellLauncher.Open(Log.Current?.TodayFile ?? _paths.LogsDirectory);
@@ -552,6 +562,7 @@ public partial class MainWindow : Window
         ClaudeApp.Refresh();
         Statistics.OnRateChanged();
         ClaudeCodeWatch.OnSettingChangedAsync().Forget();
+        WakeWord.Restart();
     }
 
     /// <summary>Alerte de changement de Claude Code : inactive tant que le réglage est décoché.</summary>
@@ -605,6 +616,7 @@ public partial class MainWindow : Window
             _usagePoller.Start();
             _ram.Start();
             Statistics.Start();
+            WakeWord.Restart();
             // Annonce ou mot clé activé sur un autre poste (réglages synchronisés) : fichiers vocaux téléchargés ici aussi.
             SpeechDownload.InstallAsync(SpeechDownload.Missing(_settings, Localizer.Instance.IsFrench)).Forget();
             await Prerequisites.CheckAtStartupAsync();
@@ -670,6 +682,7 @@ public partial class MainWindow : Window
         Localizer.Instance.SetLanguage(_settings.Language);
         RefreshMenuChecks();
         _settings.Save(_paths);
+        WakeWord.Restart();
     }
 
     private void OnPrerequisitesClick(object sender, RoutedEventArgs e) => Prerequisites.Show();

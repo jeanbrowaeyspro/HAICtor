@@ -35,6 +35,9 @@ public sealed partial class SettingsContent
 
     public TextBox WakeWordTextBox { get; private set; } = null!;
 
+    /// <summary>Mots du mot clé que la reconnaissance ne connaît pas, affichés sous le mot clé.</summary>
+    public TextBlock WakeWordError { get; private set; } = null!;
+
     public Slider WakeWordSensitivityBox { get; private set; } = null!;
 
     public CheckBox VoiceSendBox { get; private set; } = null!;
@@ -67,11 +70,15 @@ public sealed partial class SettingsContent
         WakeWordTextBox = new TextBox { Text = _settings.WakeWord, MinWidth = 190, HorizontalAlignment = HorizontalAlignment.Left };
         WakeWordSensitivityBox = PercentSlider(_settings.WakeWordSensitivity);
         WakeWordSensitivityBox.ToolTip = Localizer.Instance["Left: fewer false wake-ups. Right: fewer missed keywords."];
+        WakeWordError = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 360, HorizontalAlignment = HorizontalAlignment.Left, Visibility = Visibility.Collapsed };
+        WakeWordError.SetResourceReference(TextBlock.ForegroundProperty, "HaictorStateFailedBrush");
+        WakeWordTextBox.LostFocus += (_, _) => CheckKeyword();
         VoiceSendBox = Check("Send by saying \"Send\" after the dictation", _settings.VoiceSend);
         WakeWordBox.Checked += (_, _) => DownloadMissing();
         AddRow(grid, DictationSoundsBox);
         AddRow(grid, WakeWordBox);
         AddRow(grid, WakeWordTextBox, "Keyword");
+        AddRow(grid, WakeWordError);
         AddRow(grid, WakeWordSensitivityBox, "Sensitivity");
         AddRow(grid, VoiceSendBox);
     }
@@ -183,7 +190,8 @@ public sealed partial class SettingsContent
     {
         _settings.DictationSounds = DictationSoundsBox.IsChecked == true;
         _settings.WakeWordEnabled = WakeWordBox.IsChecked == true;
-        if (WakeWordTextBox.Text.Trim() is { Length: > 0 } keyword && WakeWords.Words(keyword).Count > 0)
+        if (WakeWordTextBox.Text.Trim() is { Length: > 0 } keyword && WakeWords.Words(keyword).Count > 0
+            && (keyword == _settings.WakeWord || UnknownKeywordWords(keyword).Count == 0))
             _settings.WakeWord = keyword;
         _settings.WakeWordSensitivity = (int)WakeWordSensitivityBox.Value;
         _settings.VoiceSend = VoiceSendBox.IsChecked == true;
@@ -192,6 +200,29 @@ public sealed partial class SettingsContent
         _settings.Announce = Selected<AnnounceMode>(AnnounceBox);
         _settings.AnnounceVoice = Selected<string>(AnnounceVoiceBox);
         _settings.AnnounceVolume = (int)AnnounceVolumeBox.Value;
+    }
+
+    /// <summary>Mot clé saisi contrôlé contre le vocabulaire du modèle de reconnaissance, s'il est téléchargé.</summary>
+    private void CheckKeyword()
+    {
+        var unknown = UnknownKeywordWords(WakeWordTextBox.Text);
+        WakeWordError.Text = unknown.Count == 0 ? "" : Localizer.Instance.Format("Words unknown to the recognition: {0}", string.Join(", ", unknown));
+        WakeWordError.Visibility = unknown.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private IReadOnlyList<string> UnknownKeywordWords(string keyword)
+    {
+        if (_download is null)
+            return [];
+        try
+        {
+            return Audio.VoskRecognizer.UnknownWords(_download.Files, Localizer.Instance.IsFrench, keyword);
+        }
+        catch (Exception exception) when (exception is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException)
+        {
+            Core.Diagnostics.Log.Error("Mot clé : contrôle du vocabulaire impossible", exception);
+            return [];
+        }
     }
 
     private static CheckBox Check(string label, bool isChecked) => new()

@@ -107,6 +107,25 @@
                                    Foreground="{DynamicResource HaictorMutedTextBrush}" />
                     </MenuItem.Header>
                 </MenuItem>
+                <!-- Micro du mot clé, affiché si le réveil par mot clé est coché : vert à l'écoute, grisé sinon ; un clic coupe
+                     ou rallume l'écoute. -->
+                <MenuItem x:Name="WakeWordItem" ToolTip="{Binding ToolTipText}" Click="OnWakeWordClick"
+                          Visibility="{Binding IsEnabled, Converter={StaticResource Visible}}">
+                    <MenuItem.Header>
+                        <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE720;">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource HaictorMutedTextBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsListening}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource HaictorStateWorkingBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </MenuItem.Header>
+                </MenuItem>
                 <!-- Indication discrète : mise à jour d'un prérequis trouvée au démarrage, ouvre l'écran des prérequis. -->
                 <MenuItem x:Name="PrerequisiteUpdatesItem" Header="{l:Tr 'Updates available'}" Visibility="Collapsed"
                           Foreground="{DynamicResource HaictorStateRunningBrush}" Click="OnPrerequisiteUpdatesClick" />

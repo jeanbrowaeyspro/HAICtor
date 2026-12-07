@@ -146,4 +146,39 @@ public sealed class WakeWordTests : IWakeWordHost
         _controller.OnResult("hector", 0.9);
         Assert.Equal(["failed"], _actions);
     }
+
+    /// <summary>Bloc de 100 ms d'une sinusoïde de l'amplitude donnée, en PCM 16 bits.</summary>
+    private static byte[] Tone(double amplitude)
+    {
+        var block = new byte[3200];
+        for (var index = 0; index < 1600; index++)
+        {
+            var sample = (short)(amplitude * Math.Sin(index * 0.3));
+            block[2 * index] = (byte)sample;
+            block[2 * index + 1] = (byte)(sample >> 8);
+        }
+        return block;
+    }
+
+    [Fact]
+    public void Voice_activity_follows_the_level_above_the_background_noise()
+    {
+        var activity = new VoiceActivity();
+        Assert.Equal(0, VoiceActivity.Level(new byte[3200]));
+        Assert.InRange(VoiceActivity.Level(Tone(1000)), 690, 730);
+        for (var block = 0; block < 50; block++)
+            Assert.False(activity.Update(Tone(150)));
+        Assert.True(activity.Update(Tone(3000)));
+        Assert.True(activity.Speaking);
+        Assert.False(activity.Update(Tone(2500)));
+        Assert.True(activity.Update(Tone(150)));
+        Assert.False(activity.Speaking);
+
+        // Bruit de fond fort (ventilateur) : le seuil monte, la même voix n'est plus prise pour de la parole qu'au-dessus.
+        for (var block = 0; block < 300; block++)
+            activity.Update(Tone(1200));
+        Assert.False(activity.Speaking);
+        Assert.False(activity.Update(Tone(2000)));
+        Assert.True(activity.Update(Tone(6000)));
+    }
 }
