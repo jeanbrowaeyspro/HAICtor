@@ -43,15 +43,15 @@ public sealed class SessionRequestTests : IDisposable
         return document.RootElement.Clone();
     }
 
-    private const string Local = @"C:\Users\jeanb\AppData\Local\HAIC\Echanges\Sessions";
+    private const string Local = @"C:\Users\jeanb\AppData\Local\HAICtor\Echanges\Sessions";
 
     [Theory]
-    [InlineData(@"Z:\Users\jeanb\Projets\Affaire", @"Z:\Users\jeanb\AppData\Local\HAIC\Echanges\Sessions", @"C:\Users\jeanb\Projets\Affaire")]
-    [InlineData(@"\\VBOXSVR\C_DRIVE\Users\jeanb\Projets", @"\\VBOXSVR\C_DRIVE\Users\jeanb\AppData\Local\HAIC\Echanges\Sessions", @"C:\Users\jeanb\Projets")]
-    [InlineData("z:/users/JEANB/Projets/Affaire", "Z:/Users/jeanb/appdata/local/haic/echanges/sessions", @"C:\users\JEANB\Projets\Affaire")]
-    [InlineData(@"Z:\Users", @"Z:\Users\jeanb\AppData\Local\HAIC\Echanges\Sessions", @"C:\Users")]
-    [InlineData(@"Z:\", @"Z:\Users\jeanb\AppData\Local\HAIC\Echanges\Sessions", @"C:\")]
-    [InlineData(@"Y:\Projets\Affaire", @"Z:\Users\jeanb\AppData\Local\HAIC\Echanges\Sessions", @"Y:\Projets\Affaire")]
+    [InlineData(@"Z:\Users\jeanb\Projets\Affaire", @"Z:\Users\jeanb\AppData\Local\HAICtor\Echanges\Sessions", @"C:\Users\jeanb\Projets\Affaire")]
+    [InlineData(@"\\VBOXSVR\C_DRIVE\Users\jeanb\Projets", @"\\VBOXSVR\C_DRIVE\Users\jeanb\AppData\Local\HAICtor\Echanges\Sessions", @"C:\Users\jeanb\Projets")]
+    [InlineData("z:/users/JEANB/Projets/Affaire", "Z:/Users/jeanb/appdata/local/haictor/echanges/sessions", @"C:\users\JEANB\Projets\Affaire")]
+    [InlineData(@"Z:\Users", @"Z:\Users\jeanb\AppData\Local\HAICtor\Echanges\Sessions", @"C:\Users")]
+    [InlineData(@"Z:\", @"Z:\Users\jeanb\AppData\Local\HAICtor\Echanges\Sessions", @"C:\")]
+    [InlineData(@"Y:\Projets\Affaire", @"Z:\Users\jeanb\AppData\Local\HAICtor\Echanges\Sessions", @"Y:\Projets\Affaire")]
     [InlineData(@"Z:\Projets\Affaire", null, @"Z:\Projets\Affaire")]
     [InlineData(@"Z:\Projets\Affaire", "", @"Z:\Projets\Affaire")]
     public void Folder_is_translated_from_the_exchange_folders(string folder, string? requesterExchange, string expected) =>
@@ -59,7 +59,7 @@ public sealed class SessionRequestTests : IDisposable
 
     [Fact]
     public void Existing_folder_is_kept_as_is() =>
-        Assert.Equal(@"Z:\Autre", PathTranslation.Apply(@"Z:\Autre", @"Z:\Users\jeanb\AppData\Local\HAIC\Echanges\Sessions", Local, _ => true));
+        Assert.Equal(@"Z:\Autre", PathTranslation.Apply(@"Z:\Autre", @"Z:\Users\jeanb\AppData\Local\HAICtor\Echanges\Sessions", Local, _ => true));
 
     /// <summary>Chemin tel que le verrait une machine virtuelle qui monte le disque de ce poste en Y:\.</summary>
     private static string Seen(string path) => @"Y:\" + Path.GetRelativePath(Path.GetPathRoot(path)!, path);

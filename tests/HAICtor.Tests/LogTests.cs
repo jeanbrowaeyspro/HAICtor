@@ -20,14 +20,14 @@ public sealed class LogTests
             Log.Current = null;
             log.Dispose();
         }
-        return File.ReadAllText(Path.Combine(temp.Path, $"haic-{DateTime.Now:yyyyMMdd}.log"));
+        return File.ReadAllText(Path.Combine(temp.Path, $"haictor-{DateTime.Now:yyyyMMdd}.log"));
     }
 
     [Fact]
     public void Log_WritesTimestampedLinesAndPhasesAndPurgesOldFiles()
     {
         using var temp = new TempDirectory();
-        var old = Path.Combine(temp.Path, "haic-20000101.log");
+        var old = Path.Combine(temp.Path, "haictor-20000101.log");
         File.WriteAllText(old, "");
         File.SetLastWriteTime(old, DateTime.Now.AddDays(-Log.DefaultRetentionDays - 1));
 

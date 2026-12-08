@@ -1,6 +1,6 @@
 namespace HAICtor.Tests;
 
-/// <summary>Dossier temporaire supprimé à la fin du test : remplace %APPDATA%\HAIC.</summary>
+/// <summary>Dossier temporaire supprimé à la fin du test : remplace %APPDATA%\HAICtor.</summary>
 internal sealed class TempDirectory : IDisposable
 {
     public TempDirectory()

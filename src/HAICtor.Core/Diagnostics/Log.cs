@@ -34,7 +34,7 @@ public sealed class Log : IDisposable
     private readonly Task _writer;
     private DateTime _purgedDay;
 
-    public Log(string directory, string prefix = "haic", int retentionDays = DefaultRetentionDays)
+    public Log(string directory, string prefix = "haictor", int retentionDays = DefaultRetentionDays)
     {
         _directory = directory;
         _prefix = prefix;

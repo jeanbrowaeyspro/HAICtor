@@ -23,8 +23,11 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         var paths = new AppPaths();
+        var migrated = LegacyDataMigration.Run(paths);
         Log.Current = new Log(paths.LogsDirectory);
         Log.Info($"HAICtor {AboutContent.Version} : démarrage");
+        if (migrated)
+            Log.Info("Données de l'ancien dossier HAIC reprises dans celui de HAICtor");
         if (UpdateRestartRequest.TryParse(e.Args) is { } update)
         {
             ShowUpdateRestart(paths, update);

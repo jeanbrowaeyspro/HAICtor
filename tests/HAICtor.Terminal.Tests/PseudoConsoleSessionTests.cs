@@ -46,7 +46,7 @@ public sealed class PseudoConsoleSessionTests
     [Fact]
     public void Working_directory_and_environment_are_applied()
     {
-        var directory = Directory.CreateTempSubdirectory("haic_terminal_").FullName;
+        var directory = Directory.CreateTempSubdirectory("haictor_terminal_").FullName;
         try
         {
             var spec = new TerminalLaunchSpec(
@@ -69,7 +69,7 @@ public sealed class PseudoConsoleSessionTests
     [Fact]
     public void Missing_working_directory_is_named_in_the_error()
     {
-        var missing = Path.Combine(Path.GetTempPath(), "haic_absent_" + Guid.NewGuid().ToString("N"));
+        var missing = Path.Combine(Path.GetTempPath(), "haictor_absent_" + Guid.NewGuid().ToString("N"));
         using var session = new PseudoConsoleSession(new TerminalLaunchSpec("cmd.exe", ["/c", "exit"], missing));
 
         var error = Assert.Throws<DirectoryNotFoundException>(() => session.Start(80, 25));
@@ -81,7 +81,7 @@ public sealed class PseudoConsoleSessionTests
     [Fact]
     public void Launch_error_gives_the_windows_cause()
     {
-        using var session = new PseudoConsoleSession(new TerminalLaunchSpec(@"C:\haic_absent\absent.exe", []));
+        using var session = new PseudoConsoleSession(new TerminalLaunchSpec(@"C:\haictor_absent\absent.exe", []));
 
         var error = Assert.Throws<System.ComponentModel.Win32Exception>(() => session.Start(80, 25));
 

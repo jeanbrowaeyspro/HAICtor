@@ -48,7 +48,7 @@ public sealed record RamLegendItem(string Name, string Value, Brush Brush);
 /// </summary>
 public partial class RamWindow : Window
 {
-    private const string HaictorGroup = "haic";
+    private const string HaictorGroup = "haictor";
     private const string ClaudeGroup = "claude";
 
     private readonly RamHistory _history;

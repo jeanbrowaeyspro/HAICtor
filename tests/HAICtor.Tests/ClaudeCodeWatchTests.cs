@@ -62,7 +62,7 @@ public sealed class ClaudeCodeWatchTests
     [Fact]
     public async Task HealthCheck_MarksFamiliesOfFailedChecks()
     {
-        var missing = Path.Combine(Path.GetTempPath(), "haic-absent-" + Guid.NewGuid().ToString("N"));
+        var missing = Path.Combine(Path.GetTempPath(), "haictor-absent-" + Guid.NewGuid().ToString("N"));
         var issues = await new ClaudeCodeHealthCheck(new FailingExtensions(), missing, Path.Combine(missing, "relay.exe")).RunAsync();
 
         var families = issues.Select(issue => issue.Family).ToHashSet();

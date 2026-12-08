@@ -206,8 +206,8 @@ public sealed record StatisticsReport(
         {
             var row = known.GetValueOrDefault(group.Key);
             var path = places.PathOf(group.Key, row?.WorkingDirectory);
-            var haic = places.HaictorSession(group.Key);
-            return (Path: path, Row: new StatsSessionRow(group.Key, haic?.Id, haic?.Name ?? row?.Title ?? ShortId(group.Key),
+            var haictor = places.HaictorSession(group.Key);
+            return (Path: path, Row: new StatsSessionRow(group.Key, haictor?.Id, haictor?.Name ?? row?.Title ?? ShortId(group.Key),
                 string.Join(" / ", path), group.Sum(r => r.Tokens.Total), group.Sum(r => r.Weighted), group.Sum(r => r.Cost ?? 0)));
         }).ToList();
 

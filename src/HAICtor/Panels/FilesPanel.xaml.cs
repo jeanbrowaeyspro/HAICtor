@@ -32,13 +32,13 @@ public partial class FilesPanel : SessionPanel
         "Request", RoutingStrategy.Bubble, typeof(RoutedEventHandler), typeof(FilesPanel));
 
     /// <summary>Hôte web du dossier de la session, pour ses pages, images et liens relatifs.</summary>
-    internal const string ProjectHost = "project.haic.example";
+    internal const string ProjectHost = "project.haictor.example";
 
     /// <summary>Hôte web du dossier d'un fichier hors de la session.</summary>
-    internal const string FileHost = "file.haic.example";
+    internal const string FileHost = "file.haictor.example";
 
     /// <summary>Hôte web des scripts livrés avec HAICtor (mermaid.js).</summary>
-    internal const string AssetsHost = "assets.haic.example";
+    internal const string AssetsHost = "assets.haictor.example";
 
     /// <summary>Page Markdown la plus longue que le navigateur accepte d'une chaîne (NavigateToString : 2 Mo).</summary>
     private const int MaxPageLength = 1_500_000;

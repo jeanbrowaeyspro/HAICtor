@@ -535,7 +535,7 @@ public class ChatViewModelTests
     }
 
     [Fact]
-    public void Permission_cards_are_answered_in_haic()
+    public void Permission_cards_are_answered_in_haictor()
     {
         var (chat, _, responder) = Create();
         var bash = Request("p1");

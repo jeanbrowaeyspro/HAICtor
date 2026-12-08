@@ -198,6 +198,32 @@ public sealed class SyncTests
     }
 
     [Fact]
+    public async Task Synchronizer_MovesLegacyHaicDocuments_ToHaictorFolder()
+    {
+        using var temp = new TempDirectory();
+        var config = Path.Combine(temp.Path, "claude");
+        var sync = Path.Combine(temp.Path, "sync");
+        var repository = new FolderRepository(Path.Combine(sync, "repo"));
+        Write(repository.Directory, "haic/settings.json",
+            Encoding.UTF8.GetString(SharedAppSettings.Export(new AppSettings { Theme = ThemeChoice.Dark })));
+        var settings = new AppSettings();
+        var synchronizer = new ConfigSynchronizer(repository, config, sync, () => SharedAppSettings.Export(settings),
+            json => SharedAppSettings.Import(settings, json));
+        var state = new SyncState { Repository = "owner/claude-config" };
+        // Réglages locaux inchangés depuis la dernière synchronisation, faite sous l'ancienne clé.
+        state.Base["haic/settings.json"] = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(SharedAppSettings.Export(settings)));
+
+        var report = await synchronizer.RunAsync(state);
+
+        Assert.True(report.Succeeded);
+        Assert.Equal(ThemeChoice.Dark, settings.Theme);
+        Assert.False(Directory.Exists(Path.Combine(repository.Directory, "haic")));
+        Assert.True(File.Exists(Path.Combine(repository.Directory, "haictor", "settings.json")));
+        Assert.DoesNotContain("haic/settings.json", state.Base.Keys);
+        Assert.Contains(ConfigSelection.HaictorSettingsKey, state.Base.Keys);
+    }
+
+    [Fact]
     public void SharedSettings_LeaveMachineSettingsAlone()
     {
         var source = new AppSettings { Theme = ThemeChoice.Light, SidebarWidth = 420, LastFolder = @"C:\A", NotifyWhenSessionWaits = false };

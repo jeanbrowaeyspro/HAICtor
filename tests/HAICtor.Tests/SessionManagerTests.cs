@@ -1164,7 +1164,7 @@ public sealed class SessionManagerTests
     {
         UiThread.Run(() =>
         {
-            using var fixture = new Fixture(_ => new TerminalLaunchSpec("haic-inexistant.exe", []));
+            using var fixture = new Fixture(_ => new TerminalLaunchSpec("haictor-inexistant.exe", []));
 
             var node = fixture.NewSession();
 

@@ -3,7 +3,7 @@ using HAICtor.Core.Diagnostics;
 
 namespace HAICtor.Core.Sync;
 
-/// <summary>Bilan d'une synchronisation, clés du dépôt ("claude/CLAUDE.md", "haic/settings.json").</summary>
+/// <summary>Bilan d'une synchronisation, clés du dépôt ("claude/CLAUDE.md", "haictor/settings.json").</summary>
 public sealed record SyncReport(
     bool Succeeded,
     IReadOnlyList<string> Pulled,
@@ -58,10 +58,34 @@ public sealed class ConfigSynchronizer(
 
     private bool IsDocument(string key) => _documents.Any(d => d.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
 
-    private static bool IsHaictorDocumentKey(string key) =>
-        key.Equals(ConfigSelection.HaictorSettingsKey, StringComparison.OrdinalIgnoreCase)
-        || key.Equals(ConfigSelection.HaictorWorkspaceKey, StringComparison.OrdinalIgnoreCase)
-        || key.Equals(ConfigSelection.HaictorRemindersKey, StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// Documents rangés sous "haic/" avant le renommage en HAICtor : déplacés sous "haictor/" dans le clone (supprimés
+    /// si le nouveau existe déjà), base reportée sur la nouvelle clé. Publiés avec le reste de la synchronisation.
+    /// </summary>
+    private void MigrateLegacyDocuments(SyncState state)
+    {
+        foreach (var key in ConfigSelection.HaictorDocumentKeys)
+        {
+            var legacy = ConfigSelection.LegacyKey(key);
+            var legacyPath = RepositoryPath(legacy);
+            if (File.Exists(legacyPath))
+            {
+                var path = RepositoryPath(key);
+                if (File.Exists(path))
+                    File.Delete(legacyPath);
+                else
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                    File.Move(legacyPath, path);
+                }
+            }
+            if (state.Base.Remove(legacy, out var hash))
+                state.Base.TryAdd(key, hash);
+        }
+        var legacyFolder = Path.Combine(repository.Directory, ConfigSelection.LegacyHaictorFolder);
+        if (Directory.Exists(legacyFolder) && !Directory.EnumerateFileSystemEntries(legacyFolder).Any())
+            Directory.Delete(legacyFolder);
+    }
 
     public string BackupRoot => Path.Combine(syncDirectory, "backups");
 
@@ -74,6 +98,14 @@ public sealed class ConfigSynchronizer(
         var update = await repository.UpdateAsync(state.Repository, cancellation).ConfigureAwait(false);
         if (!update.Succeeded)
             return SyncReport.Failed(update.Error ?? "");
+        try
+        {
+            MigrateLegacyDocuments(state);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning("Synchronisation de la configuration : documents \"haic/\" du dépôt non repris", ex);
+        }
 
         var excluded = new List<string>();
         var skipped = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -160,7 +192,7 @@ public sealed class ConfigSynchronizer(
         var skipped = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var local = Hashes(ReadLocal([], skipped));
         var baseline = state.Base.Where(e => !skipped.Contains(e.Key)
-            && (!IsHaictorDocumentKey(e.Key) || IsDocument(e.Key)));
+            && (!ConfigSelection.IsHaictorDocumentKey(e.Key) || IsDocument(e.Key)));
         return local.Count != baseline.Count() || local.Any(e => state.Base.GetValueOrDefault(e.Key) != e.Value);
     }
 
@@ -234,7 +266,7 @@ public sealed class ConfigSynchronizer(
                 skipped.Add(key);
                 continue;
             }
-            if (ConfigSelection.IsSyncedKey(key) && (!IsHaictorDocumentKey(key) || IsDocument(key)))
+            if (ConfigSelection.IsSyncedKey(key) && (!ConfigSelection.IsHaictorDocumentKey(key) || IsDocument(key)))
                 files[key] = content;
         }
         return files;
@@ -264,7 +296,7 @@ public sealed class ConfigSynchronizer(
 
     private bool WriteLocal(string key, byte[] content)
     {
-        if (IsHaictorDocumentKey(key))
+        if (ConfigSelection.IsHaictorDocumentKey(key))
             return _documents.FirstOrDefault(d => d.Key.Equals(key, StringComparison.OrdinalIgnoreCase)).Import?.Invoke(content) ?? false;
         WriteFile(ConfigSelection.LocalPath(configDirectory, key)!, content);
         return true;

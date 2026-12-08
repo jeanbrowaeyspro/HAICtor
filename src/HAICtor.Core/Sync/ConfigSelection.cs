@@ -2,20 +2,31 @@ namespace HAICtor.Core.Sync;
 
 /// <summary>
 /// Ce qui est synchronisé. Dans le dépôt, le dossier de config de Claude Code est rangé sous "claude/" et les réglages
-/// partagés de HAICtor dans "haic/settings.json". Liste blanche : rien d'autre du dossier de config n'est jamais lu
+/// partagés de HAICtor dans "haictor/settings.json". Liste blanche : rien d'autre du dossier de config n'est jamais lu
 /// (.credentials.json, projects, caches, plugins, todos, statsig, shell-snapshots...).
 /// </summary>
 public static class ConfigSelection
 {
     public const string ClaudePrefix = "claude/";
 
-    public const string HaictorSettingsKey = "haic/settings.json";
+    public const string HaictorSettingsKey = "haictor/settings.json";
 
     /// <summary>Organisation de la barre latérale (groupes, projets, environnements) : workspace.json.</summary>
-    public const string HaictorWorkspaceKey = "haic/workspace.json";
+    public const string HaictorWorkspaceKey = "haictor/workspace.json";
 
     /// <summary>Rappels de HAICtor (définitions seulement, sans l'état d'échéance propre à chaque poste) : reminders.json.</summary>
-    public const string HaictorRemindersKey = "haic/reminders.json";
+    public const string HaictorRemindersKey = "haictor/reminders.json";
+
+    /// <summary>Documents de HAICtor du dépôt.</summary>
+    public static readonly IReadOnlyList<string> HaictorDocumentKeys = [HaictorSettingsKey, HaictorWorkspaceKey, HaictorRemindersKey];
+
+    public static bool IsHaictorDocumentKey(string key) => HaictorDocumentKeys.Contains(key, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Dossier des documents de HAICtor dans le dépôt avant le renommage, repris par la synchronisation.</summary>
+    public const string LegacyHaictorFolder = "haic";
+
+    /// <summary>Clé d'avant le renommage d'un document de HAICtor ("haic/settings.json").</summary>
+    public static string LegacyKey(string key) => LegacyHaictorFolder + key[key.IndexOf('/')..];
 
     /// <summary>Fichiers synchronisés à la racine du dossier de config de Claude Code.</summary>
     public static readonly IReadOnlyList<string> Files = ["CLAUDE.md", "settings.json"];
@@ -41,9 +52,7 @@ public static class ConfigSelection
 
     /// <summary>Clé synchronisable : un fichier de la liste blanche, ou les réglages partagés de HAICtor.</summary>
     public static bool IsSyncedKey(string key) =>
-        key.Equals(HaictorSettingsKey, StringComparison.OrdinalIgnoreCase)
-        || key.Equals(HaictorWorkspaceKey, StringComparison.OrdinalIgnoreCase)
-        || key.Equals(HaictorRemindersKey, StringComparison.OrdinalIgnoreCase)
+        IsHaictorDocumentKey(key)
         || key.StartsWith(ClaudePrefix, StringComparison.OrdinalIgnoreCase) && IsClaudeRelativePath(key[ClaudePrefix.Length..]);
 
     /// <summary>Chemin local d'une clé "claude/...", null pour une autre clé.</summary>

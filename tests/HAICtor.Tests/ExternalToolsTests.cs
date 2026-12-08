@@ -44,7 +44,7 @@ public class ExternalToolsTests
     public void AddToProcessPath_AddsOnce()
     {
         var original = Environment.GetEnvironmentVariable("PATH");
-        var directory = Path.Combine(Path.GetTempPath(), "haic-path-" + Guid.NewGuid().ToString("N"));
+        var directory = Path.Combine(Path.GetTempPath(), "haictor-path-" + Guid.NewGuid().ToString("N"));
         try
         {
             ExternalTools.AddToProcessPath(directory);

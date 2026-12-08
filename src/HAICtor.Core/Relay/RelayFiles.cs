@@ -2,7 +2,7 @@ namespace HAICtor.Core.Relay;
 
 /// <summary>
 /// Fichiers d'état écrits par HAICtor.Relay (appelé par Claude Code pour la barre d'état et les hooks) et lus par HAICtor :
-/// un dossier par session HAICtor, sous %LOCALAPPDATA%\HAIC\relay. Fichier partagé par les deux projets.
+/// un dossier par session HAICtor, sous %LOCALAPPDATA%\HAICtor\relay. Fichier partagé par les deux projets.
 /// </summary>
 public static class RelayFiles
 {
@@ -25,12 +25,11 @@ public static class RelayFiles
     public const string StatusCommand = "status";
     public const string HookCommand = "hook";
 
-    /// <summary>
-    /// Nom des dossiers de données sous %APPDATA% et %LOCALAPPDATA%, celui d'avant le renommage en HAICtor, gardé tel
-    /// quel : chemin des demandes de session connu des autres logiciels (TwinCATPlus), dossiers des sessions libres
-    /// des groupes (historique de Claude Code rattaché à ce chemin), réglages repris sans migration.
-    /// </summary>
-    public const string DataFolderName = "HAIC";
+    /// <summary>Nom des dossiers de données sous %APPDATA% et %LOCALAPPDATA%.</summary>
+    public const string DataFolderName = "HAICtor";
+
+    /// <summary>Nom des dossiers de données d'avant le renommage en HAICtor, repris au démarrage (<c>LegacyDataMigration</c>).</summary>
+    public const string LegacyDataFolderName = "HAIC";
 
     private const string FolderName = "relay";
 

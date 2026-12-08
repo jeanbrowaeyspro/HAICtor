@@ -16,7 +16,7 @@ public sealed class FreeSessionsTests : IDisposable
 
     public FreeSessionsTests()
     {
-        Paths = new AppPaths(Path.Combine(_temp.Path, "haic"));
+        Paths = new AppPaths(Path.Combine(_temp.Path, "haictor"));
         Store = new WorkspaceStore(Paths) { DefaultLaunchOptions = () => General };
         Clients = Store.AddGroup(null, "Clients");
         Site = Store.AddGroup(Clients, "Site");

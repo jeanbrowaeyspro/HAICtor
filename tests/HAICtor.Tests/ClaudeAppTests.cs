@@ -18,7 +18,7 @@ public sealed class ClaudeAppTests : IDisposable
         AppRoot = Path.Combine(_temp.Path, "Claude-Data");
         SessionsFolder = Path.Combine(AppRoot, "claude_essai", "claude-code-sessions", Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
         ProjectsRoot = Path.Combine(_temp.Path, "projects");
-        Store = new WorkspaceStore(new AppPaths(Path.Combine(_temp.Path, "haic")));
+        Store = new WorkspaceStore(new AppPaths(Path.Combine(_temp.Path, "haictor")));
     }
 
     private string AppRoot { get; }

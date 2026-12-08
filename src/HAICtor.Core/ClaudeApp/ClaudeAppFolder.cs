@@ -151,7 +151,7 @@ public sealed class ClaudeAppFolder
     private bool Write(string appSessionId, byte[] content, bool overwrite)
     {
         // Nom qui ne ressemble pas à un fichier de session : l'application ne lit pas un fichier à moitié écrit.
-        var temporary = Path.Combine(Directory, $".haic-{Guid.NewGuid():N}.tmp");
+        var temporary = Path.Combine(Directory, $".haictor-{Guid.NewGuid():N}.tmp");
         try
         {
             File.WriteAllBytes(temporary, content);

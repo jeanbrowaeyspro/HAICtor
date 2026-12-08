@@ -157,7 +157,7 @@ public sealed class SessionTitleTests
         var appRoot = Path.Combine(temp.Path, "Claude-Data");
         var folder = Path.Combine(appRoot, "claude_essai", "claude-code-sessions", "compte", "organisation");
         Directory.CreateDirectory(folder);
-        var store = new WorkspaceStore(new AppPaths(Path.Combine(temp.Path, "haic")));
+        var store = new WorkspaceStore(new AppPaths(Path.Combine(temp.Path, "haictor")));
         var project = store.AddProject(null, "Machine", temp.Path);
         var session = store.AddSession(project, project.Environments[0], "Session du 16/11/2026 08:32", nameChosen: false);
         var file = Path.Combine(folder, "local_essai.json");

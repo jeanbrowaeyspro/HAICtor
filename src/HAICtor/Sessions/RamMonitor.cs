@@ -64,19 +64,19 @@ internal sealed class RamMonitor : IDisposable
 
         using var self = Process.GetCurrentProcess();
         excluded.Add(self.Id);
-        var haic = Read(self);
-        var haicCount = 1;
+        var haictor = Read(self);
+        var haictorCount = 1;
         foreach (var id in Descendants(self.Id))
         {
             if (!excluded.Add(id))
                 continue;
             if (ReadById(id) is { } bytes)
             {
-                haic += bytes;
-                haicCount++;
+                haictor += bytes;
+                haictorCount++;
             }
         }
-        rows.Add(new RamRow(RamKind.Haictor, "HAICtor", haicCount, haic, false));
+        rows.Add(new RamRow(RamKind.Haictor, "HAICtor", haictorCount, haictor, false));
 
         foreach (var process in Process.GetProcessesByName("claude"))
         {

@@ -38,14 +38,17 @@ public sealed record SessionRequestAnswer(
     [property: JsonPropertyName("closed")] int? Closed = null);
 
 /// <summary>
-/// Dossier d'échange des demandes de session d'autres logiciels (<c>%LOCALAPPDATA%\HAIC\Echanges\Sessions</c>) :
+/// Dossier d'échange des demandes de session d'autres logiciels (<c>%LOCALAPPDATA%\HAICtor\Echanges\Sessions</c>) :
 /// demande <c>&lt;guid&gt;.json</c> prise en la renommant <c>&lt;guid&gt;.encours</c> (une seule instance de HAICtor la
-/// traite), réponse <c>&lt;guid&gt;.reponse.json</c> écrite d'un coup, signe de vie <c>haic.vivant</c> récrit toutes
+/// traite), réponse <c>&lt;guid&gt;.reponse.json</c> écrite d'un coup, signe de vie <c>haictor.vivant</c> récrit toutes
 /// les 5 s. Une passe par <see cref="Step"/>, appelée chaque seconde hors du fil de l'interface.
 /// </summary>
 public sealed class SessionRequestChannel
 {
-    public const string HeartbeatName = "haic.vivant";
+    public const string HeartbeatName = "haictor.vivant";
+
+    /// <summary>Signe de vie d'avant le renommage en HAICtor, supprimé s'il en reste un (<c>LegacyDataMigration</c>).</summary>
+    public const string LegacyHeartbeatName = "haic.vivant";
 
     /// <summary>Demande plus vieille à la lecture : HAICtor était fermé, le demandeur a abandonné.</summary>
     public static readonly TimeSpan MaximumAge = TimeSpan.FromSeconds(30);

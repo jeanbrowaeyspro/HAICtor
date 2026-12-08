@@ -27,7 +27,7 @@ public sealed class FolderDeletionTests : IDisposable
 
     public FolderDeletionTests()
     {
-        Store = new WorkspaceStore(new AppPaths(Path.Combine(_temp.Path, "haic")));
+        Store = new WorkspaceStore(new AppPaths(Path.Combine(_temp.Path, "haictor")));
         Profile = Folder("Profil");
         Sidebar = new SidebarViewModel(Store, new AppSettings(), Dialogs, RecycleBin, new FolderDeletion([Profile]));
     }

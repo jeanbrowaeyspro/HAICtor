@@ -49,7 +49,7 @@ public sealed record UsageRow(string Key, string Model, bool Fast, TokenCounts T
 }
 
 /// <summary>
-/// Base SQLite des statistiques (%LOCALAPPDATA%\HAIC\stats.db) : une ligne par réponse, sessions, sous-agents,
+/// Base SQLite des statistiques (%LOCALAPPDATA%\HAICtor\stats.db) : une ligne par réponse, sessions, sous-agents,
 /// positions lues des fichiers .jsonl, relevés des jauges. Une connexion par opération (réservoir de Microsoft.Data.Sqlite,
 /// journal WAL) : l'indexation en tâche de fond et les lectures de l'interface ne se bloquent pas.
 /// </summary>

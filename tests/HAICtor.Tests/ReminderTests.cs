@@ -289,7 +289,7 @@ public sealed class ReminderTests
         Assert.Equal("Ligne 1\nLigne 2", loaded[0].Text);
 
         // Synchronisé dans son propre fichier du dépôt, jamais dans les réglages partagés.
-        Assert.True(ConfigSelection.IsSyncedKey("haic/reminders.json"));
+        Assert.True(ConfigSelection.IsSyncedKey("haictor/reminders.json"));
         Assert.DoesNotContain("reminder", System.Text.Encoding.UTF8.GetString(SharedAppSettings.Export(new AppSettings())), StringComparison.OrdinalIgnoreCase);
     }
 

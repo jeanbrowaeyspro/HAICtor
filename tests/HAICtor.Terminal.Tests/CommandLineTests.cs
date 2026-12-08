@@ -32,7 +32,7 @@ public sealed class CommandLineTests
     [Fact]
     public void Scripts_found_in_path_run_through_the_command_interpreter()
     {
-        var directory = Directory.CreateTempSubdirectory("haic_terminal_").FullName;
+        var directory = Directory.CreateTempSubdirectory("haictor_terminal_").FullName;
         try
         {
             var script = Path.Combine(directory, "outil.cmd");
@@ -92,7 +92,7 @@ public sealed class CommandLineTests
     [Fact]
     public void Settings_are_passed_as_one_argument()
     {
-        const string settings = @"C:\Users\un utilisateur\AppData\Local\HAIC\claude-settings.json";
+        const string settings = @"C:\Users\un utilisateur\AppData\Local\HAICtor\claude-settings.json";
         var builder = new ClaudeCommandBuilder { WorkingDirectory = @"D:\projet", RemoteControl = false, Settings = settings };
 
         Assert.Equal(["--settings", settings], builder.NewSession().Arguments);

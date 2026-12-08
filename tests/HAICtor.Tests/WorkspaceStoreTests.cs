@@ -69,7 +69,7 @@ public sealed class WorkspaceStoreTests
     {
         using var temp = new TempDirectory();
         var other = new WorkspaceStore(new AppPaths(temp.Path, userProfile: @"C:\Users\jeanb"));
-        other.AddProject(null, "HAICtor", @"C:\Users\jeanb_absent_haic\Documents\HAICtor");
+        other.AddProject(null, "HAICtor", @"C:\Users\jeanb_absent_haictor\Documents\HAICtor");
 
         var here = new WorkspaceStore(new AppPaths(temp.Path, userProfile: @"C:\Users\JeanBrowaeys"));
 

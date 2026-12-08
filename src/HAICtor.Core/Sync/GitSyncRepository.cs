@@ -138,7 +138,7 @@ public sealed class GitSyncRepository(
         if (withDirectory)
             options.AddRange(["-C", directory]);
         options.AddRange(["-c", "core.autocrlf=false", "-c", "core.quotepath=false"]);
-        options.AddRange(["-c", $"user.name={login ?? "HAICtor"}", "-c", $"user.email={login ?? "haic"}@users.noreply.github.com"]);
+        options.AddRange(["-c", $"user.name={login ?? "HAICtor"}", "-c", $"user.email={login ?? "haictor"}@users.noreply.github.com"]);
         if (gh is not null)
             options.AddRange(["-c", "credential.helper=", "-c", $"credential.helper=!'{gh.Replace('\\', '/')}' auth git-credential"]);
         var request = new ProcessRequest(git, CommandLine.Join(options.Concat(arguments)), Timeout, pathVariable, IncludeErrors: false, Variables);

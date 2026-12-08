@@ -102,7 +102,7 @@ public class HookActivityTests
     [Fact]
     public void Pause_file_stops_tool_hooks_only()
     {
-        var folder = Path.Combine(Path.GetTempPath(), "haic-pause-" + Guid.NewGuid().ToString("N"));
+        var folder = Path.Combine(Path.GetTempPath(), "haictor-pause-" + Guid.NewGuid().ToString("N"));
         try
         {
             Assert.False(RelayPause.IsRequested(folder));

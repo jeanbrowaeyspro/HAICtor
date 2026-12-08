@@ -3,13 +3,13 @@ using HAICtor.Core.Relay;
 namespace HAICtor.Core.Storage;
 
 /// <summary>
-/// Emplacements des fichiers de HAICtor. Par défaut %APPDATA%\HAIC (réglages) et %LOCALAPPDATA%\HAIC (fichiers propres
-/// au poste, nom expliqué par <see cref="RelayFiles.DataFolderName"/>) ; les dossiers sont injectables pour que les tests
+/// Emplacements des fichiers de HAICtor. Par défaut %APPDATA%\HAICtor (réglages) et %LOCALAPPDATA%\HAICtor (fichiers
+/// propres au poste) ; les dossiers sont injectables pour que les tests
 /// n'écrivent jamais dans les vrais fichiers de l'utilisateur.
 /// </summary>
 public sealed class AppPaths
 {
-    /// <param name="localDataDirectory">Dossier local, par défaut %LOCALAPPDATA%\HAIC, ou le dossier de données s'il est imposé.</param>
+    /// <param name="localDataDirectory">Dossier local, par défaut %LOCALAPPDATA%\HAICtor, ou le dossier de données s'il est imposé.</param>
     /// <param name="userProfile">Profil Windows du poste, par défaut %USERPROFILE% (<see cref="ProfilePaths"/>).</param>
     public AppPaths(string? dataDirectory = null, string? localDataDirectory = null, string? userProfile = null)
     {
