@@ -8,7 +8,7 @@ Clic droit sur un dossier, ou dans le fond d'un dossier, dans l'Explorateur : "O
 
 - Entrée posée par l'installeur (HKCU, `Software\Classes\Directory\shell\HAICtor` et `Directory\Background\shell\HAICtor`), retirée à la désinstallation. Commande : `HAICtor.exe --dossier "%V"`.
 - Sous Windows 11, l'entrée est dans "Afficher d'autres options" (Maj+F10). Le menu court de Windows 11 n'accepte que les applications empaquetées (MSIX).
-- HAICtor déjà ouvert : le lancement dépose le dossier dans `%LOCALAPPDATA%\HAIC\Echanges\Dossiers`, rappelle la fenêtre et se ferme. HAICtor fermé : il démarre et traite le dossier une fois les déplacements en attente faits.
+- HAICtor déjà ouvert : le lancement dépose le dossier dans `%LOCALAPPDATA%\HAICtor\Echanges\Dossiers`, rappelle la fenêtre et se ferme. HAICtor fermé : il démarre et traite le dossier une fois les déplacements en attente faits.
 - Demande de plus de 5 minutes à la reprise : retirée sans session.
 - Dossier qui a un projet (casse ignorée) : nouvelle session dans le premier environnement du projet, sélectionnée (Jean, 2026-11-27).
 - Dossier sans projet, y compris un sous-dossier d'un projet (Jean, 2026-11-27) : question "Ce dossier n'a pas encore de projet dans HAICtor" avec trois réponses.

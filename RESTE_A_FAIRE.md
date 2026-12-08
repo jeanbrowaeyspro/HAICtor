@@ -7,7 +7,7 @@
 - Session de l'application Claude encore ouverte là-bas : le premier message est refusé par la détection habituelle et reste dans la saisie.
 - `/clear` : HAICtor suit le nouveau fichier .jsonl (identifiant reçu par le hook SessionStart de source "clear"), le chat repart vide. Voir la section "Réflexion, tâches et /clear".
 - Sous-agents : absents du fil (dans leur volet). Images et PDF venus de l'application Claude (blocs image du .jsonl) : absents de la bulle, seules les pièces jointes envoyées par HAICtor (mentions `@"chemin"`) y sont affichées.
-- Images collées gardées 14 jours dans %LOCALAPPDATA%\HAIC\attachments : au-delà, la bulle d'un ancien message n'affiche plus que le nom.
+- Images collées gardées 14 jours dans %LOCALAPPDATA%\HAICtor\attachments : au-delà, la bulle d'un ancien message n'affiche plus que le nom.
 - Déroulement d'un tour lu dans le .jsonl et les hooks, jamais sur l'écran du terminal (depuis le 2026-11-30) : étapes (une ligne par appel d'outil, sans paramètres ni résultat) groupées avec la réflexion entre deux textes de Claude, dépliées pendant le tour, repliées ensuite. La réponse s'affiche message par message, à son arrivée dans le .jsonl. Jetons de la ligne d'activité par paliers, à la fin de chaque message. L'écran ne sert plus qu'aux menus (/rewind, choix, premier lancement), à la dictée et à la suggestion.
 - "Dupliquer ici" : la copie garde tout ce qui suit le message jusqu'au message suivant (réponse, outils, fichiers modifiés), sans retour du code. Le code de la copie est celui du dossier du projet, partagé avec la session d'origine.
 
@@ -53,7 +53,7 @@
 
 ## Jauges 5 h et semaine
 - Source confirmée dans Claude Code 2.1.260 (installé) : l'entrée JSON de la barre d'état (statusLine) contient `rate_limits.five_hour` et `rate_limits.seven_day`, chacun avec `used_percentage` (0 à 100) et `resets_at` (secondes Unix). Présent seulement pour un abonnement Claude.ai, après la première réponse, et seulement pour une fenêtre active. Elle contient aussi `context_window.used_percentage` (contexte exact).
-- Relié : chaque session lancée par HAICtor reçoit `--settings <dossier local>\claude-settings.json` (barre d'état et hooks qui appellent `HAICtor.Relay.exe`, livré à côté de HAICtor.exe) et les variables `HAICTOR_SESSION` / `HAICTOR_RELAY_DIR`. Le relais écrit `%LOCALAPPDATA%\HAIC\relay\<session>\status.json` et `events.jsonl`, suivis par `RelayMonitor`. La configuration de Claude Code de l'utilisateur n'est pas modifiée, la barre d'état de HAICtor remplace la sienne dans ces sessions seulement.
+- Relié : chaque session lancée par HAICtor reçoit `--settings <dossier local>\claude-settings.json` (barre d'état et hooks qui appellent `HAICtor.Relay.exe`, livré à côté de HAICtor.exe) et les variables `HAICTOR_SESSION` / `HAICTOR_RELAY_DIR`. Le relais écrit `%LOCALAPPDATA%\HAICtor\relay\<session>\status.json` et `events.jsonl`, suivis par `RelayMonitor`. La configuration de Claude Code de l'utilisateur n'est pas modifiée, la barre d'état de HAICtor remplace la sienne dans ces sessions seulement.
 - Jauges dans la barre d'état en bas de la fenêtre (`src\HAICtor\Panels\UsageBar.xaml`) : dernière lecture toutes sessions confondues, masquées tant qu'aucune n'est connue, remise à 0 % une fois l'heure de remise à zéro passée.
 - Source principale depuis 0.0.5 : service d'utilisation du compte, comme l'application Claude (`src\HAICtor.Core\Usage`). `GET https://api.anthropic.com/api/oauth/usage`, en-têtes `Authorization: Bearer <claudeAiOauth.accessToken de <config>\.credentials.json>` et `anthropic-beta: oauth-2025-04-20`. Réponse : `five_hour` et `seven_day` (et `seven_day_opus`, `seven_day_sonnet`, `extra_usage`... ignorés), chacun `{utilization (0 à 100), resets_at (ISO 8601 ou null)}` ou null. Point d'accès non documenté par Anthropic, format repris de projets open source (cship, claude-usage) : peut changer sans préavis. Interrogé à l'affichage de la fenêtre, toutes les 60 s et à la fin d'une réponse (passage "en cours" à "en attente" par les hooks, au plus un appel toutes les 10 s). Jeton absent ou expiré : aucun appel. Erreur (réseau, 401, 429, réponse illisible) : dernière valeur gardée, attente de 2 min doublée jusqu'à 30 min (ou le délai `Retry-After` s'il est plus long). La barre d'état du relais ne sert qu'en secours : avant la première lecture du compte réussie, ou si celle-ci date de plus de 10 min et que la barre d'état est plus récente.
 - Nettoyage des dossiers du relais (`src\HAICtor.Core\Relay\RelayCleaner.cs`) : dossier supprimé avec la session, et au démarrage dossiers orphelins supprimés et `events.jsonl` de plus de 1 Mo ramené à ses 256 derniers Ko (lignes entières). Un dossier écrit depuis moins de 10 minutes n'est jamais touché (session lancée par une autre instance de HAICtor, faute d'instance unique). Fichier verrouillé : laissé tel quel, repris au démarrage suivant.
@@ -67,6 +67,14 @@
 - Git, Node.js et GitHub CLI s'installent pour la machine : la demande d'élévation de Windows (UAC) peut apparaître pendant l'installation.
 - Comparaison de versions : seuls les nombres présents dans les deux versions comptent (2.56.0 de `git --version` = 2.56.0.4 de winget).
 - Outil sans dernière version connue (ni winget ni adresse propre) : affiché "inconnue", état "Installé".
+
+## Reprise des données de l'ancien nom HAIC (2.2.7, LegacyDataMigration)
+- Au démarrage, avant le journal : `%APPDATA%\HAIC` et `%LOCALAPPDATA%\HAIC` déplacés vers les dossiers HAICtor (fichier déjà présent côté HAICtor gardé, fichier verrouillé laissé pour le démarrage suivant), `haic-*.log` renommés `haictor-*.log`, `haic.vivant` supprimé, historique Claude Code des sessions libres des groupes (`projects\<chemin encodé>`) rattaché au nouveau dossier, dans le dossier de config de HAICtor et celui par défaut. Synchronisation : documents `haic/` du dépôt déplacés sous `haictor/`, base reportée.
+- Non repris : sessions de l'application Claude rattachées aux sessions libres des groupes (ancien chemin gardé, HAICtor ne réécrit pas les fichiers de l'application), dossiers `CLAUDE_CONFIG_DIR` des environnements, anciens chemins dans `stats.db`, champ `cwd` des .jsonl déplacés.
+- Poste resté sur une version d'avant 2.2.7 : peut recréer `haic/` dans le dépôt de synchronisation, supprimé de nouveau par un poste à jour. Ses changements de réglages ne passent pas tant qu'il n'est pas mis à jour.
+- TwinCATPlus d'avant sa mise à jour cherche `HAIC\Echanges\Sessions\haic.vivant` : il ne voit plus HAICtor et passe par Claude Code seul.
+- À valider par Jean à l'usage, sur un poste encore en HAIC : dossiers HAIC disparus après le premier démarrage, réglages, groupes, alarmes et statistiques présents, historique d'une session libre de groupe repris.
+- Retirer la reprise (LegacyDataMigration, `LegacyDataFolderName`, `LegacyHeartbeatName`, `LegacyHaictorFolder`) quand tous les postes seront en 2.2.7 ou plus.
 
 ## Barre de session (mode, modèle, effort, contexte)
 - Le nombre d'appuis suppose que le mode auto fait partie du cycle de Maj+Tab (manuel, accepter les modifications, plan, auto). Si un compte n'a pas le mode auto, le cycle est plus court et la barre se trompe jusqu'au prochain message, où le mode lu dans le .jsonl la corrige.
@@ -227,9 +235,9 @@
 ## Statistiques d'utilisation
 - Table des tarifs (`ModelPricing`) à tenir à jour à chaque nouveau modèle.
 
-## Journal (%LOCALAPPDATA%\HAIC\logs)
+## Journal (%LOCALAPPDATA%\HAICtor\logs)
 - Tâches lancées sans attente : passées par `Forget()` (`src\HAICtor.Core\Diagnostics\TaskLogging.cs`), qui note leur échec dès qu'il se produit ("Tâche de fond en échec", au nom de l'appelant). Une annulation n'est pas notée.
-- Relais : erreurs notées dans `relay-AAAAMMJJ.log` du dossier racine du relais (%LOCALAPPDATA%\HAIC\relay).
+- Relais : erreurs notées dans `relay-AAAAMMJJ.log` du dossier racine du relais (%LOCALAPPDATA%\HAICtor\relay).
 - Durées mesurées (lignes "début" / "fin (N ms)") : démarrage jusqu'à la fenêtre prête, lancement d'une session, premier passage de l'indexation des statistiques, synchronisation de la configuration, compactage, première lecture du .jsonl d'une session.
 
 ## Dictée vocale (CDC\CDC_Dictee_Vocale.md)

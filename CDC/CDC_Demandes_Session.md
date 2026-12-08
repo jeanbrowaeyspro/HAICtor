@@ -22,9 +22,9 @@ Permettre à un autre logiciel (premier usage : TwinCATPlus, bouton Claude dans 
 
 ## Dossier d'échange
 
-- `%LOCALAPPDATA%\HAIC\Echanges\Sessions`, créé au démarrage de HAICtor. Seuls les fichiers `*.json` y sont lus comme demandes.
+- `%LOCALAPPDATA%\HAICtor\Echanges\Sessions`, créé au démarrage de HAICtor. Seuls les fichiers `*.json` y sont lus comme demandes.
 - Lecture chaque seconde (pas de FileSystemWatcher, peu fiable sur un dossier partagé VirtualBox).
-- Signe de vie : `Sessions\haic.vivant` (date, version) récrit toutes les 5 s tant que HAICtor tourne et que le réglage d'acceptation est coché, supprimé à la fermeture. Le demandeur sait ainsi si HAICtor peut répondre avant d'écrire une demande.
+- Signe de vie : `Sessions\haictor.vivant` (date, version) récrit toutes les 5 s tant que HAICtor tourne et que le réglage d'acceptation est coché, supprimé à la fermeture. Le demandeur sait ainsi si HAICtor peut répondre avant d'écrire une demande.
 
 ## Demande et réponse
 
@@ -42,8 +42,8 @@ Permettre à un autre logiciel (premier usage : TwinCATPlus, bouton Claude dans 
 
 Aucun réglage : la correspondance est déduite de chaque demande (`OpenSession` comme `CloseSession`).
 
-- Champ facultatif `exchange` : chemin complet du dossier des demandes (le dossier `Sessions` où le fichier est déposé) tel que le demandeur le voit, ex. `Z:\Users\jeanb\AppData\Local\HAIC\Echanges\Sessions`.
-- HAICtor connaît le vrai chemin de ce même dossier, celui qu'il surveille (ex. `C:\Users\jeanb\AppData\Local\HAIC\Echanges\Sessions`).
+- Champ facultatif `exchange` : chemin complet du dossier des demandes (le dossier `Sessions` où le fichier est déposé) tel que le demandeur le voit, ex. `Z:\Users\jeanb\AppData\Local\HAICtor\Echanges\Sessions`.
+- HAICtor connaît le vrai chemin de ce même dossier, celui qu'il surveille (ex. `C:\Users\jeanb\AppData\Local\HAICtor\Echanges\Sessions`).
 - Déduction : retrait de la plus longue fin commune par segments (casse ignorée, `\` et `/` équivalents) des deux chemins. Restent la racine côté demandeur (ex. `Z:\`, `\\VBOXSVR\C_DRIVE\`) et la racine locale (ex. `C:\`).
 - Si `folder` commence par la racine du demandeur (coupure sur un séparateur), cette racine est remplacée par la racine locale.
 - Dossier qui existe tel quel sur le poste : gardé tel quel (poste unique, chemins identiques).
@@ -72,13 +72,13 @@ Aucun réglage : la correspondance est déduite de chaque demande (`OpenSession`
 - `HAICtor.Core` : lecture des demandes, correspondance des chemins déduite de `exchange` (`PathTranslation`), écriture des réponses, testables sans interface (horloge injectée).
 - `AppSettings` et fenêtre des Paramètres : case seule.
 - Notifications : message "Claude démarré".
-- Fermeture d'une session sur demande (même chemin que la fermeture par l'utilisateur), signe de vie `haic.vivant`.
+- Fermeture d'une session sur demande (même chemin que la fermeture par l'utilisateur), signe de vie `haictor.vivant`.
 
 ## Décisions et questions ouvertes
 
 ### Décisions prises
 
-- Fonction générique, demandes par fichiers, dossier `%LOCALAPPDATA%\HAIC\Echanges` (Jean, 2026-11-20, solution retenue dans `CDC_Claude_TwinCAT.md`).
+- Fonction générique, demandes par fichiers, dossier `%LOCALAPPDATA%\HAIC\Echanges`, devenu `%LOCALAPPDATA%\HAICtor\Echanges` en 2.2.7 (Jean, 2026-11-20, solution retenue dans `CDC_Claude_TwinCAT.md`).
 - Nouvelle session à chaque demande d'ouverture, fermeture sur demande `CloseSession` (Jean, 2026-11-20 : bouton Claude de TwinCAT "Redémarrer / Arrêter la session").
 - Signe de vie de HAICtor dans le dossier d'échange (Jean, 2026-11-20 : bouton Claude barré quand HAICtor est absent).
 - Projet inconnu créé dans le groupe du projet classé le plus proche au-dessus, sinon dans "Non classées" (Jean, 2026-11-20).

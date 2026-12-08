@@ -75,7 +75,7 @@ Ouverte par un clic sur les jauges en bas de la fenêtre et depuis le menu.
 
 ## Stockage et rattachement
 
-- Base SQLite `%LOCALAPPDATA%\HAIC\stats.db` (Microsoft.Data.Sqlite)
+- Base SQLite `%LOCALAPPDATA%\HAICtor\stats.db` (Microsoft.Data.Sqlite)
 - Une ligne par réponse (identifiant du message, session, sous-agent, heure, modèle, effort, tokens par type), totaux calculés par requête
 - Textes des conversations (messages de l'utilisateur et textes de Claude du fil principal, sans résultats d'outils ni sous-agents) gardés dans la même base, avec un index plein texte FTS5, pour la recherche de la barre latérale. Une base d'une version antérieure relit tout l'historique une fois pour les indexer
 - Lecture incrémentale : position lue gardée par fichier `.jsonl`, seule la suite est lue. Premier lancement : tout l'historique en tâche de fond, sans bloquer l'interface

@@ -54,7 +54,7 @@
 
 - Destinations : plugins installés dont le compte GitHub connecté peut pousser sur le dépôt de la marketplace (`gh api repos/<dépôt>`, champ `permissions.push`). Droit vérifié à l'ouverture de l'onglet ou du formulaire, gardé en mémoire le temps de la session.
 - Sans compte GitHub connecté (onglet Synchronisation) : aucune destination plugin, message renvoyant à la connexion.
-- Copie de travail du dépôt tenue par HAICtor dans `%LOCALAPPDATA%\HAIC\plugins\<owner>\<repo>`, clonée au premier besoin, ramenée à jour (pull) avant chaque écriture.
+- Copie de travail du dépôt tenue par HAICtor dans `%LOCALAPPDATA%\HAICtor\plugins\<owner>\<repo>`, clonée au premier besoin, ramenée à jour (pull) avant chaque écriture.
 - Une opération (ajout, modification, suppression, arrivée ou départ d'un déplacement) :
   1. fichier écrit ou retiré dans `<source du plugin>\commands\` ;
   2. version du plugin augmentée du dernier chiffre (`1.0.7` devient `1.0.8`) dans `plugin.json`, et dans `marketplace.json` si la version y figure ;
@@ -93,7 +93,7 @@
 - Publication d'un coup : version, commit, push, mise à jour de la marketplace et du plugin installé, pour que la commande soit utilisable aussitôt.
 - Formulaire de création : plugins modifiables proposés comme emplacements, avec une phrase expliquant chaque emplacement.
 - Commande d'un plugin modifiable : Modifier, Supprimer et Déplacer, chacun publié comme un ajout.
-- Copie de travail propre à HAICtor (`%LOCALAPPDATA%\HAIC\plugins`) : les dossiers de Claude Code sont écrasés à chaque mise à jour.
+- Copie de travail propre à HAICtor (`%LOCALAPPDATA%\HAICtor\plugins`) : les dossiers de Claude Code sont écrasés à chaque mise à jour.
 
 ### Questions ouvertes
 

@@ -13,8 +13,8 @@
 ;   /SILENT /SUPPRESSMSGBOXES /NORESTART /LAUNCH=1 (relance HAICtor à la fin).
 ; - Icône du bureau : jamais recréée par une mise à jour si l'utilisateur l'a supprimée (DesktopIconWanted,
 ;   case décochée sur une installation existante sans icône).
-; - Remplace l'ancien HAIC (OldAppGuid) : désinstallé avant l'installation, ses dossiers de données repris tels
-;   quels.
+; - Remplace l'ancien HAIC (OldAppGuid) : désinstallé avant l'installation, ses dossiers de données gardés,
+;   puis déplacés vers ceux de HAICtor par HAICtor lui-même au premier démarrage (LegacyDataMigration).
 ; - Le dossier publié contient aussi HAICtor.Relay.exe (natif), appelé par Claude Code dans les sessions
 ;   lancées par HAICtor (barre d'état, hooks) : installé avec le reste par la ligne [Files].
 
@@ -35,7 +35,7 @@
 #define AppExe "HAICtor.exe"
 #define AppGuid "{3A7ED961-E422-4D3A-8D6F-B98B3243C23E}"
 ; Ancien HAIC (versions 1.x), désinstallé par cet installeur : réglages et données gardés (%APPDATA%\HAIC,
-; %LOCALAPPDATA%\HAIC), démarrage avec Windows et icône du bureau repris.
+; %LOCALAPPDATA%\HAIC) et repris par HAICtor au premier démarrage, démarrage avec Windows et icône du bureau repris.
 #define OldAppGuid "{EF15AEF4-FA8D-47AD-9A26-C3CEC58AC972}"
 #define DotNetUrl "https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-x64.exe"
 #define DotNetSetup "windowsdesktop-runtime-10-win-x64.exe"

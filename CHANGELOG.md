@@ -9,6 +9,10 @@ Release.
 - Mot clé dans une session arrêtée : Claude Code est relancé (sans message), puis la dictée démarre dès qu'il est
   prêt. Sans session prête au bout d'une minute, le son d'échec retentit.
 - Bouton Reprendre sans message de reprise : la saisie n'est plus vidée si la session ne peut pas démarrer.
+- Plus aucune trace de l'ancien nom HAIC : données dans `%APPDATA%\HAICtor` et `%LOCALAPPDATA%\HAICtor`, journaux
+  `haictor-AAAAMMJJ.log`, signe de vie des demandes de session `haictor.vivant`, documents synchronisés sous
+  `haictor/`. Les anciens dossiers HAIC, leurs journaux, l'historique des sessions libres des groupes et les
+  documents `haic/` du dépôt de synchronisation sont repris automatiquement au premier démarrage.
 
 ## [2.2.6] - 2026-12-07
 
