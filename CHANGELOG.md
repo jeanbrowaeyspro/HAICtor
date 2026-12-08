@@ -4,7 +4,7 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 (livraison). Le workflow de publication refuse une étiquette sans rubrique et en reprend le texte comme notes de la
 Release.
 
-## [2.2.7] - 2026-12-07
+## [2.2.7] - 2026-12-08
 
 - Mot clé dans une session arrêtée : Claude Code est relancé (sans message), puis la dictée démarre dès qu'il est
   prêt. Sans session prête au bout d'une minute, le son d'échec retentit.
