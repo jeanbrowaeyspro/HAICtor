@@ -102,6 +102,8 @@ public static class FrenchCatalog
         ["RAM used by the session shown, terminal included"] = "RAM utilisée par la session affichée, terminal compris",
         ["Context {0}%"] = "Contexte {0} %",
         ["Claude Code could not be started: {0}"] = "Impossible de lancer Claude Code : {0}",
+        ["Mistral Vibe could not be started: {0}"] = "Impossible de lancer Mistral Vibe : {0}",
+        ["Mistral Vibe is not installed."] = "Mistral Vibe n'est pas installé.",
         ["\"{0}\" is already open in the Claude app or in another terminal. Close it there, then open it again here."] =
             "\"{0}\" est déjà ouverte dans l'application Claude ou dans un autre terminal. Fermez-la là-bas, puis rouvrez-la ici.",
         ["Unclassified"] = "Non classées",

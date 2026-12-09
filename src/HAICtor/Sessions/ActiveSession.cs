@@ -25,7 +25,7 @@ namespace HAICtor.Sessions;
 /// et le contrôle de terminal qui l'affiche, gardé en mémoire tant que la session tourne, avec ses choix
 /// (mode de permission, modèle, effort) et son contexte pour la barre de session.
 /// </summary>
-internal sealed class ActiveSession : ISessionConsole, IPermissionResponder, IDisposable
+internal sealed class ActiveSession : IRunningSession, ISessionConsole, IPermissionResponder
 {
     /// <summary>Durée après le lancement pendant laquelle le message de connexion est cherché dans le terminal.</summary>
     private static readonly TimeSpan LoginPromptWindow = TimeSpan.FromSeconds(20);

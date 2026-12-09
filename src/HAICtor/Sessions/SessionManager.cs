@@ -32,7 +32,7 @@ namespace HAICtor.Sessions;
 /// la mémoire de chaque session, fait suivre le thème au terminal. Une session qui ne tourne pas affiche son
 /// historique, et le premier message saisi la relance. <see cref="Dispose"/> arrête tous les processus.
 /// </summary>
-internal sealed class SessionManager : IDisposable
+internal sealed partial class SessionManager : IDisposable
 {
     private static readonly TimeSpan MemoryRefreshInterval = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan SleepCheckInterval = TimeSpan.FromMinutes(1);
@@ -163,8 +163,8 @@ internal sealed class SessionManager : IDisposable
 
     public ActiveSession? Find(Session session) => _active.GetValueOrDefault(session.Id);
 
-    /// <summary>Session affichée dans la zone centrale, si Claude Code y tourne.</summary>
-    public ActiveSession? ShownSession => _shown is null ? null : Find(_shown);
+    /// <summary>Session affichée dans la zone centrale, si son agent y tourne.</summary>
+    public IRunningSession? ShownSession => _shown is null ? null : FindRunning(_shown);
 
     /// <summary>La session affichée a changé, ou elle s'est arrêtée.</summary>
     public event EventHandler? ShownSessionChanged;
@@ -210,7 +210,7 @@ internal sealed class SessionManager : IDisposable
     /// </param>
     internal void Start(Session session, string? prompt, bool justStopped = false)
     {
-        if (Find(session) is { } running)
+        if (FindRunning(session) is { } running)
         {
             Show(session, running.View);
             return;
@@ -218,6 +218,11 @@ internal sealed class SessionManager : IDisposable
         // Historique en cours de déplacement : la session se lance une fois qu'il est arrivé.
         if (Moves.IsMoving(session))
             return;
+        if (session.Provider == SessionProvider.Mistral)
+        {
+            StartVibe(session, prompt);
+            return;
+        }
 
         using var timing = Log.Time("Lancement d'une session Claude");
         var info = _store.GetLaunchInfo(session);
@@ -550,14 +555,14 @@ internal sealed class SessionManager : IDisposable
     /// </summary>
     private bool Relaunch(Session session, string text)
     {
-        if (Find(session) is { } running)
+        if (FindRunning(session) is ISessionConsole running)
         {
             if (text.Length > 0)
                 running.SendTextAsync(text, submit: true).Forget();
             return true;
         }
         Start(session, text.Length > 0 ? text : null);
-        if (Find(session) is not null)
+        if (FindRunning(session) is not null)
             return true;
         // Démarrage refusé ou en échec : le message reste dans la saisie affichée ; sans message, elle n'est pas touchée.
         if (text.Length > 0 && _shown == session && _host.Content is SessionView view)
@@ -714,7 +719,7 @@ internal sealed class SessionManager : IDisposable
         info => CommandShell.DefaultSpec(info.WorkingDirectory, info.EnvironmentVariables);
 
     /// <summary>Une commande part vers le terminal de commandes d'une session : l'onglet "Terminal" doit s'afficher.</summary>
-    public event EventHandler<ActiveSession>? ShellRequested;
+    public event EventHandler<ActiveSession?>? ShellRequested;
 
     /// <summary>Déplacement des fichiers .jsonl ; réglable par les tests (délais d'attente).</summary>
     internal TranscriptMover Mover { get; init; } = new();
@@ -840,6 +845,8 @@ internal sealed class SessionManager : IDisposable
     {
         if (DisplayedSession is { } active)
             RefreshState(active);
+        else if (DisplayedVibe is { } vibe)
+            RefreshVibeState(vibe);
     }
 
     /// <summary>
@@ -866,7 +873,8 @@ internal sealed class SessionManager : IDisposable
     {
         var now = DateTimeOffset.Now;
         return _active.Values.Where(a => a.Activity.IsWorkingAt(now) || a.Activity.RunningSubagents > 0)
-            .Select(a => a.Session).ToList();
+            .Select(a => a.Session)
+            .Concat(_vibe.Values.Where(v => v.Agent.IsRunning).Select(v => v.Session)).ToList();
     }
 
     /// <summary>
@@ -874,7 +882,8 @@ internal sealed class SessionManager : IDisposable
     /// moins de <see cref="ChatViewModel.TypingIdleDelay"/>. Retient une mise à jour en attente.
     /// </summary>
     public bool IsTyping() =>
-        _active.Values.Any(active => active.Chat.IsTyping) || _history?.Chat.IsTyping == true;
+        _active.Values.Any(active => active.Chat.IsTyping) || _vibe.Values.Any(vibe => vibe.Chat.IsTyping)
+        || _history?.Chat.IsTyping == true;
 
     /// <summary>
     /// Redémarrage pour une mise à jour : les sessions qui attendent une réponse (question, autorisation) sont notées
@@ -957,6 +966,8 @@ internal sealed class SessionManager : IDisposable
     {
         if (Find(session) is { } active)
             End(active);
+        else if (FindVibe(session) is { } vibe)
+            EndVibe(vibe);
     }
 
     /// <summary>Fermeture de l'application : toutes les sessions sont arrêtées, aucun processus ne reste.</summary>
@@ -986,6 +997,12 @@ internal sealed class SessionManager : IDisposable
             _store.SetState(active.Session, SessionState.Ended);
         }
         _active.Clear();
+        foreach (var vibe in _vibe.Values)
+        {
+            vibe.Dispose();
+            _store.SetState(vibe.Session, SessionState.Ended);
+        }
+        _vibe.Clear();
         Bar.Dispose();
     }
 
@@ -994,8 +1011,11 @@ internal sealed class SessionManager : IDisposable
     private void OnSessionSelected(object? sender, Session session)
     {
         // Le chat (et le terminal) d'une session qui vient de s'arrêter reste affiché tant qu'elle est sélectionnée.
-        if (Find(session) is { } active)
-            Show(session, active.View);
+        if (FindRunning(session) is { } running)
+            Show(session, running.View);
+        // Session Mistral : son historique n'est lisible qu'à travers Vibe, qui le rejoue à la reprise.
+        else if (_shown != session && session.Provider == SessionProvider.Mistral)
+            Start(session);
         else if (_shown != session)
             ShowHistory(session);
     }
@@ -1041,7 +1061,7 @@ internal sealed class SessionManager : IDisposable
         _summarizer?.Cancel(active.Session.Id);
         active.Chat.End(text => Relaunch(active.Session, text));
         active.Dispose();
-        if (_active.Count == 0)
+        if (_active.Count == 0 && _vibe.Count == 0)
         {
             _memoryTimer.Stop();
             _sleepTimer.Stop();
@@ -1113,11 +1133,13 @@ internal sealed class SessionManager : IDisposable
     private void UpdateBar()
     {
         var active = DisplayedSession;
-        if (active is not null || _host.Content is not SessionView)
+        var vibe = DisplayedVibe;
+        // Session Mistral arrêtée : la barre de Claude ne la concerne pas.
+        if (active is not null || vibe is not null || _host.Content is not SessionView || _shown?.Provider == SessionProvider.Mistral)
             _stopped = null;
         else
             _stopped ??= StoppedControls(_shown!);
-        Bar.Current = active?.Controls ?? _stopped;
+        Bar.Current = active?.Controls ?? vibe?.Controls ?? _stopped;
         Bar.Chat = active?.Chat;
     }
 
@@ -1136,6 +1158,8 @@ internal sealed class SessionManager : IDisposable
             if (active.Activity.State != active.Session.State)
                 RefreshState(active);
         }
+        foreach (var vibe in _vibe.Values)
+            _sidebar.UpdateSessionMemory(vibe.Session, vibe.MemoryBytes);
     }
 
     /// <summary>Inactivité après laquelle une session non affichée est mise en veille, null pour jamais.</summary>
@@ -1227,6 +1251,8 @@ internal sealed class SessionManager : IDisposable
             active.Terminal.Palette = palette;
             active.Shell.Palette = palette;
         }
+        foreach (var vibe in _vibe.Values)
+            vibe.Shell.Palette = palette;
         if (_host.Content is SessionView { Terminal: { } shown })
             shown.Palette = palette;
     }

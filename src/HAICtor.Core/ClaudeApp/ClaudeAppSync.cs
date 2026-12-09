@@ -361,7 +361,8 @@ public sealed class ClaudeAppSync
         foreach (var session in _store.Sessions.ToList())
         {
             // Déjà liée : jamais réinscrite, même si elle a été supprimée dans l'application.
-            if (session.NeverStarted || session.AppSessionId is not null || inApp.Contains(session.ClaudeSessionId))
+            if (session.NeverStarted || session.Provider != SessionProvider.Claude || session.AppSessionId is not null
+                || inApp.Contains(session.ClaudeSessionId))
                 continue;
             var environment = _store.Workspace.FindEnvironment(session.EnvironmentId, out var project);
             if (environment is null || project is null || !UsesDefaultConfig(environment))
