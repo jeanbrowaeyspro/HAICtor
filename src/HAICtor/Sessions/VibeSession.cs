@@ -76,10 +76,16 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
         Files = new Core.Preview.FilesViewModel(workingDirectory, ShellLauncher.Open);
         Chat = new ChatViewModel(this, this, pastedImages) { HasTerminal = false };
         Chat.Input.Controls = Controls;
+        Chat.Input.SetProject(workingDirectory, TranscriptLocator.ConfigDirectory());
+        Chat.Input.AgentCommands = [];
         View = new SessionView(Chat, null, RunInShellAsync);
         Agent.Changed += (_, _) => OnAgentChanged();
         Agent.OptionsChanged += (_, _) => OnOptionsChanged();
         Agent.Transcript.UsageChanged += (_, _) => Controls.ContextPercent = Agent.Transcript.Usage?.ContextPercent;
+        Agent.Transcript.CommandsChanged += (_, _) => Chat.Input.AgentCommands = Agent.Transcript.Commands
+            .Select(command => new Core.Chat.Input.CompletionItem("/" + command.Name, command.Description,
+                command.Name.Contains(':') ? Core.Chat.Input.CompletionKind.Skill : Core.Chat.Input.CompletionKind.Command))
+            .ToList();
     }
 
     public Session Session { get; }

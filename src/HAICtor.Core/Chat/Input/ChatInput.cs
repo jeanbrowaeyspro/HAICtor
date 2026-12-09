@@ -76,6 +76,12 @@ public sealed class ChatInput
     /// <summary>Dossier de config de Claude Code de la session.</summary>
     public string ConfigDirectory => _configDirectory;
 
+    /// <summary>
+    /// Commandes et skills annoncés par l'agent de la session (Mistral Vibe), proposés à la place de ceux de Claude Code ;
+    /// null pour une session Claude.
+    /// </summary>
+    public IReadOnlyList<CompletionItem>? AgentCommands { get; set; }
+
     /// <summary>Dossier de travail de la session et dossier de config de Claude Code, d'où viennent les listes.</summary>
     public void SetProject(string workingDirectory, string configDirectory)
     {
@@ -175,6 +181,7 @@ public sealed class ChatInput
 
     private Task<IReadOnlyList<CompletionItem>> ItemsAsync(TriggerKind kind) => kind switch
     {
+        TriggerKind.Command when AgentCommands is { } agent => Task.FromResult(agent),
         TriggerKind.Command => _commands.GetAsync(_configDirectory, _project),
         TriggerKind.Mention when _project is not null => _files.GetAsync(_project),
         TriggerKind.History => Task.FromResult<IReadOnlyList<CompletionItem>>(History.Distinct()
