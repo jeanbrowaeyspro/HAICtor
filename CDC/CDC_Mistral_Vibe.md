@@ -25,8 +25,18 @@ Ouvrir dans HAICtor des sessions Mistral Vibe à côté des sessions Claude Code
 - Sans connexion : `session/new` refusé, "Sign in to Mistral to continue." (code -32000).
 - Un tour : `agent_thought_chunk` (réflexion), `agent_message_chunk` (réponse), `tool_call` / `tool_call_update` (commande, type execute / edit, statut, diff du fichier), `usage_update` (jetons, fenêtre 400 000, débit, durée), `session_info_update` (titre), `available_commands_update` (commandes et skills).
 - Fin de tour : `stopReason` et usage (76 507 jetons dont 37 376 en cache pour un tour simple).
-- Aucune `session/request_permission` en mode par défaut (modifications acceptées d'office) : à essayer en mode "demander".
+- Aucune `session/request_permission` en mode par défaut (modifications acceptées d'office).
 - Sessions enregistrées par Vibe sous `~\.vibe\logs\session`, listées par `session/list` (identifiant, dossier, titre, date).
+- Réponse de `session/new` : modes (`modes.availableModes`) et options (`configOptions`) : mode, modèle (seul Mistral Large 4 sur ce compte), réflexion (low, medium, high) ; `_meta.workspace_trust` (dossier non approuvé).
+
+## Essais du 2026-12-09, avant implémentation
+
+- Mode "ask" (`session/set_config_option`, configId "mode") : une `session/request_permission` par commande, avec `toolCall.toolCallId` seul (le détail est dans le `tool_call` reçu juste avant) et quatre options : `allow_once`, `allow_always` (reste de la session, cette commande exacte), `allow_always_permanent` (toujours), `reject_once`. Le motif concerné est dans `_meta.required_permissions` (ex. "redirection").
+- Modes de Vibe : ask, accept-edits, auto-approve, et smart-approve selon la session (absent de la première, présent ensuite). Aucun mode plan. Piège : `session/set_mode` avec un mode inconnu répond sans erreur et ne change rien.
+- Piège : à la mise en mode "ask", une `config_option_update` annonçant "auto-approve" arrive avant la réponse. Seule la réponse à `set_config_option` fait foi.
+- Image et fichier joints (blocs `image` en base64 et `resource` avec texte) : transmis, le modèle les voit (code du fichier lu exactement, image vue mais couleur mal reconnue sur un carré de 16 pixels : limite du modèle, pas de la transmission).
+- Quota du compte : aucune méthode ACP (`account/*`, `usage` non implémentées ; `_auth/status` donne seulement l'état de connexion). La commande `/usage` envoyée comme prompt répond tout de suite, sans appel au modèle ni jeton, par un texte "Vibe plan: 0% used, resets on 1 Jan 2027.", et n'est pas gardée dans l'historique de la session.
+- Reprise (`session/load` dans un nouveau processus) : historique rejoué en `user_message_chunk` (texte, image, fichier), `agent_thought_chunk`, `tool_call` complet (commande, sortie, statut), `agent_message_chunk`, `usage_update`, puis modes et options courants. Mode "ask" conservé.
 
 ## Lancement et cycle d'une session
 
@@ -65,10 +75,12 @@ Ouvrir dans HAICtor des sessions Mistral Vibe à côté des sessions Claude Code
 |---|---|
 | Manuel | ask |
 | Modifications acceptées | accept-edits |
-| Auto | smart-approve |
-| Plan | caché si Vibe n'a pas de mode équivalent (à vérifier par `session/set_mode`) |
+| Auto | smart-approve, caché quand Vibe ne le propose pas |
+| Plan | caché (aucun équivalent dans Vibe) |
 
 - "auto-approve" de Vibe n'est pas proposé.
+- HAICtor n'envoie que des modes présents dans la liste de Vibe et règle le mode à chaque ouverture ou reprise, l'état affiché venant de la réponse de Vibe.
+- Les deux "toujours" de Vibe (reste de la session, permanent) sont proposés tous les deux.
 - Mode par défaut : le même réglage que pour les nouvelles sessions Claude.
 - Demandes d'autorisation (`session/request_permission`) affichées dans le fil comme celles de Claude (autoriser une fois, toujours, refuser).
 
@@ -77,7 +89,7 @@ Ouvrir dans HAICtor des sessions Mistral Vibe à côté des sessions Claude Code
 - Modèle et niveau de réflexion choisis dans la barre de session, comme pour Claude, avec la liste fournie par Vibe (`session/set_config_option`).
 - Compactage : celui de Vibe (seuil automatique, `/compact`). Pas de bascule propre à HAICtor. Le résumé s'affiche dans le fil, l'historique reste à l'écran.
 - Session : jetons et occupation de la fenêtre de contexte depuis `usage_update`.
-- Compte : quota Mistral affiché dans les jauges, à côté de celles de Claude. Moyen de lecture à trouver (extensions ACP `account/*`, commande `/usage` en ACP) : essai à faire avant l'implémentation.
+- Compte : quota Mistral affiché dans les jauges, à côté de celles de Claude. Lu par la commande `/usage` envoyée à Vibe à la fin de chaque tour d'une session Mistral (pas de jeton consommé, rien dans l'historique). Le texte "Vibe plan: N% used, resets on <date>." est analysé : s'il change de forme, la jauge passe en "inconnu" sans erreur.
 
 ## Fonctions sans équivalent Vibe
 
@@ -112,14 +124,6 @@ Ouvrir dans HAICtor des sessions Mistral Vibe à côté des sessions Claude Code
 - Jauges : jetons de session et quota du compte Mistral dès la première version (Jean, 2026-12-09).
 - Modèle et niveau de réflexion dans la barre de session (Jean, 2026-12-09).
 - Compactage laissé à Vibe, sans bascule HAICtor (Jean, 2026-12-09).
-
-### Essais à faire avant l'implémentation
-
-- Mode "ask" : forme réelle de `session/request_permission`.
-- `session/set_mode` : liste des modes de Vibe, existence d'un mode plan.
-- Lecture du quota du compte Mistral.
-- `session/load` : rejeu de l'historique (réflexion et étapes comprises).
-- Joindre une image et un fichier.
 
 ### Questions ouvertes
 
