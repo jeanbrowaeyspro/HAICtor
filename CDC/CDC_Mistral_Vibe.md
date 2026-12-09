@@ -43,7 +43,18 @@ Ouvrir dans HAICtor des sessions Mistral Vibe à côté des sessions Claude Code
 
 ## Autorisations et modes
 
-(à rédiger)
+- Même sélecteur de mode que pour Claude (`PermissionMode`), avec cette correspondance :
+
+| HAICtor | Vibe |
+|---|---|
+| Manuel | ask |
+| Modifications acceptées | accept-edits |
+| Auto | smart-approve |
+| Plan | caché si Vibe n'a pas de mode équivalent (à vérifier par `session/set_mode`) |
+
+- "auto-approve" de Vibe n'est pas proposé.
+- Mode par défaut : le même réglage que pour les nouvelles sessions Claude.
+- Demandes d'autorisation (`session/request_permission`) affichées dans le fil comme celles de Claude (autoriser une fois, toujours, refuser).
 
 ## Compte, jetons et jauges
 
@@ -70,14 +81,14 @@ Ouvrir dans HAICtor des sessions Mistral Vibe à côté des sessions Claude Code
 - Fournisseur choisi à chaque session (Claude par défaut), pas par projet ni par environnement : un projet peut mêler les deux (Jean, 2026-12-09).
 - Première version : fil de base, autorisations, images et fichiers, commandes et skills. Dictée et annonce vocales plus tard (Jean, 2026-12-09).
 - Sessions Vibe créées hors HAICtor reprises dans l'arborescence comme celles de l'application Claude, par `session/list` (Jean, 2026-12-09).
+- Modes : même sélecteur que Claude, correspondance Manuel / ask, Modifications acceptées / accept-edits, Auto / smart-approve, Plan caché sans équivalent, auto-approve non proposé (Jean, 2026-12-09).
 
 ### Questions ouvertes
 
 Priorité moyenne :
-1. Mode d'approbation par défaut des sessions Vibe et correspondance avec les modes de permission de Claude.
-2. Connexion au compte Mistral : déclenchée depuis HAICtor (connexion par navigateur via ACP) ou laissée à `vibe --setup` ?
-3. Jauges : afficher la consommation Mistral (jetons de session seulement, ou quota du compte s'il est lisible) ?
+1. Connexion au compte Mistral : déclenchée depuis HAICtor (connexion par navigateur via ACP) ou laissée à `vibe --setup` ?
+2. Jauges : afficher la consommation Mistral (jetons de session seulement, ou quota du compte s'il est lisible) ?
 
 Priorité basse :
-4. Modèle et niveau de réflexion Vibe choisis dans la barre de session comme pour Claude ?
-5. Compactage : celui de Vibe (`/compact`, seuil automatique) suffit-il, sans la bascule de HAICtor ?
+3. Modèle et niveau de réflexion Vibe choisis dans la barre de session comme pour Claude ?
+4. Compactage : celui de Vibe (`/compact`, seuil automatique) suffit-il, sans la bascule de HAICtor ?
