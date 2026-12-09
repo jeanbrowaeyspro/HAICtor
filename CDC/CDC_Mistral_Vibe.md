@@ -1,0 +1,80 @@
+# Cahier des charges : sessions Mistral Vibe dans HAICtor
+
+## Objet
+
+Ouvrir dans HAICtor des sessions Mistral Vibe à côté des sessions Claude Code : même arborescence, même fil de chat, mêmes réglages de session quand ils ont un équivalent. Première brique de la "couche fournisseur" prévue par le cahier des charges général (nom neutre vis-à-vis des fournisseurs).
+
+## Principes retenus
+
+- Pilotage de Vibe par ACP (Agent Client Protocol) : `vibe-acp` en sous-processus, JSON-RPC sur stdin / stdout, sans terminal ni lecture d'écran (Jean, 2026-12-09).
+- Claude Code reste piloté comme aujourd'hui (ConPTY, .jsonl, hooks) : rien ne change pour les sessions Claude.
+- HAICtor ne modifie pas le poste : Vibe est installé et connecté par l'utilisateur (`uv tool install mistral-vibe`, `vibe --setup`), HAICtor le détecte.
+
+## Existant
+
+- Lancement d'une session : `ClaudeCommandBuilder` (HAICtor.Terminal/Claude), processus dans `PseudoConsoleSession` (HAICtor.Terminal/Processes).
+- Fil : `ChatViewModel.Apply(TranscriptEntry[])` alimenté par `TranscriptMonitor` (lecture du .jsonl), `ChatViewModel.ApplyRelay` pour les hooks et les autorisations (relais `HAICtor.Relay`).
+- Saisie : `ChatViewModel.SendAsync` écrit dans le terminal (`ITerminalConnection.Write`).
+- Modèle : `Session.ClaudeSessionId`, `EarlierClaudeSessionIds`, `AppSessionId` (application Claude), `LaunchOptions`.
+- Comptes et jauges : `ClaudeAuth`, `AccountUsagePoller` (propres à Claude).
+- 190 fichiers sur 632 de `src` citent Claude : la séparation se fera par interfaces au fil des besoins, pas par un renommage global.
+
+## Essai ACP du 2026-12-09 (Vibe 3.2.2)
+
+- `initialize` : sessions chargeables, liste, suppression, duplication, reprise, fermeture ; images acceptées ; MCP en HTTP seulement ; connexion "browser-auth" (Mistral AI Studio), déconnexion.
+- Sans connexion : `session/new` refusé, "Sign in to Mistral to continue." (code -32000).
+- Un tour : `agent_thought_chunk` (réflexion), `agent_message_chunk` (réponse), `tool_call` / `tool_call_update` (commande, type execute / edit, statut, diff du fichier), `usage_update` (jetons, fenêtre 400 000, débit, durée), `session_info_update` (titre), `available_commands_update` (commandes et skills).
+- Fin de tour : `stopReason` et usage (76 507 jetons dont 37 376 en cache pour un tour simple).
+- Aucune `session/request_permission` en mode par défaut (modifications acceptées d'office) : à essayer en mode "demander".
+- Sessions enregistrées par Vibe sous `~\.vibe\logs\session`, listées par `session/list` (identifiant, dossier, titre, date).
+
+## Lancement et cycle d'une session
+
+(à rédiger)
+
+## Fil de chat
+
+(à rédiger)
+
+## Autorisations et modes
+
+(à rédiger)
+
+## Compte, jetons et jauges
+
+(à rédiger)
+
+## Fonctions sans équivalent Vibe
+
+(à rédiger)
+
+## Risques
+
+- Vibe évolue vite (3.0 à 3.2.2 en deux mois) : les messages ACP hors spécification (`_meta`, extensions) peuvent changer.
+- Windows n'est pas la plateforme principale de Vibe.
+
+## Modifications prévues
+
+(à rédiger)
+
+## Décisions et questions ouvertes
+
+### Décisions prises
+
+- Pilotage par ACP plutôt que par terminal ou API directe : fil structuré, conforme à la règle "pas de lecture d'écran" (Jean, 2026-12-09).
+
+### Questions ouvertes
+
+Priorité haute :
+1. Choix du fournisseur : à la création de chaque session, par projet, ou par environnement ?
+2. Périmètre de la première version : quelles fonctions de la session Claude doivent exister pour Vibe dès le départ ?
+3. Sessions Vibe créées hors HAICtor (terminal, application Vibe) : les reprendre dans l'arborescence comme celles de l'application Claude ?
+
+Priorité moyenne :
+4. Mode d'approbation par défaut des sessions Vibe et correspondance avec les modes de permission de Claude.
+5. Connexion au compte Mistral : déclenchée depuis HAICtor (connexion par navigateur via ACP) ou laissée à `vibe --setup` ?
+6. Jauges : afficher la consommation Mistral (jetons de session seulement, ou quota du compte s'il est lisible) ?
+
+Priorité basse :
+7. Modèle et niveau de réflexion Vibe choisis dans la barre de session comme pour Claude ?
+8. Compactage : celui de Vibe (`/compact`, seuil automatique) suffit-il, sans la bascule de HAICtor ?
