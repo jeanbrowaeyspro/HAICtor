@@ -1,0 +1,385 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Threading.Channels;
+using HAICtor.Core.Providers.Acp;
+using HAICtor.Core.Providers.Vibe;
+using HAICtor.Core.Sessions;
+using HAICtor.Core.Transcripts;
+
+namespace HAICtor.Tests;
+
+/// <summary>
+/// Client ACP (Mistral Vibe) : liaison JSON-RPC avec un faux agent, conversion des session/update en éléments du fil
+/// (messages relevés lors des essais avec Vibe 3.2.2), modes d'approbation, quota lu dans /usage.
+/// </summary>
+public class AcpTests
+{
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
+
+    [Fact]
+    public async Task Request_gets_its_result_and_errors_become_exceptions()
+    {
+        using var agent = new FakeAgent();
+        agent.Answer("initialize", _ => new JsonObject { ["protocolVersion"] = 1, ["authMethods"] = new JsonArray(new JsonObject { ["id"] = "browser-auth" }) });
+        agent.Fail("session/new", -32000, "Sign in to Mistral to continue.");
+        using var client = agent.Client();
+
+        await client.InitializeAsync("HAICtor", "1.0").WaitAsync(Timeout);
+        var error = await Assert.ThrowsAsync<AcpException>(() => client.NewSessionAsync("C:\\Projet").WaitAsync(Timeout));
+
+        Assert.Equal(["browser-auth"], client.AuthMethods);
+        Assert.Equal(AcpClient.AuthRequiredCode, error.Code);
+        Assert.Equal("Sign in to Mistral to continue.", error.Message);
+    }
+
+    [Fact]
+    public async Task New_session_reads_modes_model_and_thinking()
+    {
+        using var agent = new FakeAgent();
+        agent.Answer("session/new", _ => JsonNode.Parse(NewSessionResult));
+        using var client = agent.Client();
+
+        var session = await client.NewSessionAsync("C:\\Projet").WaitAsync(Timeout);
+
+        Assert.Equal("addced4d", session.SessionId);
+        Assert.Equal("accept-edits", session.Option("mode")!.Current);
+        Assert.Equal(["ask", "accept-edits", "auto-approve"], session.Option("mode")!.Choices.Select(choice => choice.Value));
+        Assert.Equal("Mistral Large 4", session.Option("model")!.Choices.Single().Name);
+        Assert.Equal("thought_level", session.Option("thinking")!.Category);
+        var sent = agent.Received("session/new");
+        Assert.Equal("C:\\Projet", sent["cwd"]!.GetValue<string>());
+        Assert.Empty(sent["mcpServers"]!.AsArray());
+    }
+
+    [Fact]
+    public async Task Permission_request_is_answered_with_the_chosen_option_or_cancelled()
+    {
+        using var agent = new FakeAgent();
+        using var client = agent.Client();
+        AcpPermissionRequest? asked = null;
+        client.PermissionHandler = request =>
+        {
+            asked = request;
+            return Task.FromResult<string?>(request.Options.First(option => option.Kind == "allow_once").OptionId);
+        };
+
+        var answer = await agent.AskAsync("session/request_permission", JsonNode.Parse(PermissionRequest)).WaitAsync(Timeout);
+        client.PermissionHandler = _ => Task.FromResult<string?>(null);
+        var cancelled = await agent.AskAsync("session/request_permission", JsonNode.Parse(PermissionRequest)).WaitAsync(Timeout);
+
+        Assert.Equal("effect-9ba7", asked!.ToolCallId);
+        Assert.Equal(["allow_once", "allow_always", "allow_always_permanent", "reject_once"], asked.Options.Select(option => option.OptionId));
+        Assert.Equal("selected", answer["result"]!["outcome"]!["outcome"]!.GetValue<string>());
+        Assert.Equal("allow_once", answer["result"]!["outcome"]!["optionId"]!.GetValue<string>());
+        Assert.Equal("cancelled", cancelled["result"]!["outcome"]!["outcome"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Unknown_agent_request_gets_method_not_found()
+    {
+        using var agent = new FakeAgent();
+        using var client = agent.Client();
+
+        var answer = await agent.AskAsync("fs/read_text_file", new JsonObject()).WaitAsync(Timeout);
+
+        Assert.Equal(-32601, answer["error"]!["code"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task Pending_request_fails_when_the_agent_stops()
+    {
+        using var agent = new FakeAgent();
+        using var client = agent.Client();
+
+        var prompt = client.PromptAsync("s1", [new AcpTextPart("Bonjour")]);
+        agent.Stop();
+
+        await Assert.ThrowsAsync<IOException>(() => prompt.WaitAsync(Timeout));
+    }
+
+    [Fact]
+    public async Task Prompt_sends_text_image_and_file()
+    {
+        using var agent = new FakeAgent();
+        agent.Answer("session/prompt", _ => new JsonObject { ["stopReason"] = "end_turn" });
+        using var client = agent.Client();
+
+        var stop = await client.PromptAsync("s1", [new AcpTextPart("Regarde"), new AcpImagePart("image/png", [1, 2, 3]),
+            new AcpFilePart("C:\\essai\\joint.txt", "Code : 42")]).WaitAsync(Timeout);
+
+        Assert.Equal("end_turn", stop);
+        var prompt = agent.Received("session/prompt")["prompt"]!.AsArray();
+        Assert.Equal(["text", "image", "resource"], prompt.Select(part => part!["type"]!.GetValue<string>()));
+        Assert.Equal("AQID", prompt[1]!["data"]!.GetValue<string>());
+        Assert.Equal("file:///C:/essai/joint.txt", prompt[2]!["resource"]!["uri"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Chunks_of_one_message_make_one_entry()
+    {
+        var transcript = new AcpTranscript();
+        transcript.AddPrompt("Liste les fichiers");
+        transcript.Apply(Update("""{"sessionUpdate":"agent_thought_chunk","messageId":"r1","content":{"type":"text","text":"The user "}}"""));
+        transcript.Apply(Update("""{"sessionUpdate":"agent_thought_chunk","messageId":"r1","content":{"type":"text","text":"wants a list."}}"""));
+        transcript.Apply(Update("""{"sessionUpdate":"agent_message_chunk","messageId":"a1","content":{"type":"text","text":"Le dossier "}}"""));
+        transcript.Apply(Update("""{"sessionUpdate":"agent_message_chunk","messageId":"a1","content":{"type":"text","text":"est vide."}}"""));
+
+        var before = transcript.TakeReady();
+        transcript.Flush();
+        var after = transcript.TakeReady();
+
+        Assert.Equal([TranscriptEntryKind.Prompt, TranscriptEntryKind.Thinking], before.Select(entry => entry.Kind));
+        Assert.Equal("The user wants a list.", before[1].Text);
+        Assert.Equal(TranscriptEntryKind.Text, Assert.Single(after).Kind);
+        Assert.Equal("Le dossier est vide.", after[0].Text);
+    }
+
+    [Fact]
+    public void Shell_call_becomes_a_Bash_step_with_its_result()
+    {
+        var transcript = new AcpTranscript();
+        transcript.Apply(Update(ShellCall));
+        transcript.Apply(Update(ShellDone));
+
+        var entries = transcript.TakeReady();
+
+        Assert.Equal([TranscriptEntryKind.ToolUse, TranscriptEntryKind.ToolResult], entries.Select(entry => entry.Kind));
+        Assert.Equal("Bash", entries[0].Title);
+        Assert.Equal("ls -la", entries[0].Summary);
+        Assert.Equal("effect-ac89", entries[1].ToolUseId);
+        Assert.Equal("bonjour.txt\n", entries[1].Text);
+    }
+
+    [Fact]
+    public void Write_call_becomes_a_Write_step_on_its_file()
+    {
+        var transcript = new AcpTranscript();
+        transcript.Apply(Update(WriteCall));
+
+        var call = transcript.TakeReady()[0];
+
+        Assert.Equal("Write", call.Title);
+        Assert.Equal("C:\\travail\\bonjour.txt", JsonNode.Parse(call.Input!)!["file_path"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Failed_call_gives_an_error_once()
+    {
+        var transcript = new AcpTranscript();
+        transcript.Apply(Update(ShellCall));
+        var failed = ShellDone.Replace("\"completed\"", "\"failed\"");
+        transcript.Apply(Update(failed));
+        transcript.Apply(Update(failed));
+
+        var entries = transcript.TakeReady();
+
+        Assert.Equal([TranscriptEntryKind.ToolUse, TranscriptEntryKind.ToolError], entries.Select(entry => entry.Kind));
+    }
+
+    [Fact]
+    public void Replayed_prompt_shows_attachments()
+    {
+        var transcript = new AcpTranscript();
+        transcript.Apply(Update("""{"sessionUpdate":"user_message_chunk","messageId":"u1","content":{"type":"text","text":"Quelle couleur ?"}}"""));
+        transcript.Apply(Update("""{"sessionUpdate":"user_message_chunk","messageId":"u1","content":{"type":"image","mimeType":"image/png","data":"AQID"}}"""));
+        transcript.Flush();
+
+        var prompt = Assert.Single(transcript.TakeReady());
+
+        Assert.Equal(TranscriptEntryKind.Prompt, prompt.Kind);
+        Assert.Equal("Quelle couleur ?\n[image]", prompt.Text);
+    }
+
+    [Fact]
+    public void Usage_title_and_commands_are_kept()
+    {
+        var transcript = new AcpTranscript();
+        var changes = 0;
+        transcript.UsageChanged += (_, _) => changes++;
+        transcript.Apply(Update("""{"sessionUpdate":"usage_update","used":38392,"size":400000,"_meta":{"totalTokens":76507}}"""));
+        transcript.Apply(Update("""{"sessionUpdate":"usage_update","used":38392,"size":400000,"_meta":{"totalTokens":76507}}"""));
+        transcript.Apply(Update("""{"sessionUpdate":"session_info_update","title":"Liste les fichiers"}"""));
+        transcript.Apply(Update("""{"sessionUpdate":"available_commands_update","availableCommands":[{"name":"compact","description":"Compact"},{"name":"archiveur:archiveur-projet","description":"Skill"}]}"""));
+
+        Assert.Equal(1, changes);
+        Assert.Equal(76507, transcript.Usage!.TotalTokens);
+        Assert.Equal(9.598, transcript.Usage.ContextPercent!.Value, 3);
+        Assert.Equal("Liste les fichiers", transcript.Title);
+        Assert.Equal(["compact", "archiveur:archiveur-projet"], transcript.Commands.Select(command => command.Name));
+    }
+
+    [Theory]
+    [InlineData(PermissionMode.Manual, "ask")]
+    [InlineData(PermissionMode.AcceptEdits, "accept-edits")]
+    [InlineData(PermissionMode.Auto, "smart-approve")]
+    public void Modes_map_to_Vibe(PermissionMode mode, string vibe)
+    {
+        Assert.Equal(vibe, VibeModes.ToVibe(mode));
+        Assert.Equal(mode, VibeModes.FromVibe(vibe));
+    }
+
+    [Fact]
+    public void Plan_and_auto_approve_have_no_equivalent()
+    {
+        Assert.Null(VibeModes.ToVibe(PermissionMode.Plan));
+        Assert.Null(VibeModes.FromVibe("auto-approve"));
+        Assert.Equal([PermissionMode.Manual, PermissionMode.AcceptEdits], VibeModes.Offered(["ask", "accept-edits", "auto-approve"]));
+    }
+
+    [Fact]
+    public void Mode_not_offered_falls_back_to_ask()
+    {
+        Assert.Equal("ask", VibeModes.Choose(PermissionMode.Auto, ["ask", "accept-edits", "auto-approve"]));
+        Assert.Equal("ask", VibeModes.Choose(PermissionMode.Plan, ["ask", "accept-edits"]));
+        Assert.Equal("accept-edits", VibeModes.Choose(PermissionMode.AcceptEdits, ["ask", "accept-edits"]));
+        Assert.Null(VibeModes.Choose(PermissionMode.Manual, []));
+    }
+
+    [Fact]
+    public void Plan_usage_is_read_from_the_usage_command()
+    {
+        var usage = VibePlanUsage.TryParse("Vibe plan: 12.5% used, resets on 1 Jan 2027.");
+
+        Assert.Equal(12.5, usage!.Percent);
+        Assert.Equal(new DateOnly(2027, 1, 1), usage.ResetsOn);
+        Assert.Equal(0, VibePlanUsage.TryParse("Vibe plan: 0% used")!.Percent);
+        Assert.Null(VibePlanUsage.TryParse("Unknown command: /usage"));
+    }
+
+    private static JsonElement Update(string update) =>
+        JsonDocument.Parse($$"""{"sessionId":"s1","update":{{update}}}""").RootElement.Clone();
+
+    private const string NewSessionResult = """
+        {"sessionId":"addced4d","modes":{"currentModeId":"accept-edits"},"configOptions":[
+        {"currentValue":"accept-edits","options":[{"value":"ask","name":"Ask"},{"value":"accept-edits","name":"Accept Edits"},{"value":"auto-approve","name":"Auto Approve"}],"id":"mode","name":"Session Mode","category":"mode","type":"select"},
+        {"currentValue":"mistral-large-4-0","options":[{"value":"mistral-large-4-0","name":"Mistral Large 4","_meta":{"thinking_levels":["low","medium","high"]}}],"id":"model","name":"Model","category":"model","type":"select"},
+        {"currentValue":"high","options":[{"value":"low","name":"Low"},{"value":"medium","name":"Medium"},{"value":"high","name":"High"}],"id":"thinking","name":"Thinking","category":"thought_level","type":"select"}]}
+        """;
+
+    private const string PermissionRequest = """
+        {"sessionId":"s1","toolCall":{"toolCallId":"effect-9ba7"},"options":[
+        {"optionId":"allow_once","name":"Allow once","kind":"allow_once"},
+        {"optionId":"allow_always","name":"Allow for remainder of this session (this exact command)","kind":"allow_always"},
+        {"optionId":"allow_always_permanent","name":"Always allow (this exact command)","kind":"allow_always"},
+        {"optionId":"reject_once","name":"Deny","kind":"reject_once"}]}
+        """;
+
+    private const string ShellCall = """{"toolCallId":"effect-ac89","title":"bash: ls -la","kind":"execute","status":"in_progress","rawInput":{"command":"ls -la"},"_meta":{"tool_name":"bash","effect_kind":"shell"},"sessionUpdate":"tool_call"}""";
+
+    private const string ShellDone = """{"toolCallId":"effect-ac89","kind":"execute","status":"completed","content":[{"content":{"text":"bonjour.txt\n","type":"text"},"type":"content"}],"_meta":{"tool_name":"bash"},"sessionUpdate":"tool_call_update"}""";
+
+    private const string WriteCall = """{"toolCallId":"effect-46af","title":"Writing bonjour.txt","kind":"edit","status":"in_progress","content":[{"path":"C:\\travail\\bonjour.txt","newText":"bonjour","type":"diff"}],"rawInput":{"filePath":"C:\\travail\\bonjour.txt","content":"bonjour"},"_meta":{"tool_name":"write_file","effect_kind":"file_write"},"sessionUpdate":"tool_call"}""";
+
+    /// <summary>
+    /// Faux agent ACP : lit les messages du client, répond aux méthodes préparées (les autres restent sans réponse),
+    /// et peut envoyer ses propres requêtes.
+    /// </summary>
+    private sealed class FakeAgent : IDisposable
+    {
+        private readonly Channel<string> _toClient = Channel.CreateUnbounded<string>();
+        private readonly Channel<string> _fromClient = Channel.CreateUnbounded<string>();
+        private readonly Dictionary<string, Func<JsonNode?, JsonNode?>> _answers = [];
+        private readonly Dictionary<string, (int Code, string Message)> _failures = [];
+        private readonly Dictionary<string, JsonNode> _received = [];
+        private readonly Dictionary<long, TaskCompletionSource<JsonNode>> _asked = [];
+        private long _nextId = 1000;
+
+        public FakeAgent() => Task.Run(ReadAsync);
+
+        public void Answer(string method, Func<JsonNode?, JsonNode?> answer) => _answers[method] = answer;
+
+        public void Fail(string method, int code, string message) => _failures[method] = (code, message);
+
+        public JsonNode Received(string method)
+        {
+            lock (_received)
+                return _received[method];
+        }
+
+        public AcpClient Client()
+        {
+            var connection = new AcpConnection(new ChannelReader(_toClient.Reader), new ChannelWriter(_fromClient.Writer));
+            var client = new AcpClient(connection);
+            connection.Start();
+            return client;
+        }
+
+        public Task<JsonNode> AskAsync(string method, JsonNode? parameters)
+        {
+            var id = Interlocked.Increment(ref _nextId);
+            var answer = new TaskCompletionSource<JsonNode>(TaskCreationOptions.RunContinuationsAsynchronously);
+            lock (_asked)
+                _asked[id] = answer;
+            _toClient.Writer.TryWrite(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = method, ["params"] = parameters }.ToJsonString());
+            return answer.Task;
+        }
+
+        public void Stop() => _toClient.Writer.TryComplete();
+
+        public void Dispose() => Stop();
+
+        private async Task ReadAsync()
+        {
+            await foreach (var line in _fromClient.Reader.ReadAllAsync())
+            {
+                var message = JsonNode.Parse(line)!.AsObject();
+                if (message["method"]?.GetValue<string>() is not { } method)
+                {
+                    var id = message["id"]!.GetValue<long>();
+                    lock (_asked)
+                    {
+                        if (_asked.Remove(id, out var pending))
+                            pending.TrySetResult(message);
+                    }
+                    continue;
+                }
+                var parameters = message["params"];
+                lock (_received)
+                    _received[method] = parameters?.DeepClone() ?? new JsonObject();
+                if (message["id"] is not { } requestId)
+                    continue;
+                JsonObject reply;
+                if (_failures.TryGetValue(method, out var failure))
+                    reply = new JsonObject { ["error"] = new JsonObject { ["code"] = failure.Code, ["message"] = failure.Message } };
+                else if (_answers.TryGetValue(method, out var answer))
+                    reply = new JsonObject { ["result"] = answer(parameters) ?? new JsonObject() };
+                else
+                    continue;
+                reply["jsonrpc"] = "2.0";
+                reply["id"] = requestId.DeepClone();
+                _toClient.Writer.TryWrite(reply.ToJsonString());
+            }
+        }
+    }
+
+    private sealed class ChannelReader(ChannelReader<string> lines) : TextReader
+    {
+        public override async ValueTask<string?> ReadLineAsync(CancellationToken cancellationToken)
+        {
+            try
+            {
+                return await lines.ReadAsync(cancellationToken);
+            }
+            catch (ChannelClosedException)
+            {
+                return null;
+            }
+        }
+
+        public override Task<string?> ReadLineAsync() => ReadLineAsync(CancellationToken.None).AsTask();
+    }
+
+    private sealed class ChannelWriter(ChannelWriter<string> lines) : TextWriter
+    {
+        public override Encoding Encoding => Encoding.UTF8;
+
+        public override Task WriteLineAsync(string? value)
+        {
+            lines.TryWrite(value ?? "");
+            return Task.CompletedTask;
+        }
+
+        public override Task FlushAsync() => Task.CompletedTask;
+    }
+}

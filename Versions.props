@@ -7,6 +7,6 @@
     Le numéro monte dès la première modification après une publication, une seule fois.
   -->
   <PropertyGroup>
-    <HaictorVersion>2.3.0</HaictorVersion>
+    <HaictorVersion>2.3.1</HaictorVersion>
   </PropertyGroup>
 </Project>
