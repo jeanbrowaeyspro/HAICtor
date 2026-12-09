@@ -187,6 +187,9 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         RestoreAnswerAfterTurn(activity);
     }
 
+    /// <summary>L'agent de la session tourne dans un terminal (Claude Code) ; faux pour un agent piloté sans terminal.</summary>
+    public bool HasTerminal { get; init; } = true;
+
     /// <summary>Ligne d'activité sous le fil, avec le bouton d'interruption.</summary>
     public ChatWorkLine Work { get; }
 
@@ -614,7 +617,10 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
             else if (IsTerminalShown)
                 ReleaseRequest(request);
             else
-                Permissions.Add(new ChatPermissionItem(request, _responder, OnAnswered, () => IsTerminalShown = true, EditRules));
+                Permissions.Add(new ChatPermissionItem(request, _responder, OnAnswered, () => IsTerminalShown = true, EditRules)
+                {
+                    CanAnswerInTerminal = HasTerminal,
+                });
         }
         UpdateTerminalQuestion();
     }

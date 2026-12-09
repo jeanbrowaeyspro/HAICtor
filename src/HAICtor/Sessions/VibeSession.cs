@@ -69,11 +69,12 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
             PermissionModeChoices = [],
             ModelChoices = [],
             EffortChoices = [],
+            LoginMessageKey = "Mistral Vibe is not connected to your Mistral account.",
         };
         Changes = new DiffViewModel(workingDirectory, text => SendTextAsync(text, submit: true));
         Memory = new MemoryViewModel(MemoryScope.ForProject(workingDirectory, TranscriptLocator.ProjectsRoot()), ShellLauncher.Open);
         Files = new Core.Preview.FilesViewModel(workingDirectory, ShellLauncher.Open);
-        Chat = new ChatViewModel(this, this, pastedImages);
+        Chat = new ChatViewModel(this, this, pastedImages) { HasTerminal = false };
         Chat.Input.Controls = Controls;
         View = new SessionView(Chat, null, RunInShellAsync);
         Agent.Changed += (_, _) => OnAgentChanged();
@@ -217,12 +218,27 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
             return;
         try
         {
-            PlanUsageChanged?.Invoke(this, await Agent.RefreshPlanUsageAsync());
+            var usage = await Agent.RefreshPlanUsageAsync();
+            ShowPlanUsage(usage);
+            PlanUsageChanged?.Invoke(this, usage);
         }
         catch (Exception exception) when (exception is AcpException or IOException)
         {
             Log.Info($"Session Mistral \"{Session.Name}\" : quota du forfait non lu ({exception.Message})");
         }
+    }
+
+    /// <summary>Quota du forfait vers la barre : pourcentage et date de renouvellement, "inconnu" si la réponse ne se lit plus.</summary>
+    public void ShowPlanUsage(VibePlanUsage? usage)
+    {
+        var text = Core.Localization.Localizer.Instance;
+        Controls.PlanPercent = usage?.Percent;
+        Controls.PlanText = usage is null
+            ? text["Vibe plan: unknown"]
+            : text.Format("Vibe plan {0} %", usage.Percent.ToString("0", System.Globalization.CultureInfo.CurrentCulture));
+        Controls.PlanToolTip = usage?.ResetsOn is { } resets
+            ? text.Format("Renewed on {0}", resets.ToString("d", System.Globalization.CultureInfo.CurrentCulture))
+            : null;
     }
 
     /// <summary>Mode, modèle et réflexion voulus, envoyés seulement s'ils existent dans Vibe et diffèrent de l'actuel.</summary>

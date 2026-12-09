@@ -442,6 +442,9 @@ public sealed class ChatPermissionItem : ObservableObject
 
     public ICommand TerminalCommand { get; }
 
+    /// <summary>La session a un terminal où poser la question (faux pour un agent piloté sans terminal).</summary>
+    public bool CanAnswerInTerminal { get; init; } = true;
+
     /// <summary>Règle proposée par Claude Code pour ne plus demander, null s'il n'en propose pas.</summary>
     public string? SuggestedRule => PermissionsEditor.SuggestedRule(Request.SuggestionsJson);
 

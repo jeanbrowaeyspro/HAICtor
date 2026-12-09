@@ -434,7 +434,8 @@
                             ToolTip="{Binding SuggestedRule}"
                             Visibility="{Binding CanEditRules, Converter={StaticResource Visible}}" />
                     <Button Margin="0,0,8,0" Content="{l:Tr 'Deny'}" Command="{Binding DenyCommand}" />
-                    <Button Content="{l:Tr 'Answer in the terminal'}" Command="{Binding TerminalCommand}" />
+                    <Button Content="{l:Tr 'Answer in the terminal'}" Command="{Binding TerminalCommand}"
+                            Visibility="{Binding CanAnswerInTerminal, Converter={StaticResource Visible}}" />
                 </WrapPanel>
             </StackPanel>
         </Border>

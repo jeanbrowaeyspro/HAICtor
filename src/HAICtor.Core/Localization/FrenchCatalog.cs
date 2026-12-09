@@ -104,6 +104,10 @@ public static class FrenchCatalog
         ["Claude Code could not be started: {0}"] = "Impossible de lancer Claude Code : {0}",
         ["Mistral Vibe could not be started: {0}"] = "Impossible de lancer Mistral Vibe : {0}",
         ["Mistral Vibe is not installed."] = "Mistral Vibe n'est pas installé.",
+        ["Mistral Vibe is not connected to your Mistral account."] = "Mistral Vibe n'est pas connecté à votre compte Mistral.",
+        ["Vibe plan {0} %"] = "Forfait Vibe {0} %",
+        ["Vibe plan: unknown"] = "Forfait Vibe : inconnu",
+        ["Renewed on {0}"] = "Renouvelé le {0}",
         ["\"{0}\" is already open in the Claude app or in another terminal. Close it there, then open it again here."] =
             "\"{0}\" est déjà ouverte dans l'application Claude ou dans un autre terminal. Fermez-la là-bas, puis rouvrez-la ici.",
         ["Unclassified"] = "Non classées",
