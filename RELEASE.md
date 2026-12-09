@@ -38,7 +38,8 @@
    gh workflow run Release --ref v0.1
    ```
 
-   Vérifier une seule fois que le run existe (`gh run list --limit 1`), sans l'attendre. Le workflow `Release` (onglet Actions du dépôt) vérifie que l'étiquette correspond à `Versions.props` et que
+   Vérifier une seule fois que le run existe (`gh run list --limit 1`), sans l'attendre (règle de Jean, skill
+   `haictor:haictor-projet`). Le workflow `Release` (onglet Actions du dépôt) vérifie que l'étiquette correspond à `Versions.props` et que
    `CHANGELOG.md` a la rubrique, compile HAICtor (relais natif), construit `HAICtor-Setup-0.1.0.exe` et crée la
    Release avec l'installeur en pièce jointe et la rubrique du CHANGELOG comme notes.
 4. Vérifier la Release, puis installer ou laisser HAICtor proposer la mise à jour au démarrage.
