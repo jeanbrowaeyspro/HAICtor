@@ -32,6 +32,8 @@ Ouvrir dans HAICtor des sessions Mistral Vibe à côté des sessions Claude Code
 
 - Fournisseur choisi à la création de chaque session, dans la fenêtre de nouvelle session : Claude par défaut, Mistral Vibe en option. Un même projet peut mêler sessions Claude et Mistral.
 - Le fournisseur est enregistré dans la session et ne change plus ensuite.
+- Première version : fil (réponse, réflexion, étapes), jetons en direct, arborescence, reprise, autorisations, images et fichiers joints, menu des commandes et skills fourni par Vibe.
+- Hors première version : dictée vocale et annonce vocale de fin de tour.
 - (suite à rédiger)
 
 ## Fil de chat
@@ -65,18 +67,18 @@ Ouvrir dans HAICtor des sessions Mistral Vibe à côté des sessions Claude Code
 
 - Pilotage par ACP plutôt que par terminal ou API directe : fil structuré, conforme à la règle "pas de lecture d'écran" (Jean, 2026-12-09).
 - Fournisseur choisi à chaque session (Claude par défaut), pas par projet ni par environnement : un projet peut mêler les deux (Jean, 2026-12-09).
+- Première version : fil de base, autorisations, images et fichiers, commandes et skills. Dictée et annonce vocales plus tard (Jean, 2026-12-09).
 
 ### Questions ouvertes
 
 Priorité haute :
-1. Périmètre de la première version : quelles fonctions de la session Claude doivent exister pour Vibe dès le départ ?
-2. Sessions Vibe créées hors HAICtor (terminal, application Vibe) : les reprendre dans l'arborescence comme celles de l'application Claude ?
+1. Sessions Vibe créées hors HAICtor (terminal, application Vibe) : les reprendre dans l'arborescence comme celles de l'application Claude ?
 
 Priorité moyenne :
-3. Mode d'approbation par défaut des sessions Vibe et correspondance avec les modes de permission de Claude.
-4. Connexion au compte Mistral : déclenchée depuis HAICtor (connexion par navigateur via ACP) ou laissée à `vibe --setup` ?
-5. Jauges : afficher la consommation Mistral (jetons de session seulement, ou quota du compte s'il est lisible) ?
+2. Mode d'approbation par défaut des sessions Vibe et correspondance avec les modes de permission de Claude.
+3. Connexion au compte Mistral : déclenchée depuis HAICtor (connexion par navigateur via ACP) ou laissée à `vibe --setup` ?
+4. Jauges : afficher la consommation Mistral (jetons de session seulement, ou quota du compte s'il est lisible) ?
 
 Priorité basse :
-6. Modèle et niveau de réflexion Vibe choisis dans la barre de session comme pour Claude ?
-7. Compactage : celui de Vibe (`/compact`, seuil automatique) suffit-il, sans la bascule de HAICtor ?
+5. Modèle et niveau de réflexion Vibe choisis dans la barre de session comme pour Claude ?
+6. Compactage : celui de Vibe (`/compact`, seuil automatique) suffit-il, sans la bascule de HAICtor ?
