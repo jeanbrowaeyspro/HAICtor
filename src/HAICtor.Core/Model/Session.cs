@@ -23,6 +23,16 @@ public enum SessionState
     Idle,
 }
 
+/// <summary>Agent de code qui mène une session.</summary>
+public enum SessionProvider
+{
+    /// <summary>Claude Code, dans un terminal piloté par HAICtor.</summary>
+    Claude,
+
+    /// <summary>Mistral Vibe, piloté par le protocole ACP (vibe-acp), sans terminal.</summary>
+    Mistral,
+}
+
 /// <summary>Conversation avec Claude Code, toujours rattachée à un projet et à un environnement.</summary>
 public sealed class Session : WorkspaceItem
 {
@@ -81,6 +91,12 @@ public sealed class Session : WorkspaceItem
 
     /// <summary>Identifiant de la session dans l'application Claude (local_...), quand elle y est inscrite ou en vient.</summary>
     public string? AppSessionId { get; set; }
+
+    /// <summary>Agent qui mène la conversation, choisi à la création et jamais changé ensuite.</summary>
+    public SessionProvider Provider { get; set; } = SessionProvider.Claude;
+
+    /// <summary>Identifiant de la session dans Mistral Vibe (session/new, puis session/load à la reprise), null avant son premier lancement.</summary>
+    public string? VibeSessionId { get; set; }
 
     /// <summary>
     /// Session rangée dans la rubrique "Archivées" de la barre latérale : retirée de l'arbre sans être perdue,

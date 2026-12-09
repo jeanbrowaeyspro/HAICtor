@@ -45,9 +45,11 @@ public sealed class SidebarViewModel : ObservableObject, IDisposable
 
     /// <param name="recycleBin">Corbeille où envoyer les dossiers des projets supprimés ; null : la question n'est jamais posée.</param>
     /// <param name="folderDeletion">Choix des dossiers proposés à la suppression ; par défaut les dossiers protégés de Windows.</param>
+    /// <param name="mistralAvailable">Mistral Vibe installé : les menus proposent une session Mistral. Par défaut non.</param>
     public SidebarViewModel(WorkspaceStore store, AppSettings settings, IDialogs dialogs,
-        IRecycleBin? recycleBin = null, FolderDeletion? folderDeletion = null)
+        IRecycleBin? recycleBin = null, FolderDeletion? folderDeletion = null, Func<bool>? mistralAvailable = null)
     {
+        _mistralAvailable = mistralAvailable ?? (() => false);
         _store = store;
         _settings = settings;
         _dialogs = dialogs;
@@ -462,6 +464,7 @@ public sealed class SidebarViewModel : ObservableObject, IDisposable
         SetActions(node,
         [
             node.NewSessionAction,
+            .. NewMistralSession(freeSessions, environment),
             new(_text["Open the sessions folder"], () => OpenRequested?.Invoke(this, _store.FreeSessionsFolder(group))),
             new(_text["Folder CLAUDE.md"], () => OpenRequested?.Invoke(this, _store.GroupClaudeFile(group))),
             node.NewGroupAction,
@@ -489,6 +492,7 @@ public sealed class SidebarViewModel : ObservableObject, IDisposable
             SetActions(node,
             [
                 node.NewSessionAction,
+                .. NewMistralSession(project, first),
                 new(_text["Edit environment"], () => EditEnvironment(first)),
                 newEnvironment,
             ]);
@@ -502,6 +506,7 @@ public sealed class SidebarViewModel : ObservableObject, IDisposable
             SetActions(environmentNode,
             [
                 new(_text["New session"], () => StartNewSession(project, environment)),
+                .. NewMistralSession(project, environment),
                 new(_text["Edit"], () => EditEnvironment(environment)),
             ], canRename: false);
             AddSessions(environmentNode, project, environment);
@@ -741,11 +746,13 @@ public sealed class SidebarViewModel : ObservableObject, IDisposable
     /// création (nom remplacé ensuite par le titre de la session). <paramref name="prompt"/> : premier message envoyé à
     /// Claude Code dès qu'il accepte la saisie.
     /// </summary>
-    public Session StartNewSession(Project project, EnvironmentProfile environment, string? name = null, string? prompt = null)
+    public Session StartNewSession(Project project, EnvironmentProfile environment, string? name = null, string? prompt = null,
+        SessionProvider provider = SessionProvider.Claude)
     {
         var chosen = !string.IsNullOrWhiteSpace(name);
         var session = _store.AddSession(project, environment,
-            chosen ? name!.Trim() : _text.Format("Session {0}", DateTime.Now.ToString("g", CultureInfo.CurrentCulture)), nameChosen: chosen);
+            chosen ? name!.Trim() : _text.Format("Session {0}", DateTime.Now.ToString("g", CultureInfo.CurrentCulture)), nameChosen: chosen,
+            provider: provider);
         Rebuild(session.Id);
         if (string.IsNullOrWhiteSpace(prompt))
             SessionStartRequested?.Invoke(this, session);
@@ -753,6 +760,14 @@ public sealed class SidebarViewModel : ObservableObject, IDisposable
             SessionStartWithPromptRequested?.Invoke(this, (session, prompt));
         return session;
     }
+
+    private readonly Func<bool> _mistralAvailable;
+
+    /// <summary>Entrée de menu d'une nouvelle session Mistral Vibe, aucune si Vibe n'est pas installé.</summary>
+    private IEnumerable<MenuAction> NewMistralSession(Project project, EnvironmentProfile environment) =>
+        _mistralAvailable()
+            ? [new(_text["New Mistral session"], () => StartNewSession(project, environment, provider: SessionProvider.Mistral))]
+            : [];
 
     /// <summary>
     /// Copie de <paramref name="source"/> sur la copie de son .jsonl <paramref name="claudeSessionId"/>, rangée sous

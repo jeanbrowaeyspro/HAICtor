@@ -33,6 +33,7 @@ public static class FrenchCatalog
         ["New project"] = "Nouveau projet",
         ["New environment"] = "Nouvel environnement",
         ["New session"] = "Nouvelle session",
+        ["New Mistral session"] = "Nouvelle session Mistral",
         ["New free session"] = "Nouvelle session libre",
         ["Open in HAICtor"] = "Ouvrir dans HAICtor",
         ["No HAICtor project for this folder yet:\n{0}"] = "Ce dossier n'a pas encore de projet dans HAICtor :\n{0}",

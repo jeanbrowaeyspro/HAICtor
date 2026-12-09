@@ -221,9 +221,14 @@ public sealed class WorkspaceStore
     }
 
     /// <param name="nameChosen">Nom choisi par l'utilisateur (<see cref="Session.NameChosen"/>), faux pour un nom donné par HAICtor.</param>
-    public Session AddSession(Project project, EnvironmentProfile environment, string name, bool nameChosen = true)
+    /// <param name="provider">Agent qui mène la session, fixé une fois pour toutes.</param>
+    public Session AddSession(Project project, EnvironmentProfile environment, string name, bool nameChosen = true,
+        SessionProvider provider = SessionProvider.Claude)
     {
-        var session = new Session { Name = name, NameChosen = nameChosen, ProjectId = project.Id, EnvironmentId = environment.Id };
+        var session = new Session
+        {
+            Name = name, NameChosen = nameChosen, ProjectId = project.Id, EnvironmentId = environment.Id, Provider = provider,
+        };
         Sessions.Add(session);
         Save();
         return session;
@@ -550,7 +555,7 @@ public sealed class WorkspaceStore
     public int RemoveSessionsWithoutTranscript(Func<IReadOnlyDictionary<string, string>, string> projectsRootOf)
     {
         var lost = new HashSet<Session>();
-        foreach (var session in Sessions.Where(s => !s.NeverStarted))
+        foreach (var session in Sessions.Where(s => !s.NeverStarted && s.Provider == SessionProvider.Claude))
         {
             if (Workspace.FindEnvironment(session.EnvironmentId, out var project) is not { } environment)
                 continue;

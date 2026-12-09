@@ -56,6 +56,12 @@ public sealed class ExternalTools(IProcessRunner runner, ExecutableLocator locat
     }
 
     /// <summary>
+    /// Agent ACP de Mistral Vibe (PATH, puis dossier où l'installe uv tool), null si Vibe n'est pas installé. Le
+    /// PATH n'est pas modifié : HAICtor le lance par son chemin complet.
+    /// </summary>
+    public string? VibeAcp => Locator.Find("vibe-acp") ?? Locator.Find(@"%USERPROFILE%\.local\bin\vibe-acp.exe");
+
+    /// <summary>
     /// Ajoute le dossier à la fin du PATH du processus HAICtor, s'il n'y est pas : hérité par tous les programmes
     /// lancés ensuite et relu par <see cref="ExecutableLocator.RegistryPath"/>. Rien n'est écrit dans le registre.
     /// </summary>
