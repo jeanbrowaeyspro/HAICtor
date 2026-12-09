@@ -247,6 +247,102 @@ public class AcpTests
         Assert.Null(VibePlanUsage.TryParse("Unknown command: /usage"));
     }
 
+    [Fact]
+    public async Task Vibe_agent_shows_the_turn_and_its_reply()
+    {
+        using var agent = new FakeAgent();
+        agent.Answer("initialize", _ => new JsonObject());
+        agent.Answer("session/new", _ => JsonNode.Parse(NewSessionResult));
+        using var vibe = new VibeAgent(agent.Client(), "C:\\Projet", action => { lock (agent) action(); });
+        var runningSeen = false;
+        vibe.Changed += (_, _) => runningSeen |= vibe.IsRunning;
+        agent.Answer("session/prompt", _ =>
+        {
+            agent.Notify("session/update", JsonNode.Parse(SessionUpdate("""{"sessionUpdate":"agent_message_chunk","messageId":"a1","content":{"type":"text","text":"Bonjour."}}""")));
+            return new JsonObject { ["stopReason"] = "end_turn" };
+        });
+
+        await vibe.OpenAsync(null, "2.3.1").WaitAsync(Timeout);
+        var stop = await vibe.PromptAsync("Salut").WaitAsync(Timeout);
+
+        Assert.Equal("end_turn", stop);
+        Assert.Equal("addced4d", vibe.SessionId);
+        Assert.Equal("accept-edits", vibe.Options.Single(option => option.Id == VibeModes.ConfigId).Current);
+        Assert.True(runningSeen);
+        Assert.False(vibe.IsRunning);
+        var entries = vibe.Transcript.TakeReady();
+        Assert.Equal([TranscriptEntryKind.Prompt, TranscriptEntryKind.Text], entries.Select(entry => entry.Kind));
+        Assert.Equal("Bonjour.", entries[1].Text);
+        Assert.Equal("Salut", agent.Received("session/prompt")["prompt"]![0]!["text"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Vibe_agent_reads_the_plan_quota_without_touching_the_thread()
+    {
+        using var agent = new FakeAgent();
+        agent.Answer("initialize", _ => new JsonObject());
+        agent.Answer("session/new", _ => JsonNode.Parse(NewSessionResult));
+        using var vibe = new VibeAgent(agent.Client(), "C:\\Projet", action => { lock (agent) action(); });
+        agent.Answer("session/prompt", _ =>
+        {
+            agent.Notify("session/update", JsonNode.Parse(SessionUpdate("""{"sessionUpdate":"agent_message_chunk","messageId":"u1","content":{"type":"text","text":"Vibe plan: 12% used, resets on 1 Jan 2027."}}""")));
+            return new JsonObject { ["stopReason"] = "end_turn" };
+        });
+
+        await vibe.OpenAsync(null, "2.3.1").WaitAsync(Timeout);
+        var usage = await vibe.RefreshPlanUsageAsync().WaitAsync(Timeout);
+
+        Assert.Equal(12, usage!.Percent);
+        Assert.Equal(new DateOnly(2027, 1, 1), vibe.PlanUsage!.ResetsOn);
+        Assert.Empty(vibe.Transcript.TakeReady());
+        Assert.Equal("/usage", agent.Received("session/prompt")["prompt"]![0]!["text"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Vibe_agent_turns_a_permission_request_into_a_chat_card()
+    {
+        using var agent = new FakeAgent();
+        agent.Answer("initialize", _ => new JsonObject());
+        agent.Answer("session/new", _ => JsonNode.Parse(NewSessionResult));
+        using var vibe = new VibeAgent(agent.Client(), "C:\\Projet", action => { lock (agent) action(); });
+        await vibe.OpenAsync(null, "2.3.1").WaitAsync(Timeout);
+        var shown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vibe.Changed += (_, _) =>
+        {
+            if (vibe.Permissions.Count > 0)
+                shown.TrySetResult();
+        };
+
+        agent.Notify("session/update", JsonNode.Parse(SessionUpdate(ShellCall.Replace("effect-ac89", "effect-9ba7"))));
+        var answer = agent.AskAsync("session/request_permission", JsonNode.Parse(PermissionRequest));
+        await shown.Task.WaitAsync(Timeout);
+        var card = Assert.Single(vibe.Permissions);
+        vibe.Answer(card, HAICtor.Core.Relay.PermissionChoice.AllowSession);
+        var reply = await answer.WaitAsync(Timeout);
+
+        Assert.Equal("Bash", card.Tool);
+        Assert.Contains("ls -la", card.InputJson);
+        Assert.True(card.CanAllowAlways);
+        Assert.Equal("allow_always", reply["result"]!["outcome"]!["optionId"]!.GetValue<string>());
+        Assert.Empty(vibe.Permissions);
+    }
+
+    [Theory]
+    [InlineData(HAICtor.Core.Relay.PermissionChoice.Allow, "allow_once")]
+    [InlineData(HAICtor.Core.Relay.PermissionChoice.AllowSession, "allow_always")]
+    [InlineData(HAICtor.Core.Relay.PermissionChoice.AllowAlways, "allow_always_permanent")]
+    [InlineData(HAICtor.Core.Relay.PermissionChoice.Deny, "reject_once")]
+    public void Chat_choices_map_to_vibe_options(HAICtor.Core.Relay.PermissionChoice choice, string option)
+    {
+        var options = JsonDocument.Parse(PermissionRequest).RootElement.GetProperty("options").EnumerateArray()
+            .Select(o => new AcpPermissionOption(o.GetProperty("optionId").GetString()!, o.GetProperty("name").GetString()!, o.GetProperty("kind").GetString()!))
+            .ToList();
+
+        Assert.Equal(option, VibePermissions.OptionFor(choice, options));
+    }
+
+    private static string SessionUpdate(string update) => $$"""{"sessionId":"addced4d","update":{{update}}}""";
+
     private static JsonElement Update(string update) =>
         JsonDocument.Parse($$"""{"sessionId":"s1","update":{{update}}}""").RootElement.Clone();
 
@@ -314,6 +410,9 @@ public class AcpTests
             _toClient.Writer.TryWrite(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = method, ["params"] = parameters }.ToJsonString());
             return answer.Task;
         }
+
+        public void Notify(string method, JsonNode? parameters) =>
+            _toClient.Writer.TryWrite(new JsonObject { ["jsonrpc"] = "2.0", ["method"] = method, ["params"] = parameters }.ToJsonString());
 
         public void Stop() => _toClient.Writer.TryComplete();
 

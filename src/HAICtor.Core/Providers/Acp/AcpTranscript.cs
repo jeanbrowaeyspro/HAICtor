@@ -194,7 +194,7 @@ public sealed class AcpTranscript(TimeProvider? clock = null)
     /// Nom d'outil et paramètres façon Claude Code, d'après le type ACP (execute, edit, read...) et le nom d'outil de
     /// l'agent (_meta.tool_name) : les étapes du fil et les résumés reconnaissent ainsi Bash, Write, Edit, Read...
     /// </summary>
-    internal static (string Tool, string Input) ClaudeTool(JsonElement update)
+    public static (string Tool, string Input) ClaudeTool(JsonElement update)
     {
         var raw = update.TryGetProperty("rawInput", out var rawInput) && rawInput.ValueKind == JsonValueKind.Object
             ? JsonNode.Parse(rawInput.GetRawText())!.AsObject()

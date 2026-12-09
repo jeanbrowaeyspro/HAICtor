@@ -1,0 +1,296 @@
+using System.Text;
+using System.Text.Json;
+using HAICtor.Core.Chat;
+using HAICtor.Core.Json;
+using HAICtor.Core.Providers.Acp;
+using HAICtor.Core.Relay;
+using HAICtor.Core.Sessions;
+using HAICtor.Core.Transcripts;
+
+namespace HAICtor.Core.Providers.Vibe;
+
+/// <summary>
+/// Conversation avec Mistral Vibe par ACP, sans fenêtre : ouverture ou reprise de la session, messages (pièces jointes
+/// comprises), arrêt du tour, demandes d'autorisation, réglages (mode, modèle, réflexion) et quota du forfait.
+/// Tout ce qui arrive de l'agent passe par <c>post</c> (fil de l'interface) avant de toucher l'état.
+/// </summary>
+public sealed class VibeAgent : IDisposable
+{
+    /// <summary>Identifiant du réglage du modèle dans Vibe.</summary>
+    public const string ModelConfigId = "model";
+
+    /// <summary>Identifiant du réglage de la réflexion dans Vibe.</summary>
+    public const string ThinkingConfigId = "thinking";
+
+    /// <summary>Méthode de connexion par le navigateur annoncée par Vibe.</summary>
+    public const string BrowserAuth = "browser-auth";
+
+    private readonly AcpClient _client;
+    private readonly string _workingDirectory;
+    private readonly Action<Action> _post;
+    private readonly TimeProvider _clock;
+    private readonly SemaphoreSlim _turns = new(1, 1);
+    private readonly Dictionary<string, (string Tool, string Input)> _toolCalls = [];
+    private readonly Dictionary<string, PendingPermission> _permissions = [];
+    private StringBuilder? _quietReply;
+    private bool _disposed;
+
+    /// <param name="post">Exécute l'action sur le fil de l'interface ; directe dans les tests.</param>
+    public VibeAgent(AcpClient client, string workingDirectory, Action<Action> post, TimeProvider? clock = null)
+    {
+        _client = client;
+        _workingDirectory = workingDirectory;
+        _post = post;
+        _clock = clock ?? TimeProvider.System;
+        Transcript = new AcpTranscript(_clock);
+        _client.SessionUpdate += (sessionId, parameters) => _post(() => OnSessionUpdate(sessionId, parameters));
+        _client.PermissionHandler = OnPermissionAsync;
+    }
+
+    /// <summary>Fil de la conversation converti en entrées du chat, avec jetons, titre et commandes.</summary>
+    public AcpTranscript Transcript { get; }
+
+    /// <summary>Identifiant de la session Vibe, connu après <see cref="OpenAsync"/>.</summary>
+    public string? SessionId { get; private set; }
+
+    /// <summary>Réglages de la session tels que Vibe les applique.</summary>
+    public IReadOnlyList<AcpOption> Options { get; private set; } = [];
+
+    /// <summary>Tour en cours (message envoyé, réponse pas finie).</summary>
+    public bool IsRunning { get; private set; }
+
+    /// <summary>Demandes d'autorisation qui attendent une réponse, au format des cartes du chat.</summary>
+    public IReadOnlyList<RelayPermission> Permissions => _permissions.Values.Select(p => p.Request).ToList();
+
+    /// <summary>Dernier quota du forfait Vibe lu, null tant qu'il n'est pas connu ou s'il ne se lit plus.</summary>
+    public VibePlanUsage? PlanUsage { get; private set; }
+
+    /// <summary>Entrées prêtes dans <see cref="Transcript"/>, tour commencé ou fini, demande d'autorisation arrivée ou partie.</summary>
+    public event EventHandler? Changed;
+
+    /// <summary>Réglages changés par Vibe (réponse à un changement, notification).</summary>
+    public event EventHandler? OptionsChanged;
+
+    /// <summary>
+    /// Initialise l'agent puis reprend la session <paramref name="sessionId"/> (son historique est rejoué) ou en ouvre une
+    /// nouvelle. Compte non connecté : <see cref="AcpException"/> de code <see cref="AcpClient.AuthRequiredCode"/>.
+    /// </summary>
+    public async Task OpenAsync(string? sessionId, string clientVersion)
+    {
+        await _client.InitializeAsync("HAICtor", clientVersion);
+        var session = sessionId is null
+            ? await _client.NewSessionAsync(_workingDirectory)
+            : await _client.LoadSessionAsync(sessionId, _workingDirectory);
+        _post(() =>
+        {
+            SessionId = session.SessionId;
+            SetOptions(session.Options);
+            Publish();
+        });
+    }
+
+    /// <summary>Connexion au compte Mistral par le navigateur, puis ouverture comme <see cref="OpenAsync"/>.</summary>
+    public async Task LoginAsync()
+    {
+        var method = _client.AuthMethods.Contains(BrowserAuth) ? BrowserAuth : _client.AuthMethods.FirstOrDefault() ?? BrowserAuth;
+        await _client.AuthenticateAsync(method);
+    }
+
+    /// <summary>
+    /// Message du chat (texte et pièces jointes de <see cref="ChatMessage.Compose"/>) : affiché dans le fil, puis envoyé
+    /// quand le tour précédent est fini. Rend la raison de fin du tour.
+    /// </summary>
+    public async Task<string?> PromptAsync(string message)
+    {
+        _post(() => Transcript.AddPrompt(message));
+        return await RunTurnAsync(Parts(message), quiet: false);
+    }
+
+    /// <summary>Commande validée sans apparaître dans le fil ; rend le texte de la réponse.</summary>
+    public async Task<string> QuietCommandAsync(string command)
+    {
+        var reply = new StringBuilder();
+        await RunTurnAsync([new AcpTextPart(command)], quiet: true, reply);
+        return reply.ToString();
+    }
+
+    /// <summary>Quota du forfait lu par /usage (sans appel au modèle) ; null si la réponse ne se lit pas.</summary>
+    public async Task<VibePlanUsage?> RefreshPlanUsageAsync()
+    {
+        var usage = VibePlanUsage.TryParse(await QuietCommandAsync(VibePlanUsage.Command));
+        _post(() => PlanUsage = usage);
+        return usage;
+    }
+
+    /// <summary>Arrête le tour : les demandes d'autorisation en attente sont annulées.</summary>
+    public async Task CancelAsync()
+    {
+        if (SessionId is not { } id)
+            return;
+        foreach (var pending in _permissions.Values.ToList())
+            pending.Answer.TrySetResult(null);
+        _permissions.Clear();
+        await _client.CancelAsync(id);
+        Publish();
+    }
+
+    /// <summary>Réponse du chat à une demande d'autorisation.</summary>
+    public void Answer(RelayPermission request, PermissionChoice choice)
+    {
+        if (!_permissions.Remove(request.Id, out var pending))
+            return;
+        pending.Answer.TrySetResult(VibePermissions.OptionFor(choice, pending.Options));
+        Publish();
+    }
+
+    /// <summary>Change un réglage ; seule la réponse de Vibe fait foi (une notification contraire peut la précéder).</summary>
+    public async Task SetOptionAsync(string configId, string value)
+    {
+        if (SessionId is not { } id)
+            return;
+        var options = await _client.SetOptionAsync(id, configId, value);
+        _post(() => SetOptions(options));
+    }
+
+    private async Task<string?> RunTurnAsync(IEnumerable<AcpPromptPart> parts, bool quiet, StringBuilder? reply = null)
+    {
+        await _turns.WaitAsync();
+        try
+        {
+            if (SessionId is not { } id)
+                return null;
+            _post(() =>
+            {
+                _quietReply = quiet ? reply : null;
+                if (!quiet)
+                {
+                    IsRunning = true;
+                    Publish();
+                }
+            });
+            try
+            {
+                return await _client.PromptAsync(id, parts);
+            }
+            finally
+            {
+                _post(() =>
+                {
+                    _quietReply = null;
+                    if (!quiet)
+                    {
+                        IsRunning = false;
+                        Transcript.Flush();
+                        Publish();
+                    }
+                });
+            }
+        }
+        finally
+        {
+            _turns.Release();
+        }
+    }
+
+    private void OnSessionUpdate(string sessionId, JsonElement parameters)
+    {
+        if (_disposed || (SessionId is not null && sessionId != SessionId))
+            return;
+        var update = parameters.TryGetProperty("update", out var u) ? u : parameters;
+        var kind = JsonText.Text(update, "sessionUpdate");
+        if (_quietReply is { } reply)
+        {
+            if (kind == "agent_message_chunk" && update.TryGetProperty("content", out var content))
+                reply.Append(JsonText.Text(content, "text"));
+            return;
+        }
+        if (kind == "tool_call" && JsonText.Text(update, "toolCallId") is { } toolCallId)
+            _toolCalls[toolCallId] = AcpTranscript.ClaudeTool(update);
+        if (kind == "config_option_update")
+            return;
+        Transcript.Apply(parameters);
+        Publish();
+    }
+
+    private Task<string?> OnPermissionAsync(AcpPermissionRequest request)
+    {
+        var answer = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _post(() =>
+        {
+            if (_disposed)
+            {
+                answer.TrySetResult(null);
+                return;
+            }
+            var (tool, input) = _toolCalls.GetValueOrDefault(request.ToolCallId, ("Tool", "{}"));
+            var canAlways = request.Options.Any(option => option.Kind == "allow_always");
+            var relay = new RelayPermission(request.ToolCallId, _clock.GetLocalNow(), 0, tool, null, input, canAlways ? "[]" : null);
+            _permissions[request.ToolCallId] = new PendingPermission(relay, request.Options, answer);
+            Publish();
+        });
+        return answer.Task;
+    }
+
+    private void SetOptions(IReadOnlyList<AcpOption> options)
+    {
+        Options = options;
+        OptionsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void Publish() => Changed?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>Texte du message, puis images en base64 et fichiers texte joints (ressource avec leur contenu).</summary>
+    internal static IReadOnlyList<AcpPromptPart> Parts(string message)
+    {
+        var (text, paths) = ChatMessage.Parse(message);
+        List<AcpPromptPart> parts = [new AcpTextPart(text)];
+        foreach (var path in paths.Where(File.Exists))
+        {
+            if (new ChatAttachment(path).IsImage)
+                parts.Add(new AcpImagePart(ImageMime(path), File.ReadAllBytes(path)));
+            else
+                parts.Add(new AcpFilePart(path, File.ReadAllText(path)));
+        }
+        return parts;
+    }
+
+    private static string ImageMime(string path) => Path.GetExtension(path).ToLowerInvariant() switch
+    {
+        ".jpg" or ".jpeg" => "image/jpeg",
+        ".gif" => "image/gif",
+        ".webp" => "image/webp",
+        ".bmp" => "image/bmp",
+        _ => "image/png",
+    };
+
+    public void Dispose()
+    {
+        if (_disposed)
+            return;
+        _disposed = true;
+        foreach (var pending in _permissions.Values)
+            pending.Answer.TrySetResult(null);
+        _permissions.Clear();
+        _client.Dispose();
+    }
+
+    private sealed record PendingPermission(RelayPermission Request, IReadOnlyList<AcpPermissionOption> Options, TaskCompletionSource<string?> Answer);
+}
+
+/// <summary>Choix des cartes d'autorisation du chat vers les options de Vibe.</summary>
+public static class VibePermissions
+{
+    /// <summary>Option de Vibe pour <paramref name="choice"/> : identifiant connu, sinon le premier choix de même nature.</summary>
+    public static string? OptionFor(PermissionChoice choice, IReadOnlyList<AcpPermissionOption> options)
+    {
+        var (id, kind) = choice switch
+        {
+            PermissionChoice.Allow => ("allow_once", "allow_once"),
+            PermissionChoice.AllowSession => ("allow_always", "allow_always"),
+            PermissionChoice.AllowAlways => ("allow_always_permanent", "allow_always"),
+            _ => ("reject_once", "reject_once"),
+        };
+        return (options.FirstOrDefault(option => option.OptionId == id)
+                ?? options.FirstOrDefault(option => option.Kind == kind))?.OptionId;
+    }
+}
