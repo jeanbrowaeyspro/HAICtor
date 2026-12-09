@@ -82,13 +82,13 @@
                            Foreground="{DynamicResource HaictorMutedTextBrush}" />
             </StackPanel>
             <ComboBox x:Name="PermissionModeBox" Style="{StaticResource ChoiceBox}" MinWidth="190"
-                      ItemsSource="{Binding PermissionModes}" SelectedValue="{Binding Current.PermissionMode}"
+                      ItemsSource="{Binding Current.PermissionModeChoices}" SelectedValue="{Binding Current.PermissionMode}"
                       ToolTip="{l:Tr 'Permission mode'}" />
             <ComboBox x:Name="ModelBox" Style="{StaticResource ChoiceBox}"
-                      ItemsSource="{Binding Models}" SelectedValue="{Binding Current.Model}"
+                      ItemsSource="{Binding Current.ModelChoices}" SelectedValue="{Binding Current.Model}"
                       ToolTip="{l:Tr 'Model'}" />
             <ComboBox x:Name="EffortBox" Style="{StaticResource ChoiceBox}"
-                      ItemsSource="{Binding Efforts}" SelectedValue="{Binding Current.Effort}"
+                      ItemsSource="{Binding Current.EffortChoices}" SelectedValue="{Binding Current.Effort}"
                       ToolTip="{l:Tr 'Effort'}" />
             <!-- Bascule chat / terminal brut de la session affichée (aussi Ctrl+Maj+T). -->
             <Button x:Name="ViewSwitchButton" Padding="12,4" VerticalAlignment="Center" Command="{Binding Chat.ToggleViewCommand}"

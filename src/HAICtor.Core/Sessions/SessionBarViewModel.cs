@@ -21,12 +21,6 @@ public sealed class SessionBarViewModel : ObservableObject, IDisposable
         ActivityClock.Instance.PropertyChanged += OnClockTick;
     }
 
-    public IReadOnlyList<SessionChoice<PermissionMode>> PermissionModes => SessionCommands.PermissionModes;
-
-    public IReadOnlyList<SessionChoice<string>> Models => SessionCommands.Models;
-
-    public IReadOnlyList<SessionChoice<string>> Efforts => SessionCommands.Efforts;
-
     public SessionControls? Current
     {
         get => _current;

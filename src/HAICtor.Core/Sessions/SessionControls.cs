@@ -19,6 +19,19 @@ public interface ISessionConsole
 }
 
 /// <summary>
+/// Session qui change ses réglages (mode, modèle, effort) par son propre protocole, sans touches ni commandes tapées :
+/// <see cref="SessionControls"/> l'appelle à la place de Maj+Tab, /model et /effort.
+/// </summary>
+public interface ISessionOptionsTarget
+{
+    Task SetPermissionModeAsync(PermissionMode mode);
+
+    Task SetModelAsync(string model);
+
+    Task SetEffortAsync(string effort);
+}
+
+/// <summary>
 /// Mode de permission, modèle, effort et contexte d'une session en cours. Un changement de choix est envoyé à
 /// Claude Code (Maj+Tab, /model, /effort), dans l'ordre, un envoi après l'autre.
 /// </summary>
@@ -108,7 +121,10 @@ public sealed class SessionControls : ObservableObject
                 return;
             var steps = PermissionModes.CycleSteps(_sentPermissionMode, value);
             _sentPermissionMode = value;
-            Enqueue(async () =>
+            if (_console is ISessionOptionsTarget target)
+                Enqueue(() => target.SetPermissionModeAsync(value));
+            else
+                Enqueue(async () =>
             {
                 for (var step = 0; step < steps; step++)
                 {
@@ -124,13 +140,57 @@ public sealed class SessionControls : ObservableObject
     public string Model
     {
         get => _model;
-        set => SetOption(ref _model, value ?? "", SessionCommands.Model);
+        set => SetOption(ref _model, value ?? "", SessionCommands.Model, target => target.SetModelAsync);
     }
 
     public string Effort
     {
         get => _effort;
-        set => SetOption(ref _effort, value ?? "", SessionCommands.Effort);
+        set => SetOption(ref _effort, value ?? "", SessionCommands.Effort, target => target.SetEffortAsync);
+    }
+
+    /// <summary>Modes proposés par la barre : ceux de Claude Code, ou ceux que l'agent de la session accepte.</summary>
+    public IReadOnlyList<SessionChoice<PermissionMode>> PermissionModeChoices
+    {
+        get => _permissionModeChoices;
+        set => SetField(ref _permissionModeChoices, value);
+    }
+
+    /// <summary>Modèles proposés par la barre.</summary>
+    public IReadOnlyList<SessionChoice<string>> ModelChoices
+    {
+        get => _modelChoices;
+        set => SetField(ref _modelChoices, value);
+    }
+
+    /// <summary>Niveaux d'effort (de réflexion) proposés par la barre.</summary>
+    public IReadOnlyList<SessionChoice<string>> EffortChoices
+    {
+        get => _effortChoices;
+        set => SetField(ref _effortChoices, value);
+    }
+
+    private IReadOnlyList<SessionChoice<PermissionMode>> _permissionModeChoices = SessionCommands.PermissionModes;
+    private IReadOnlyList<SessionChoice<string>> _modelChoices = SessionCommands.Models;
+    private IReadOnlyList<SessionChoice<string>> _effortChoices = SessionCommands.Efforts;
+
+    /// <summary>
+    /// Réglages appliqués par l'agent de la session (réponse à un changement, reprise) : adoptés sans rien renvoyer.
+    /// </summary>
+    public void SyncApplied(PermissionMode? mode, string? model, string? effort)
+    {
+        var changed = false;
+        if (mode is { } applied)
+        {
+            _sentPermissionMode = applied;
+            changed |= SetField(ref _permissionMode, applied, nameof(PermissionMode));
+        }
+        if (model is not null)
+            changed |= SetField(ref _model, model, nameof(Model));
+        if (effort is not null)
+            changed |= SetField(ref _effort, effort, nameof(Effort));
+        if (changed)
+            OptionsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
@@ -209,7 +269,17 @@ public sealed class SessionControls : ObservableObject
     public event EventHandler? MoveNowRequested;
 
     /// <summary>Maj+Tab dans la saisie du chat : mode de permission suivant, comme dans le terminal.</summary>
-    public void CyclePermissionMode() => PermissionMode = PermissionModes.Next(PermissionMode);
+    public void CyclePermissionMode()
+    {
+        if (ReferenceEquals(_permissionModeChoices, SessionCommands.PermissionModes))
+        {
+            PermissionMode = PermissionModes.Next(PermissionMode);
+            return;
+        }
+        var modes = _permissionModeChoices.Select(choice => choice.Value).ToList();
+        if (modes.Count > 0)
+            PermissionMode = modes[(modes.IndexOf(PermissionMode) + 1) % modes.Count];
+    }
 
     /// <summary>Message de connexion vu dans le terminal à <paramref name="at"/>.</summary>
     public void ReportLoginRequired(DateTimeOffset at)
@@ -259,11 +329,15 @@ public sealed class SessionControls : ObservableObject
             OptionsChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void SetOption(ref string field, string value, Func<string, string> command, [CallerMemberName] string? name = null)
+    private void SetOption(ref string field, string value, Func<string, string> command,
+        Func<ISessionOptionsTarget, Func<string, Task>> set, [CallerMemberName] string? name = null)
     {
         if (!SetField(ref field, value, name))
             return;
-        SendCommand(command(value));
+        if (_console is ISessionOptionsTarget target)
+            Enqueue(() => set(target)(value));
+        else
+            SendCommand(command(value));
         OptionsChanged?.Invoke(this, EventArgs.Empty);
     }
 
