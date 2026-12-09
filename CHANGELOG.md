@@ -4,6 +4,22 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 (livraison). Le workflow de publication refuse une étiquette sans rubrique et en reprend le texte comme notes de la
 Release.
 
+## [2.3.0] - 2026-12-09
+
+Livraison qui reprend les versions d'essai 2.2.1 à 2.2.7.
+
+- Annonce vocale des sessions qui attendent (voix locale Piper), tableau de bord avec badge de risque, réponse
+  suggérée et bouton "Fais le point" (Ctrl+Maj+0).
+- Dictée par mot clé ("hector" par défaut, reconnaissance locale Vosk) : arrêt après 5 s de silence ou sur "Stop",
+  envoi par "Hector, envoie" à tout moment, sons de dictée plus forts avec volume réglable, relance de Claude Code
+  dans une session arrêtée. Icône micro dans la barre de menus.
+- Mise à jour : fenêtre dédiée du clic sur Installer jusqu'au redémarrage, attente de la fin de la saisie, texte non
+  envoyé remis au redémarrage.
+- Rappels : rien ne sonne au démarrage, les rappels manqués repartent de leur prochaine échéance.
+- Contrôle "Claude Code et HAICtor" : un menu du terminal sans pointeur n'est signalé qu'après 2 s à l'écran.
+- Renommage HAIC en HAICtor : dossiers de données, journaux, signe de vie et documents synchronisés, avec reprise
+  automatique des anciens au premier démarrage.
+
 ## [2.2.7] - 2026-12-08
 
 - Mot clé dans une session arrêtée : Claude Code est relancé (sans message), puis la dictée démarre dès qu'il est
