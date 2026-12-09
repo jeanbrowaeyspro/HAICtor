@@ -29,14 +29,16 @@
    le linker C++ de l'AOT n'est pas installé sur le poste), construit l'installeur avec Inno Setup dans
    `build\essai`, pousse `essai` et l'étiquette `vX.Y.n`, puis crée la préversion. À la fin, la mise à jour est
    disponible tout de suite. Le workflow ne part pas sur une étiquette d'essai.
-3. Livraison : sur `main`, créer et pousser l'étiquette :
+3. Livraison : sur `main`, créer et pousser l'étiquette, puis lancer le workflow à la main (le push de l'étiquette
+   ne le déclenche pas sur ce dépôt, les livraisons 2.0, 2.2 et 2.3 sont toutes parties ainsi) :
 
    ```
    git tag v0.1
    git push origin v0.1
+   gh workflow run Release --ref v0.1
    ```
 
-   Le workflow `Release` (onglet Actions du dépôt) vérifie que l'étiquette correspond à `Versions.props` et que
+   Vérifier une seule fois que le run existe (`gh run list --limit 1`), sans l'attendre. Le workflow `Release` (onglet Actions du dépôt) vérifie que l'étiquette correspond à `Versions.props` et que
    `CHANGELOG.md` a la rubrique, compile HAICtor (relais natif), construit `HAICtor-Setup-0.1.0.exe` et crée la
    Release avec l'installeur en pièce jointe et la rubrique du CHANGELOG comme notes.
 4. Vérifier la Release, puis installer ou laisser HAICtor proposer la mise à jour au démarrage.
