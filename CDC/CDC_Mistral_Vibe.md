@@ -40,14 +40,15 @@ Ouvrir dans HAICtor des sessions Mistral Vibe à côté des sessions Claude Code
 
 ## Lancement et cycle d'une session
 
-- Fournisseur choisi à la création de chaque session, dans la fenêtre de nouvelle session : Claude par défaut, Mistral Vibe en option. Un même projet peut mêler sessions Claude et Mistral.
+- Fournisseur choisi à la création de chaque session : HAICtor n'a pas de fenêtre de nouvelle session, le menu d'un dossier, d'un projet ou d'un environnement propose "Nouvelle session Mistral" sous "Nouvelle session" (Claude). Le bouton "+" reste Claude. Un même projet peut mêler sessions Claude et Mistral.
 - Le fournisseur est enregistré dans la session et ne change plus ensuite.
 - Première version : fil (réponse, réflexion, étapes), jetons en direct, arborescence, reprise, autorisations, images et fichiers joints, menu des commandes et skills fourni par Vibe.
 - Hors première version : dictée vocale et annonce vocale de fin de tour.
 - Sessions Vibe créées hors HAICtor (terminal, application Vibe) : reprises dans l'arborescence comme celles de l'application Claude, rangées par dossier dans le projet correspondant, sinon dans "Non classées". La liste vient de `session/list` de Vibe, jamais de la lecture de ses fichiers.
 - Un processus `vibe-acp` par session ouverte, lancé sans fenêtre dans le dossier de la session, arrêté à la fermeture de la session ou de HAICtor (objet de tâche Windows comme pour Claude).
 - Nouvelle session : `session/new` (dossier, serveurs MCP). Reprise : `session/load`, qui rejoue l'historique dans le fil.
-- Vibe absent du poste : choix Mistral grisé dans la fenêtre de nouvelle session, avec l'infobulle donnant la commande d'installation.
+- Vibe absent du poste (`vibe-acp` ni dans le PATH ni dans `%USERPROFILE%\.local\bin`) : l'entrée "Nouvelle session Mistral" n'apparaît pas. Vibe cherché une fois au démarrage de HAICtor.
+- Session Mistral arrêtée : HAICtor ne lit pas les fichiers de Vibe, la sélectionner relance `vibe-acp`, qui rejoue l'historique (`session/load`).
 - Compte non connecté (`session/new` refusé) : bandeau "Se connecter à Mistral" qui lance la connexion par navigateur de Vibe (`authenticate`, méthode "browser-auth"), puis ouvre la session.
 
 ## Fil de chat
@@ -106,9 +107,10 @@ Ouvrir dans HAICtor des sessions Mistral Vibe à côté des sessions Claude Code
 
 - `Session` : propriété `Provider` (Claude par défaut pour les sessions existantes), identifiant de session Vibe.
 - Nouveau dossier `HAICtor.Core/Providers/Vibe` : client ACP (processus, JSON-RPC, requêtes et notifications), conversion des messages en `TranscriptEntry`, liste des sessions Vibe pour l'arborescence.
-- Interface commune de session (envoyer, arrêter, changer de mode, de modèle) implémentée par Claude (terminal) et Vibe (ACP) ; `ChatViewModel` passe par elle au lieu d'écrire dans le terminal.
-- Fenêtre de nouvelle session : choix du fournisseur, détection de Vibe.
-- Jauges : jauge du compte Mistral.
+- Le chat garde son interface d'envoi (`ISessionConsole`), implémentée par la session Vibe : message validé vers `session/prompt`, Échap vers `session/cancel`. Réglages par `ISessionOptionsTarget` (mode, modèle, réflexion par `set_config_option`) au lieu de Maj+Tab, /model, /effort.
+- Interface `IRunningSession` (chat, vue, barre, onglets) commune aux sessions Claude et Mistral, `SessionManager.Vibe.cs` pour le lancement, l'état et l'arrêt.
+- Menus de l'arborescence : "Nouvelle session Mistral", détection de Vibe.
+- Jauge "Forfait Vibe" dans la barre de session, à côté du contexte.
 - Traductions dans `FrenchCatalog.cs`, tests des classes du client ACP et de la conversion avec un faux `vibe-acp`.
 
 ## Décisions et questions ouvertes
