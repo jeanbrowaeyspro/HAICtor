@@ -19,7 +19,11 @@ public sealed class SessionBarViewModel : ObservableObject, IDisposable
     {
         Localizer.Instance.PropertyChanged += OnLanguageChanged;
         ActivityClock.Instance.PropertyChanged += OnClockTick;
+        ModelCatalog.Changed += OnModelsChanged;
     }
+
+    /// <summary>Liste Mistral arrivée ou changée (fil de l'interface) : la barre affichée la reprend.</summary>
+    private void OnModelsChanged(object? sender, EventArgs e) => _current?.RefreshModels();
 
     public SessionControls? Current
     {
@@ -32,7 +36,10 @@ public sealed class SessionBarViewModel : ObservableObject, IDisposable
             if (previous is not null)
                 previous.PropertyChanged -= OnCurrentChanged;
             if (value is not null)
+            {
                 value.PropertyChanged += OnCurrentChanged;
+                value.RefreshModels();
+            }
             OnPropertyChanged(nameof(IsVisible));
             RefreshTexts();
         }
@@ -69,6 +76,7 @@ public sealed class SessionBarViewModel : ObservableObject, IDisposable
     {
         Localizer.Instance.PropertyChanged -= OnLanguageChanged;
         ActivityClock.Instance.PropertyChanged -= OnClockTick;
+        ModelCatalog.Changed -= OnModelsChanged;
         Current = null;
         Chat = null;
     }

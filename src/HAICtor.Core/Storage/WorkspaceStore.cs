@@ -461,10 +461,25 @@ public sealed class WorkspaceStore
     /// Choix de lancement de la session : les siens s'ils sont connus, sinon le dernier choix de son environnement,
     /// sinon le réglage général des nouvelles sessions. Session Claude : sans modèle ni effort inconnus de Claude Code.
     /// </summary>
-    public SessionOptions LaunchOptionsOf(Session session) => ForProvider(session,
+    public SessionOptions LaunchOptionsOf(Session session) => ForProvider(session, ChosenOptionsOf(session));
+
+    /// <summary>
+    /// Choix de la session tels que retenus, quel que soit son agent : les siens, sinon ceux de son environnement, sinon
+    /// le réglage général. Son modèle donne le fournisseur d'une nouvelle session.
+    /// </summary>
+    public SessionOptions ChosenOptionsOf(Session session) =>
         session.LaunchOptions
         ?? Workspace.FindEnvironment(session.EnvironmentId, out _)?.LaunchOptions
-        ?? DefaultLaunchOptions());
+        ?? DefaultLaunchOptions();
+
+    /// <summary>Fournisseur de la session changé (nouvelle session, bascule vers l'autre agent).</summary>
+    public void SetProvider(Session session, SessionProvider provider)
+    {
+        if (session.Provider == provider)
+            return;
+        session.Provider = provider;
+        SaveSessions();
+    }
 
     private static SessionOptions ForProvider(Session session, SessionOptions options) =>
         session.Provider == SessionProvider.Claude ? SessionCommands.ForClaude(options) : options;

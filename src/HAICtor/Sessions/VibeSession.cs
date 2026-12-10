@@ -63,11 +63,10 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
             if (Console.HasStopped && Chat.IsTerminalShown)
                 Chat.IsTerminalShown = false;
         };
-        Controls = new SessionControls(this, new SessionOptions { PermissionMode = options.PermissionMode })
+        Controls = new SessionControls(this, options)
         {
+            Provider = SessionProvider.Mistral,
             PermissionModeChoices = [],
-            ModelChoices = [],
-            EffortChoices = [],
             LoginMessageKey = "Mistral Vibe is not connected to your Mistral account.",
         };
         Changes = new DiffViewModel(workingDirectory, text => SendTextAsync(text, submit: true));
@@ -250,7 +249,7 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
             if (VibeModes.FromVibe(Current(VibeModes.ConfigId)) != _wanted.PermissionMode)
                 await SetPermissionModeAsync(_wanted.PermissionMode);
             await SetChoiceAsync(VibeAgent.ModelConfigId, _wanted.Model);
-            await SetChoiceAsync(VibeAgent.ThinkingConfigId, _wanted.Effort);
+            await SetChoiceAsync(VibeAgent.ThinkingConfigId, ModelCatalog.NearestEffort(_wanted.Effort, Current(VibeAgent.ModelConfigId)));
         }
         catch (Exception exception) when (exception is AcpException or IOException)
         {
@@ -294,7 +293,10 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
             Controls.PermissionModeChoices = VibeModes.Offered(mode.Choices.Select(c => c.Value))
                 .Select(m => SessionCommands.PermissionModes.First(choice => choice.Value == m)).ToList();
         if (Agent.Options.FirstOrDefault(o => o.Id == VibeAgent.ModelConfigId) is { } model)
-            Controls.ModelChoices = model.Choices.Select(c => new SessionChoice<string>(c.Value, c.Name)).ToList();
+        {
+            ModelCatalog.SetMistral(model.Choices);
+            Controls.ModelChoices = ModelCatalog.Models;
+        }
         if (Agent.Options.FirstOrDefault(o => o.Id == VibeAgent.ThinkingConfigId) is { } thinking)
             Controls.EffortChoices = thinking.Choices.Select(c => new SessionChoice<string>(c.Value, c.Name)).ToList();
         Controls.SyncApplied(VibeModes.FromVibe(Current(VibeModes.ConfigId)), Current(VibeAgent.ModelConfigId),

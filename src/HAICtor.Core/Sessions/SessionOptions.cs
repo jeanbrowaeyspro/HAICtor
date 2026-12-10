@@ -14,8 +14,11 @@ public sealed record SessionOptions
     public string Effort { get; init; } = "";
 }
 
-/// <summary>Entrée d'un sélecteur : valeur transmise à Claude Code et libellé (clé de traduction).</summary>
-public sealed record SessionChoice<T>(T Value, string Label);
+/// <summary>
+/// Entrée d'un sélecteur : valeur transmise à l'agent, libellé (clé de traduction) et groupe de la liste (fournisseur),
+/// null hors groupe.
+/// </summary>
+public sealed record SessionChoice<T>(T Value, string Label, string? Group = null);
 
 /// <summary>Choix proposés par la barre de session et commandes tapées dans Claude Code pour les appliquer.</summary>
 public static class SessionCommands
@@ -56,14 +59,14 @@ public static class SessionCommands
     ];
 
     /// <summary>
-    /// Choix lisibles par Claude Code : un modèle ou un effort qu'il ne connaît pas (venu d'un autre agent) est remplacé
-    /// par sa valeur par défaut.
+    /// Choix lisibles par Claude Code : un modèle qu'il ne connaît pas (venu d'un autre agent) est remplacé par le modèle
+    /// par défaut, un effort qu'il n'a pas par le plus proche.
     /// </summary>
-    public static SessionOptions ForClaude(SessionOptions options) => options with
+    public static SessionOptions ForClaude(SessionOptions options)
     {
-        Model = Models.Any(choice => choice.Value == options.Model) ? options.Model : "",
-        Effort = Efforts.Any(choice => choice.Value == options.Effort) ? options.Effort : "",
-    };
+        var model = Models.Any(choice => choice.Value == options.Model) ? options.Model : "";
+        return options with { Model = model, Effort = ModelCatalog.NearestEffort(options.Effort, model) };
+    }
 
     /// <summary>Changement de modèle en cours de session ; vide : retour au modèle par défaut.</summary>
     public static string Model(string model) => $"/model {Or(model, "default")}";

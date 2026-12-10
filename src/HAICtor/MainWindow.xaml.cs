@@ -33,11 +33,6 @@ namespace HAICtor;
 
 public partial class MainWindow : Window
 {
-    /// <summary>Mistral Vibe installé, cherché une fois au premier menu construit.</summary>
-    private static readonly Lazy<bool> VibeFound = new(() => Core.Prerequisites.ExternalTools.Shared.VibeAcp is not null);
-
-    private static bool VibeInstalled() => VibeFound.Value;
-
     private readonly AppPaths _paths;
     private readonly AppSettings _settings;
     private readonly ThemeManager _themeManager;
@@ -61,7 +56,7 @@ public partial class MainWindow : Window
         _store = store;
         if (store.RemoveSessionsWithoutTranscript(TranscriptLocator.ProjectsRoot) is > 0 and var lost)
             Log.Info($"{lost} session(s) retirée(s) : fichier .jsonl supprimé par Claude Code.");
-        SidebarModel = new SidebarViewModel(store, settings, _dialogs, new WindowsRecycleBin(), mistralAvailable: VibeInstalled);
+        SidebarModel = new SidebarViewModel(store, settings, _dialogs, new WindowsRecycleBin());
         Sessions = new SessionManager(SessionHost, store, SidebarModel, themeManager, _dialogs)
         {
             AutoCompact = settings.GetAutoCompact,
@@ -625,6 +620,7 @@ public partial class MainWindow : Window
             WakeWord.Restart();
             // Annonce ou mot clé activé sur un autre poste (réglages synchronisés) : fichiers vocaux téléchargés ici aussi.
             SpeechDownload.InstallAsync(SpeechDownload.Missing(_settings, Localizer.Instance.IsFrench)).Forget();
+            HAICtor.Sessions.MistralModels.ReadAsync().Forget();
             await Prerequisites.CheckAtStartupAsync();
             await AccountsDialog.CheckAtStartupAsync(_sync, () => IsVisible);
         }

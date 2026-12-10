@@ -57,6 +57,7 @@ public sealed class SessionControls : ObservableObject
         _permissionMode = _sentPermissionMode = options.PermissionMode;
         _model = options.Model;
         _effort = options.Effort;
+        _effortChoices = ModelCatalog.EffortsFor(_model);
         CompactCommand = new RelayCommand(Compact);
         LoginCommand = new RelayCommand(() => LoginRequested?.Invoke(this, EventArgs.Empty));
     }
@@ -137,10 +138,43 @@ public sealed class SessionControls : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Modèle de la session. Un modèle de l'autre fournisseur, sur une session en cours, n'est pas envoyé à l'agent :
+    /// <see cref="ProviderSwitchRequested"/> fait la bascule.
+    /// </summary>
     public string Model
     {
         get => _model;
-        set => SetOption(ref _model, value ?? "", SessionCommands.Model, target => target.SetModelAsync);
+        set
+        {
+            // Liste remplacée sous la liste déroulante : elle rend null, ce n'est pas un choix.
+            if (value is null)
+                return;
+            if (IsStopped || ModelCatalog.ProviderOf(value) == Provider)
+            {
+                SetOption(ref _model, value, SessionCommands.Model, target => target.SetModelAsync);
+                EffortChoices = ModelCatalog.EffortsFor(_model);
+                return;
+            }
+            if (!SetField(ref _model, value))
+                return;
+            EffortChoices = ModelCatalog.EffortsFor(_model);
+            OptionsChanged?.Invoke(this, EventArgs.Empty);
+            ProviderSwitchRequested?.Invoke(this, value);
+        }
+    }
+
+    /// <summary>Fournisseur de l'agent en cours : un modèle de l'autre fournisseur demande une bascule.</summary>
+    public SessionProvider Provider { get; init; } = SessionProvider.Claude;
+
+    /// <summary>Modèle de l'autre fournisseur choisi sur la session en cours : résumé puis bascule (SessionManager).</summary>
+    public event EventHandler<string>? ProviderSwitchRequested;
+
+    /// <summary>Liste des modèles relue (liste Mistral arrivée ou changée), niveaux de réflexion du modèle en cours.</summary>
+    public void RefreshModels()
+    {
+        ModelChoices = ModelCatalog.Models;
+        EffortChoices = ModelCatalog.EffortsFor(_model);
     }
 
     public string Effort
@@ -171,8 +205,8 @@ public sealed class SessionControls : ObservableObject
     }
 
     private IReadOnlyList<SessionChoice<PermissionMode>> _permissionModeChoices = SessionCommands.PermissionModes;
-    private IReadOnlyList<SessionChoice<string>> _modelChoices = SessionCommands.Models;
-    private IReadOnlyList<SessionChoice<string>> _effortChoices = SessionCommands.Efforts;
+    private IReadOnlyList<SessionChoice<string>> _modelChoices = ModelCatalog.Models;
+    private IReadOnlyList<SessionChoice<string>> _effortChoices;
 
     /// <summary>
     /// Réglages appliqués par l'agent de la session (réponse à un changement, reprise) : adoptés sans rien renvoyer.

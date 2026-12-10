@@ -45,11 +45,9 @@ public sealed class SidebarViewModel : ObservableObject, IDisposable
 
     /// <param name="recycleBin">Corbeille où envoyer les dossiers des projets supprimés ; null : la question n'est jamais posée.</param>
     /// <param name="folderDeletion">Choix des dossiers proposés à la suppression ; par défaut les dossiers protégés de Windows.</param>
-    /// <param name="mistralAvailable">Mistral Vibe installé : les menus proposent une session Mistral. Par défaut non.</param>
     public SidebarViewModel(WorkspaceStore store, AppSettings settings, IDialogs dialogs,
-        IRecycleBin? recycleBin = null, FolderDeletion? folderDeletion = null, Func<bool>? mistralAvailable = null)
+        IRecycleBin? recycleBin = null, FolderDeletion? folderDeletion = null)
     {
-        _mistralAvailable = mistralAvailable ?? (() => false);
         _store = store;
         _settings = settings;
         _dialogs = dialogs;
@@ -464,7 +462,6 @@ public sealed class SidebarViewModel : ObservableObject, IDisposable
         SetActions(node,
         [
             node.NewSessionAction,
-            .. NewMistralSession(freeSessions, environment),
             new(_text["Open the sessions folder"], () => OpenRequested?.Invoke(this, _store.FreeSessionsFolder(group))),
             new(_text["Folder CLAUDE.md"], () => OpenRequested?.Invoke(this, _store.GroupClaudeFile(group))),
             node.NewGroupAction,
@@ -492,7 +489,6 @@ public sealed class SidebarViewModel : ObservableObject, IDisposable
             SetActions(node,
             [
                 node.NewSessionAction,
-                .. NewMistralSession(project, first),
                 new(_text["Edit environment"], () => EditEnvironment(first)),
                 newEnvironment,
             ]);
@@ -506,7 +502,6 @@ public sealed class SidebarViewModel : ObservableObject, IDisposable
             SetActions(environmentNode,
             [
                 new(_text["New session"], () => StartNewSession(project, environment)),
-                .. NewMistralSession(project, environment),
                 new(_text["Edit"], () => EditEnvironment(environment)),
             ], canRename: false);
             AddSessions(environmentNode, project, environment);
@@ -760,14 +755,6 @@ public sealed class SidebarViewModel : ObservableObject, IDisposable
             SessionStartWithPromptRequested?.Invoke(this, (session, prompt));
         return session;
     }
-
-    private readonly Func<bool> _mistralAvailable;
-
-    /// <summary>Entrée de menu d'une nouvelle session Mistral Vibe, aucune si Vibe n'est pas installé.</summary>
-    private IEnumerable<MenuAction> NewMistralSession(Project project, EnvironmentProfile environment) =>
-        _mistralAvailable()
-            ? [new(_text["New Mistral session"], () => StartNewSession(project, environment, provider: SessionProvider.Mistral))]
-            : [];
 
     /// <summary>
     /// Copie de <paramref name="source"/> sur la copie de son .jsonl <paramref name="claudeSessionId"/>, rangée sous

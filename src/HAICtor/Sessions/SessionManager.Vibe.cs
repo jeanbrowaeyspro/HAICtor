@@ -64,8 +64,7 @@ internal sealed partial class SessionManager
             MistralPlanUsage = usage;
             MistralPlanUsageChanged?.Invoke(this, EventArgs.Empty);
         };
-        // Choix gardés pour la session seule : ceux de l'environnement servent aux nouvelles sessions Claude.
-        vibe.Controls.OptionsChanged += (_, _) => _store.SetSessionOptions(session, vibe.Controls.Options);
+        vibe.Controls.OptionsChanged += (_, _) => _store.SetLaunchOptions(session, vibe.Controls.Options);
         vibe.Controls.LoginRequested += (_, _) => OpenVibeAsync(vibe, login: true).Forget();
         // Titre donné par Vibe : nom de la session s'il n'a pas été choisi, comme pour Claude.
         vibe.Agent.Transcript.TitleChanged += (_, _) => Dispatcher.BeginInvoke(() => _store.ApplyTitle(session, vibe.Agent.Transcript.Title));

@@ -218,6 +218,9 @@ internal sealed partial class SessionManager : IDisposable
         // Historique en cours de déplacement : la session se lance une fois qu'il est arrivé.
         if (Moves.IsMoving(session))
             return;
+        // Nouvelle session : son agent est celui du modèle retenu pour elle.
+        if (session.NeverStarted)
+            _store.SetProvider(session, ModelCatalog.ProviderOf(_store.ChosenOptionsOf(session).Model));
         if (session.Provider == SessionProvider.Mistral)
         {
             StartVibe(session, prompt);
@@ -542,7 +545,7 @@ internal sealed partial class SessionManager : IDisposable
     /// </summary>
     private SessionControls StoppedControls(Session session)
     {
-        var controls = SessionControls.Stopped(_store.LaunchOptionsOf(session));
+        var controls = SessionControls.Stopped(_store.ChosenOptionsOf(session));
         controls.LastExchangeAt = session.LastExchangeAt;
         controls.OptionsChanged += (_, _) => _store.SetLaunchOptions(session, controls.Options);
         return controls;

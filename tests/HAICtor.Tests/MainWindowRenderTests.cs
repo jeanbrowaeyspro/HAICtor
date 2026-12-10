@@ -145,7 +145,7 @@ public sealed class MainWindowRenderTests
                 Assert.True(window.DetailsPanel.OpenFolderButton.IsEnabled);
                 Assert.Equal("Projet : Scierie", window.SidebarModel.Details!.Sections[0].Title);
                 Assert.Equal(["Nouvelle session", "Modifier l'environnement", "Nouvel environnement"],
-                    window.SidebarModel.Details.Actions.Select(a => a.Header).Where(h => h != "Nouvelle session Mistral"));
+                    window.SidebarModel.Details.Actions.Select(a => a.Header));
 
                 // Session sélectionnée : la zone de session revient, la fiche disparaît.
                 window.SidebarModel.Select(session.Id);

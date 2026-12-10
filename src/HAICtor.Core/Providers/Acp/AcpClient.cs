@@ -5,7 +5,7 @@ using HAICtor.Core.Json;
 namespace HAICtor.Core.Providers.Acp;
 
 /// <summary>Choix d'un réglage de session (mode, modèle, réflexion) : valeur et nom affiché.</summary>
-public sealed record AcpChoice(string Value, string Name);
+public sealed record AcpChoice(string Value, string Name, IReadOnlyList<string>? ThinkingLevels = null);
 
 /// <summary>Réglage de session annoncé par l'agent (configOptions) : identifiant, catégorie, valeur courante, choix.</summary>
 public sealed record AcpOption(string Id, string Category, string Current, IReadOnlyList<AcpChoice> Choices);
@@ -207,11 +207,19 @@ public sealed class AcpClient : IDisposable
                 option.TryGetProperty("options", out var choices) && choices.ValueKind == JsonValueKind.Array
                     ? choices.EnumerateArray()
                         .Where(choice => JsonText.Text(choice, "value") is not null)
-                        .Select(choice => new AcpChoice(JsonText.Text(choice, "value")!, JsonText.Text(choice, "name") ?? JsonText.Text(choice, "value")!))
+                        .Select(choice => new AcpChoice(JsonText.Text(choice, "value")!, JsonText.Text(choice, "name") ?? JsonText.Text(choice, "value")!,
+                            ThinkingLevels(choice)))
                         .ToArray()
                     : []))
             .ToArray();
     }
+
+    /// <summary>Niveaux de réflexion d'un modèle (Vibe : _meta.thinking_levels), null s'il n'en donne pas.</summary>
+    private static IReadOnlyList<string>? ThinkingLevels(JsonElement choice) =>
+        choice.TryGetProperty("_meta", out var meta) && meta.ValueKind == JsonValueKind.Object
+        && meta.TryGetProperty("thinking_levels", out var levels) && levels.ValueKind == JsonValueKind.Array
+            ? levels.EnumerateArray().Where(level => level.ValueKind == JsonValueKind.String).Select(level => level.GetString()!).ToArray()
+            : null;
 
     private void OnNotification(string method, JsonElement parameters)
     {

@@ -1,0 +1,79 @@
+using HAICtor.Core.Model;
+using HAICtor.Core.Providers.Acp;
+using HAICtor.Core.Sessions;
+
+namespace HAICtor.Tests;
+
+/// <summary>Liste unique des modèles Claude et Mistral, fournisseur déduit du modèle, effort le plus proche.</summary>
+[Collection(nameof(ModelCatalog))]
+public sealed class ModelCatalogTests : IDisposable
+{
+    private static readonly AcpChoice[] Vibe =
+    [
+        new("mistral-large-4-0", "Mistral Large 4", ["low", "medium", "high"]),
+        new("zai-glm-5-3-flash", "GLM 5.3 Flash (Mistral Hosted)", ["low", "high", "max"]),
+    ];
+
+    public ModelCatalogTests() => ModelCatalog.SetMistral(Vibe);
+
+    public void Dispose() => ModelCatalog.SetMistral([]);
+
+    [Fact]
+    public void Models_ListClaudeThenMistral_WithTheirProvider()
+    {
+        var models = ModelCatalog.Models;
+
+        Assert.Equal(["", "fable", "opus", "opus[1m]", "sonnet", "haiku", "mistral-large-4-0", "zai-glm-5-3-flash"],
+            models.Select(model => model.Value));
+        Assert.Equal(["Claude", "Mistral"], models.Select(model => model.Group).Distinct());
+        Assert.Equal(SessionProvider.Mistral, ModelCatalog.ProviderOf("mistral-large-4-0"));
+        Assert.Equal(SessionProvider.Claude, ModelCatalog.ProviderOf("opus"));
+        Assert.Equal(SessionProvider.Claude, ModelCatalog.ProviderOf(""));
+        Assert.Equal("zai-glm-5-3-flash", ModelCatalog.SmallestMistral());
+    }
+
+    [Fact]
+    public void Efforts_FollowTheModel_AndTheNearestLevelIsKept()
+    {
+        Assert.Equal(["low", "medium", "high"], ModelCatalog.EffortsFor("mistral-large-4-0").Select(effort => effort.Value));
+        Assert.Equal(SessionCommands.Efforts, ModelCatalog.EffortsFor("sonnet"));
+
+        Assert.Equal("high", ModelCatalog.NearestEffort("max", "mistral-large-4-0"));
+        Assert.Equal("high", ModelCatalog.NearestEffort("xhigh", "mistral-large-4-0"));
+        Assert.Equal("medium", ModelCatalog.NearestEffort("medium", "mistral-large-4-0"));
+        Assert.Equal("low", ModelCatalog.NearestEffort("medium", "zai-glm-5-3-flash"));
+        Assert.Equal("", ModelCatalog.NearestEffort("", "mistral-large-4-0"));
+        Assert.Equal("max", ModelCatalog.NearestEffort("max", "opus"));
+    }
+
+    [Fact]
+    public async Task ModelOfTheOtherProvider_AsksForASwitch_WithoutTypingIt()
+    {
+        var console = new RecordingConsole();
+        var controls = new SessionControls(console, new SessionOptions { Model = "opus", Effort = "max" });
+        string? requested = null;
+        controls.ProviderSwitchRequested += (_, model) => requested = model;
+
+        controls.Model = "sonnet";
+        controls.Model = "mistral-large-4-0";
+        await controls.Sending;
+
+        Assert.Equal(["/model sonnet"], console.Quiet);
+        Assert.Equal("mistral-large-4-0", requested);
+        Assert.Equal(["low", "medium", "high"], controls.EffortChoices.Select(effort => effort.Value));
+    }
+
+    [Fact]
+    public void StoppedSession_KeepsTheChoiceForItsNextLaunch()
+    {
+        var controls = SessionControls.Stopped(new SessionOptions { Model = "opus" });
+        var switched = false;
+        controls.ProviderSwitchRequested += (_, _) => switched = true;
+
+        controls.Model = "mistral-large-4-0";
+        controls.Model = null!;
+
+        Assert.False(switched);
+        Assert.Equal("mistral-large-4-0", controls.Options.Model);
+    }
+}
