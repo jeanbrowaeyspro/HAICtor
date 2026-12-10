@@ -24,7 +24,7 @@ public sealed record PermissionLists(IReadOnlyList<string> Allow, IReadOnlyList<
         _ => Directories,
     };
 
-    private static PermissionLists Of(IReadOnlyList<string>[] lists) => new(lists[0], lists[1], lists[2], lists[3]);
+    internal static PermissionLists Of(IReadOnlyList<string>[] lists) => new(lists[0], lists[1], lists[2], lists[3]);
 
     /// <summary>Listes du fichier ; vides si le fichier manque ou ne se lit pas.</summary>
     public static PermissionLists Read(string file)

@@ -35,15 +35,8 @@ public sealed class PermissionFileEditor : ObservableObject
     public bool IsChanged => !_texts.SequenceEqual(_initial);
 
     /// <summary>Listes saisies : lignes sans espaces autour, sans ligne vide ni doublon.</summary>
-    public PermissionLists Lists
-    {
-        get
-        {
-            var lists = _texts.Select(text => (IReadOnlyList<string>)text.Split('\n').Select(line => line.Trim())
-                .Where(line => line.Length > 0).Distinct(StringComparer.Ordinal).ToList()).ToArray();
-            return new PermissionLists(lists[0], lists[1], lists[2], lists[3]);
-        }
-    }
+    public PermissionLists Lists => PermissionLists.Of(_texts.Select(text => (IReadOnlyList<string>)text.Split('\n')
+        .Select(line => line.Trim()).Where(line => line.Length > 0).Distinct(StringComparer.Ordinal).ToList()).ToArray());
 
     private void Set(int index, string value, [System.Runtime.CompilerServices.CallerMemberName] string? name = null)
     {
@@ -162,13 +155,10 @@ public sealed class PermissionsEditor
         foreach (var suggestion in suggestions.EnumerateArray())
             if (suggestion.ValueKind == JsonValueKind.Object && suggestion.TryGetProperty("rules", out var rules) && rules.ValueKind == JsonValueKind.Array)
                 foreach (var rule in rules.EnumerateArray())
-                    if (rule.ValueKind == JsonValueKind.Object && StringOf(rule, "toolName") is { Length: > 0 } name)
-                        return StringOf(rule, "ruleContent") is { Length: > 0 } text
+                    if (Json.JsonText.Text(rule, "toolName") is { Length: > 0 } name)
+                        return Json.JsonText.Text(rule, "ruleContent") is { Length: > 0 } text
                             ? $"{name}({text})"
                             : name;
         return null;
     }
-
-    private static string? StringOf(JsonElement element, string property) =>
-        element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 }
