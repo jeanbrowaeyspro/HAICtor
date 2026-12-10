@@ -23,12 +23,7 @@ public partial class MainWindow : IWakeWordHost
 
     ChatDictation? IWakeWordHost.Dictation => ShownChatModel?.Dictation;
 
-    void IWakeWordHost.BringToFront()
-    {
-        if (WindowState == WindowState.Minimized)
-            WindowState = WindowState.Normal;
-        Activate();
-    }
+    void IWakeWordHost.BringToFront() => BringToFront(this);
 
     void IWakeWordHost.StartDictation() => ShownChatView?.StartDictation();
 

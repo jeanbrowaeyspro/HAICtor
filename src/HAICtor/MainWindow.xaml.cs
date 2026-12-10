@@ -234,13 +234,19 @@ public partial class MainWindow : Window
     {
         if (_ramWindow is { IsLoaded: true })
         {
-            if (_ramWindow.WindowState == WindowState.Minimized)
-                _ramWindow.WindowState = WindowState.Normal;
-            _ramWindow.Activate();
+            BringToFront(_ramWindow);
             return;
         }
         _ramWindow = new RamWindow(_ram.History);
         _ramWindow.Show();
+    }
+
+    /// <summary>Fenêtre restaurée si elle est réduite, puis mise au premier plan.</summary>
+    private static void BringToFront(Window window)
+    {
+        if (window.WindowState == WindowState.Minimized)
+            window.WindowState = WindowState.Normal;
+        window.Activate();
     }
 
     /// <summary>Barre latérale : la zone centrale s'abonne à ses demandes de lancement et d'arrêt de session.</summary>
@@ -300,9 +306,7 @@ public partial class MainWindow : Window
     private void OpenStatisticsSession(Guid sessionId)
     {
         SidebarModel.Select(sessionId);
-        if (WindowState == WindowState.Minimized)
-            WindowState = WindowState.Normal;
-        Activate();
+        BringToFront(this);
     }
 
     private void OnStatisticsClick(object sender, RoutedEventArgs e) => _statistics.Show();
