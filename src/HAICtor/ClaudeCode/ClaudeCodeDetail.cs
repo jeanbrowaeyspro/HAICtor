@@ -46,11 +46,13 @@ public static class ClaudeCodeDetail
             recheck.IsEnabled = !watch.IsChecking;
         }
 
-        watch.PropertyChanged += (_, _) => Fill();
-        Fill();
         var panel = new StackPanel { MinWidth = 480 };
         panel.Children.Add(list);
         panel.Children.Add(buttons);
+        System.ComponentModel.PropertyChangedEventHandler changed = (_, _) => Fill();
+        watch.PropertyChanged += changed;
+        panel.Unloaded += (_, _) => watch.PropertyChanged -= changed;
+        Fill();
         return panel;
     }
 
