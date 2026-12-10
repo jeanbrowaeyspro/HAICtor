@@ -6,7 +6,7 @@ using HAICtor.Sync;
 
 namespace HAICtor.Accounts;
 
-/// <summary>Écran Connexions : compte Claude de Claude Code et compte GitHub de GitHub CLI.</summary>
+/// <summary>Écran Connexions : compte Claude de Claude Code, compte Mistral de Mistral Vibe et compte GitHub de GitHub CLI.</summary>
 public partial class AccountsView : UserControl
 {
     private readonly AccountsViewModel _model;
@@ -29,7 +29,14 @@ public partial class AccountsView : UserControl
             return;
         _activated = true;
         _model.CheckClaudeAsync().Forget();
+        _model.Mistral?.CheckAsync().Forget();
     }
+
+    private async void OnConnectMistralClick(object sender, RoutedEventArgs e) => await _model.Mistral!.ConnectAsync();
+
+    private void OnCancelMistralClick(object sender, RoutedEventArgs e) => _model.Mistral!.CancelConnect();
+
+    private async void OnDisconnectMistralClick(object sender, RoutedEventArgs e) => await _model.Mistral!.DisconnectAsync();
 
     private async void OnConnectClaudeClick(object sender, RoutedEventArgs e) => await _model.ConnectClaudeAsync();
 

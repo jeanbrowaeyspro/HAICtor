@@ -440,6 +440,11 @@ public static class FrenchCatalog
         // Connexions de Claude Code et de GitHub CLI
         ["Connections"] = "Connexions",
         ["Claude account"] = "Compte Claude",
+        ["Mistral account"] = "Compte Mistral",
+        ["Mistral Vibe is connected to your Mistral account."] = "Mistral Vibe est connecté à votre compte Mistral.",
+        ["The connection state of Mistral Vibe could not be read."] = "L'état de la connexion de Mistral Vibe n'a pas pu être lu.",
+        ["The connection of Mistral Vibe failed: {0}"] = "La connexion de Mistral Vibe a échoué : {0}",
+        ["The disconnection of Mistral Vibe failed: {0}"] = "La déconnexion de Mistral Vibe a échoué : {0}",
         ["Open the sign-in page"] = "Ouvrir la page de connexion",
         ["Waiting for the sign-in in your browser..."] = "Connexion en attente dans votre navigateur...",
         ["The connection of Claude Code failed: {0}"] = "La connexion de Claude Code a échoué : {0}",

@@ -27,8 +27,7 @@ namespace HAICtor.Sessions;
 /// </summary>
 internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOptionsTarget, IPermissionResponder
 {
-    private readonly Process _process;
-    private readonly JobObject _job;
+    private readonly VibeProcess _vibe;
     private readonly SessionOptions _wanted;
     private bool _disposed;
     private bool _exited;
@@ -42,26 +41,9 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
     {
         Session = session;
         _wanted = options;
-        _process = new Process { StartInfo = StartInfo(vibeAcp, workingDirectory, variables), EnableRaisingEvents = true };
-        _job = new JobObject();
-        _process.Start();
-        try
-        {
-            _job.AddProcess(_process);
-        }
-        catch (Win32Exception)
-        {
-            _process.Kill(entireProcessTree: true);
-            _job.Dispose();
-            _process.Dispose();
-            throw;
-        }
-        _process.Exited += (_, _) => dispatcher.BeginInvoke(OnExited);
-        DrainErrors(_process.StandardError).Forget();
-        var connection = new AcpConnection(_process.StandardOutput, _process.StandardInput);
-        connection.Closed += _ => dispatcher.BeginInvoke(OnExited);
-        Agent = new VibeAgent(new AcpClient(connection), workingDirectory, action => dispatcher.BeginInvoke(action));
-        connection.Start();
+        _vibe = new VibeProcess(vibeAcp, workingDirectory, variables, $"Session Mistral \"{session.Name}\"");
+        _vibe.Exited += (_, _) => dispatcher.BeginInvoke(OnExited);
+        Agent = new VibeAgent(_vibe.Client, workingDirectory, action => dispatcher.BeginInvoke(action));
 
         Shell = new CommandShell(createShellSpec, palette);
         Controls = new SessionControls(this, new SessionOptions { PermissionMode = options.PermissionMode })
@@ -106,7 +88,7 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
 
     public CommandShell Shell { get; }
 
-    public long MemoryBytes => _job.IsDisposed ? 0 : _job.GetMemoryUsage().WorkingSetBytes + Shell.MemoryBytes;
+    public long MemoryBytes => _vibe.MemoryBytes + Shell.MemoryBytes;
 
     /// <summary>État pour la barre latérale : autorisation en attente, tour en cours, sinon au repos.</summary>
     public SessionState State => Agent.Permissions.Count > 0 ? SessionState.WaitingForInput
@@ -300,46 +282,6 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
         Exited?.Invoke(this, EventArgs.Empty);
     }
 
-    private static ProcessStartInfo StartInfo(string vibeAcp, string workingDirectory, IReadOnlyDictionary<string, string> variables)
-    {
-        var info = new ProcessStartInfo(vibeAcp)
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            WorkingDirectory = workingDirectory,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8,
-            StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
-        };
-        info.Environment["PATH"] = Core.Prerequisites.ExecutableLocator.RegistryPath();
-        foreach (var (name, value) in variables)
-            info.Environment[name] = value;
-        // Échanges ACP en UTF-8 quelle que soit la page de code de la console.
-        info.Environment["PYTHONUTF8"] = "1";
-        info.Environment["PYTHONIOENCODING"] = "utf-8";
-        return info;
-    }
-
-    /// <summary>Sortie d'erreur lue jusqu'au bout (un tampon plein bloquerait vibe-acp), dernières lignes au journal.</summary>
-    private async Task DrainErrors(StreamReader errors)
-    {
-        string? last = null;
-        try
-        {
-            while (await errors.ReadLineAsync() is { } line)
-                if (line.Length > 0)
-                    last = line;
-        }
-        catch (Exception exception) when (exception is IOException or ObjectDisposedException)
-        {
-        }
-        if (last is not null && !_disposed)
-            Log.Info($"Session Mistral \"{Session.Name}\" : vibe-acp arrêté ({last})");
-    }
-
     public void Dispose()
     {
         if (_disposed)
@@ -351,8 +293,6 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
         Memory.Dispose();
         Files.Dispose();
         Shell.Dispose();
-        _job.Terminate();
-        _job.Dispose();
-        _process.Dispose();
+        _vibe.Dispose();
     }
 }

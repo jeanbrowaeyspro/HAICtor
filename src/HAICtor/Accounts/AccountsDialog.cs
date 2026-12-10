@@ -24,7 +24,7 @@ public static class AccountsDialog
     /// <param name="canShow">Faux si la fenêtre principale n'est plus affichée au moment de proposer.</param>
     public static async Task CheckAtStartupAsync(ConfigSyncViewModel? sync, Func<bool> canShow, IClaudeAuth? claude = null)
     {
-        using var model = new AccountsViewModel(claude ?? CreateClaudeAuth(), sync);
+        using var model = new AccountsViewModel(claude ?? CreateClaudeAuth(), sync, new VibeAuth());
         if (await model.CheckAsync() && canShow())
             Show(model);
     }

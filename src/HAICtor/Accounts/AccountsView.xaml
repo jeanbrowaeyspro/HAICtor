@@ -38,6 +38,27 @@
             </StackPanel>
         </Border>
 
+        <!-- Compte Mistral de Mistral Vibe, seulement si Vibe est installé. -->
+        <Border x:Name="MistralSection" Style="{StaticResource Section}" Margin="0,12,0,0" DataContext="{Binding Mistral}"
+                Visibility="{Binding IsAvailable, Converter={StaticResource Visible}, FallbackValue=Collapsed}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource SectionTitle}" Text="{l:Tr 'Mistral account'}" />
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                        <Button x:Name="MistralConnectButton" MinWidth="110" Margin="8,0,0,0" Content="{l:Tr 'Connect'}"
+                                Click="OnConnectMistralClick" Style="{DynamicResource AccentButtonStyle}"
+                                Visibility="{Binding CanConnect, Converter={StaticResource Visible}}" />
+                        <Button x:Name="MistralDisconnectButton" MinWidth="110" Margin="8,0,0,0" Content="{l:Tr 'Disconnect'}"
+                                Click="OnDisconnectMistralClick"
+                                Visibility="{Binding CanDisconnect, Converter={StaticResource Visible}}" />
+                        <Button MinWidth="110" Margin="8,6,0,0" Content="{l:Tr 'Cancel'}" Click="OnCancelMistralClick"
+                                Visibility="{Binding IsWaiting, Converter={StaticResource Visible}}" />
+                    </StackPanel>
+                    <TextBlock x:Name="MistralStatus" Text="{Binding StatusText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                </DockPanel>
+            </StackPanel>
+        </Border>
+
         <Border x:Name="GitHubSection" Style="{StaticResource Section}" Margin="0,12,0,0" Tag="{Binding NeedsGitHub}"
                 Visibility="{Binding Sync.IsGitHubCliAvailable, Converter={StaticResource Visible}, FallbackValue=Collapsed}">
             <ContentPresenter x:Name="GitHubHost" />

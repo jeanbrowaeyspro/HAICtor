@@ -541,7 +541,7 @@ public partial class MainWindow : Window
     private void ShowSettings(bool showReminders)
     {
         using var reminders = new RemindersViewModel(Reminders, ReminderFormView.Edit, _dialogs);
-        using var accounts = new Core.Accounts.AccountsViewModel(Accounts.AccountsDialog.CreateClaudeAuth(), null);
+        using var accounts = new Core.Accounts.AccountsViewModel(Accounts.AccountsDialog.CreateClaudeAuth(), null, new Accounts.VibeAuth());
         var extensions = Extensions.ExtensionsView.CreateModel();
         extensions.PluginsChanged += (_, _) => Sessions.Plugins.ReloadAll();
         var content = new SettingsContent(_settings, new StartupRegistration(), _sync, reminders, extensions,

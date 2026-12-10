@@ -164,6 +164,20 @@ public sealed class AcpClient : IDisposable
     public Task AuthenticateAsync(string methodId, CancellationToken cancellation = default) =>
         _connection.RequestAsync("authenticate", new JsonObject { ["methodId"] = methodId }, cancellation);
 
+    /// <summary>Compte connecté (Vibe : _auth/status), null si l'agent ne le dit pas.</summary>
+    public async Task<bool?> AuthStatusAsync(CancellationToken cancellation = default)
+    {
+        var result = await _connection.RequestAsync("_auth/status", new JsonObject(), cancellation);
+        return result.ValueKind == JsonValueKind.Object && result.TryGetProperty("authenticated", out var authenticated)
+               && authenticated.ValueKind is JsonValueKind.True or JsonValueKind.False
+            ? authenticated.GetBoolean()
+            : null;
+    }
+
+    /// <summary>Supprime une session enregistrée par l'agent.</summary>
+    public Task DeleteSessionAsync(string sessionId, CancellationToken cancellation = default) =>
+        _connection.RequestAsync("session/delete", new JsonObject { ["sessionId"] = sessionId }, cancellation);
+
     public void Dispose()
     {
         _connection.Notification -= OnNotification;
