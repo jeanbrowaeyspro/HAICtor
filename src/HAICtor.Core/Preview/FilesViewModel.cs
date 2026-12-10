@@ -388,29 +388,8 @@ public sealed class FilesViewModel : ObservableObject, IShownModel, IDisposable
         }
     }
 
-    private void EnsureWatcher()
-    {
-        if (_watcher is not null || !Directory.Exists(WorkingDirectory))
-            return;
-        FolderWatcher watcher;
-        try
-        {
-            watcher = new FolderWatcher(WorkingDirectory, _watchDelay,
-                accepts: path => !path.Contains($"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase));
-        }
-        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
-        {
-            return;
-        }
-        watcher.Changed += (_, _) =>
-        {
-            if (_context is null)
-                OnFolderChanged();
-            else
-                _context.Post(_ => OnFolderChanged(), null);
-        };
-        _watcher = watcher;
-    }
+    private void EnsureWatcher() => _watcher ??= FolderWatcher.TryCreate(WorkingDirectory, _watchDelay, _context, OnFolderChanged,
+        accepts: path => !path.Contains($"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase));
 
     private void OnFolderChanged()
     {

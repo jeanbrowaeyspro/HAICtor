@@ -192,26 +192,7 @@ public sealed class DiffViewModel : ObservableObject, IShownModel, IDisposable
     }
 
     /// <summary>Surveillance du dossier, créée au premier affichage (ou à la relecture qui suit la création du dossier).</summary>
-    private void EnsureWatcher()
-    {
-        if (_watcher is not null || !Directory.Exists(WorkingDirectory))
-            return;
-        try
-        {
-            _watcher = new FolderWatcher(WorkingDirectory, _watchDelay);
-        }
-        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
-        {
-            return;
-        }
-        _watcher.Changed += (_, _) =>
-        {
-            if (_context is null)
-                OnFolderChanged();
-            else
-                _context.Post(_ => OnFolderChanged(), null);
-        };
-    }
+    private void EnsureWatcher() => _watcher ??= FolderWatcher.TryCreate(WorkingDirectory, _watchDelay, _context, OnFolderChanged);
 
     private void OnFolderChanged()
     {

@@ -1,3 +1,5 @@
+using HAICtor.Core.Threading;
+
 namespace HAICtor.Core.Diff;
 
 /// <summary>
@@ -40,6 +42,28 @@ public sealed class FolderWatcher : IDisposable
 
     /// <summary>La surveillance est interrompue (signaux perdus, dossier supprimé) : levé avant la relecture complète.</summary>
     public event EventHandler<Exception>? Faulted;
+
+    /// <summary>
+    /// Surveillance d'un dossier de travail (sous-dossiers compris) qui exécute <paramref name="changed"/> sur
+    /// <paramref name="context"/> (aussitôt sans contexte) ; null si le dossier est absent ou ne peut pas être surveillé.
+    /// </summary>
+    public static FolderWatcher? TryCreate(string folder, TimeSpan delay, SynchronizationContext? context, Action changed,
+        Func<string, bool>? accepts = null)
+    {
+        if (!Directory.Exists(folder))
+            return null;
+        FolderWatcher watcher;
+        try
+        {
+            watcher = new FolderWatcher(folder, delay, accepts: accepts);
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+        watcher.Changed += (_, _) => context.Post(changed);
+        return watcher;
+    }
 
     public void Dispose()
     {
