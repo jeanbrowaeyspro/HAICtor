@@ -419,16 +419,16 @@ public sealed class WorkspaceStore
         SaveSessions();
     }
 
-    /// <summary>
-    /// Choix fait pendant la session : mémorisé pour elle et, comme dernier choix, dans son environnement. Les sessions
-    /// libres d'un groupe partent toujours du réglage général : leur environnement caché ne garde aucun choix.
-    /// </summary>
     public void SetSummary(Session session, TurnSummary summary)
     {
         session.Summary = summary;
         SaveSessions();
     }
 
+    /// <summary>
+    /// Choix fait pendant la session : mémorisé pour elle et, comme dernier choix, dans son environnement. Les sessions
+    /// libres d'un groupe partent toujours du réglage général : leur environnement caché ne garde aucun choix.
+    /// </summary>
     public void SetLaunchOptions(Session session, SessionOptions options)
     {
         SetSessionOptions(session, options);
@@ -803,7 +803,7 @@ public sealed class WorkspaceStore
             session.ClaudeSessionId,
             Resume: !session.NeverStarted,
             session.RemoteControl,
-            ForProvider(session, session.LaunchOptions ?? LaunchOptionsOf(environment)));
+            LaunchOptionsOf(session));
     }
 
     private IEnumerable<EnvironmentProfile> EnvironmentsInside(WorkspaceItem item) => item is EnvironmentProfile environment

@@ -23,10 +23,10 @@ public enum SessionState
     Idle,
 }
 
-/// <summary>Agent de code qui mène une session.</summary>
 /// <summary>Partie d'une conversation : agent et identifiant de sa session (Claude Code ou Vibe).</summary>
 public sealed record SessionPart(SessionProvider Provider, string Id);
 
+/// <summary>Agent de code qui mène une session.</summary>
 public enum SessionProvider
 {
     /// <summary>Claude Code, dans un terminal piloté par HAICtor.</summary>

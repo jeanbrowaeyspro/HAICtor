@@ -2,7 +2,6 @@ using System.ComponentModel;
 using System.Globalization;
 using HAICtor.Core.Activity;
 using HAICtor.Core.Localization;
-using HAICtor.Core.Stats;
 
 namespace HAICtor.Core.ViewModels;
 
