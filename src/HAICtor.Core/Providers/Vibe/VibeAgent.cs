@@ -25,7 +25,7 @@ public sealed class VibeAgent : IDisposable
     /// <summary>Méthode de connexion par le navigateur annoncée par Vibe.</summary>
     public const string BrowserAuth = "browser-auth";
 
-    private readonly AcpClient _client;
+    private AcpClient _client;
     private readonly string _workingDirectory;
     private readonly Action<Action> _post;
     private readonly TimeProvider _clock;
@@ -38,13 +38,11 @@ public sealed class VibeAgent : IDisposable
     /// <param name="post">Exécute l'action sur le fil de l'interface ; directe dans les tests.</param>
     public VibeAgent(AcpClient client, string workingDirectory, Action<Action> post, TimeProvider? clock = null)
     {
-        _client = client;
         _workingDirectory = workingDirectory;
         _post = post;
         _clock = clock ?? TimeProvider.System;
         Transcript = new AcpTranscript(_clock);
-        _client.SessionUpdate += (sessionId, parameters) => _post(() => OnSessionUpdate(sessionId, parameters));
-        _client.PermissionHandler = OnPermissionAsync;
+        _client = Attach(client);
     }
 
     /// <summary>Fil de la conversation converti en entrées du chat, avec jetons, titre et commandes.</summary>
@@ -87,6 +85,30 @@ public sealed class VibeAgent : IDisposable
             SetOptions(session.Options);
             Publish();
         });
+    }
+
+    /// <summary>
+    /// Reprend la session sur un nouveau vibe-acp (l'ancien est arrêté) : le fil est vidé, puis rejoué par Vibe avec ce
+    /// qui a été fait entre-temps hors de HAICtor.
+    /// </summary>
+    public Task ReopenAsync(AcpClient client, string clientVersion)
+    {
+        foreach (var pending in _permissions.Values)
+            pending.Answer.TrySetResult(null);
+        _permissions.Clear();
+        _toolCalls.Clear();
+        _quietReply = null;
+        IsRunning = false;
+        Transcript.Reset();
+        _client = Attach(client);
+        return OpenAsync(SessionId, clientVersion);
+    }
+
+    private AcpClient Attach(AcpClient client)
+    {
+        client.SessionUpdate += (sessionId, parameters) => _post(() => OnSessionUpdate(sessionId, parameters));
+        client.PermissionHandler = OnPermissionAsync;
+        return client;
     }
 
     /// <summary>Connexion au compte Mistral par le navigateur, puis ouverture comme <see cref="OpenAsync"/>.</summary>

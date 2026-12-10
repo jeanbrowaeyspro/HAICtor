@@ -30,8 +30,23 @@ public partial class SessionView : UserControl
 
     public ChatViewModel Chat { get; }
 
-    /// <summary>Terminal de Claude Code, null pour l'historique d'une session qui n'a pas tourné dans HAICtor.</summary>
-    public TerminalControl? Terminal { get; }
+    /// <summary>
+    /// Terminal de l'agent, null pour l'historique d'une session qui n'a pas tourné dans HAICtor ou tant que
+    /// l'interface texte de Vibe n'a pas été lancée.
+    /// </summary>
+    public TerminalControl? Terminal { get; private set; }
+
+    /// <summary>Le terminal est lancé à la demande (Vibe) : Ctrl+Maj+T marche avant le premier lancement.</summary>
+    public bool LaunchesTerminal { get; init; }
+
+    /// <summary>Nouveau terminal de l'agent (Vibe : un par lancement de son interface texte).</summary>
+    public void SetTerminal(TerminalControl? terminal)
+    {
+        Terminal = terminal;
+        TerminalHost.Content = terminal;
+        UpdateView();
+        FocusContent();
+    }
 
     /// <summary>Chat affiché : la saisie ; terminal affiché : le terminal.</summary>
     public void FocusContent() => Dispatcher.BeginInvoke(DispatcherPriority.Input, FocusContentNow);
@@ -59,7 +74,7 @@ public partial class SessionView : UserControl
     /// <summary>Ctrl+Maj+T bascule entre chat et terminal, avant que le terminal ne reçoive la touche.</summary>
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
-        if (Terminal is not null && e.Key == Key.T && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+        if ((Terminal is not null || LaunchesTerminal) && e.Key == Key.T && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
         {
             e.Handled = true;
             Chat.ToggleViewCommand.Execute(null);

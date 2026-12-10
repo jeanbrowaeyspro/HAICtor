@@ -33,7 +33,7 @@ internal sealed class VibeAuth : IMistralAuth
     public async Task DisconnectAsync()
     {
         var tools = ExternalTools.Shared;
-        var vibe = Path.Combine(Path.GetDirectoryName(Executable())!, "vibe.exe");
+        var vibe = tools.Vibe ?? throw NotInstalled();
         var result = await tools.Runner.RunAsync(tools.Locator.Request(vibe, "logout", LogoutTimeout));
         if (!result.Succeeded)
             throw new InvalidOperationException(result.Output.Trim());
@@ -42,6 +42,8 @@ internal sealed class VibeAuth : IMistralAuth
     private static Task<T> RunAsync<T>(Func<AcpClient, Task<T>> action) =>
         VibeProcess.RunAsync(Executable(), WorkingDirectory, "Connexion Mistral", action);
 
-    private static string Executable() =>
-        ExternalTools.Shared.VibeAcp ?? throw new InvalidOperationException(Core.Localization.Localizer.Instance["Mistral Vibe is not installed."]);
+    private static string Executable() => ExternalTools.Shared.VibeAcp ?? throw NotInstalled();
+
+    private static InvalidOperationException NotInstalled() =>
+        new(Core.Localization.Localizer.Instance["Mistral Vibe is not installed."]);
 }

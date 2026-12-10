@@ -61,6 +61,9 @@ public sealed class ExternalTools(IProcessRunner runner, ExecutableLocator locat
     /// </summary>
     public string? VibeAcp => Locator.Find("vibe-acp") ?? Locator.Find(@"%USERPROFILE%\.local\bin\vibe-acp.exe");
 
+    /// <summary>Interface texte de Mistral Vibe (vibe.exe), installée à côté de vibe-acp ; null sans Vibe.</summary>
+    public string? Vibe => VibeAcp is { } acp ? Path.Combine(Path.GetDirectoryName(acp)!, "vibe.exe") : null;
+
     /// <summary>
     /// Ajoute le dossier à la fin du PATH du processus HAICtor, s'il n'y est pas : hérité par tous les programmes
     /// lancés ensuite et relu par <see cref="ExecutableLocator.RegistryPath"/>. Rien n'est écrit dans le registre.

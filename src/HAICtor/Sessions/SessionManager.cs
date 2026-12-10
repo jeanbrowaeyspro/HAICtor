@@ -1252,7 +1252,10 @@ internal sealed partial class SessionManager : IDisposable
             active.Shell.Palette = palette;
         }
         foreach (var vibe in _vibe.Values)
+        {
             vibe.Shell.Palette = palette;
+            vibe.Console.Palette = palette;
+        }
         if (_host.Content is SessionView { Terminal: { } shown })
             shown.Palette = palette;
     }

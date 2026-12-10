@@ -23,12 +23,20 @@ namespace HAICtor.Sessions;
 /// <summary>
 /// Session Mistral Vibe en cours : vibe-acp lancé sans fenêtre (tout son arbre de processus dans un Job Object),
 /// piloté par ACP. Le chat reçoit le fil converti, les demandes d'autorisation deviennent les cartes du chat, et la
-/// barre de session propose les modes, modèles et niveaux de réflexion que Vibe accepte. Pas de terminal de l'agent.
+/// barre de session propose les modes, modèles et niveaux de réflexion que Vibe accepte. Le terminal de l'agent est
+/// l'interface texte de Vibe sur la même session : vibe-acp est arrêté tant qu'elle est affichée (les deux écriraient
+/// la session en même temps), puis relancé au retour au chat, qui reprend le fil rejoué par Vibe.
 /// </summary>
 internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOptionsTarget, IPermissionResponder
 {
-    private readonly VibeProcess _vibe;
+    private readonly string _vibeAcp;
+    private readonly string _workingDirectory;
+    private readonly IReadOnlyDictionary<string, string> _variables;
+    private readonly Dispatcher _dispatcher;
     private readonly SessionOptions _wanted;
+    private VibeProcess? _vibe;
+    private bool _inTerminal;
+    private bool _replaying;
     private bool _disposed;
     private bool _exited;
 
@@ -41,11 +49,20 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
     {
         Session = session;
         _wanted = options;
-        _vibe = new VibeProcess(vibeAcp, workingDirectory, variables, $"Session Mistral \"{session.Name}\"");
-        _vibe.Exited += (_, _) => dispatcher.BeginInvoke(OnExited);
+        _vibeAcp = vibeAcp;
+        _workingDirectory = workingDirectory;
+        _variables = variables;
+        _dispatcher = dispatcher;
+        _vibe = StartVibe();
         Agent = new VibeAgent(_vibe.Client, workingDirectory, action => dispatcher.BeginInvoke(action));
 
         Shell = new CommandShell(createShellSpec, palette);
+        Console = new CommandShell(ConsoleSpec, palette);
+        Console.StateChanged += (_, _) =>
+        {
+            if (Console.HasStopped && Chat.IsTerminalShown)
+                Chat.IsTerminalShown = false;
+        };
         Controls = new SessionControls(this, new SessionOptions { PermissionMode = options.PermissionMode })
         {
             PermissionModeChoices = [],
@@ -60,7 +77,12 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
         Chat.Input.Controls = Controls;
         Chat.Input.SetProject(workingDirectory, TranscriptLocator.ConfigDirectory());
         Chat.Input.AgentCommands = [];
-        View = new SessionView(Chat, null, RunInShellAsync);
+        View = new SessionView(Chat, null, RunInShellAsync) { LaunchesTerminal = true };
+        Chat.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ChatViewModel.IsTerminalShown))
+                OnViewSwitched();
+        };
         Agent.Changed += (_, _) => OnAgentChanged();
         Agent.OptionsChanged += (_, _) => OnOptionsChanged();
         Agent.Transcript.UsageChanged += (_, _) => Controls.ContextPercent = Agent.Transcript.Usage?.ContextPercent;
@@ -88,7 +110,10 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
 
     public CommandShell Shell { get; }
 
-    public long MemoryBytes => _vibe.MemoryBytes + Shell.MemoryBytes;
+    /// <summary>Interface texte de Vibe sur la session, lancée à l'affichage du terminal.</summary>
+    public CommandShell Console { get; }
+
+    public long MemoryBytes => (_vibe?.MemoryBytes ?? 0) + Shell.MemoryBytes + Console.MemoryBytes;
 
     /// <summary>État pour la barre latérale : autorisation en attente, tour en cours, sinon au repos.</summary>
     public SessionState State => Agent.Permissions.Count > 0 ? SessionState.WaitingForInput
@@ -141,7 +166,7 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
     /// <summary>Message validé : envoyé à Vibe. Échap seul (bouton d'arrêt) : le tour est arrêté.</summary>
     public async Task SendTextAsync(string text, bool submit)
     {
-        if (_disposed)
+        if (_disposed || _inTerminal)
             return;
         if (!submit)
         {
@@ -157,6 +182,8 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
         }
         catch (Exception exception) when (exception is AcpException or IOException)
         {
+            if (_inTerminal)
+                return;
             Log.Error($"Session Mistral \"{Session.Name}\" : message refusé", exception);
             Agent.Transcript.AddNotice("Mistral Vibe", exception.Message);
             OnAgentChanged();
@@ -165,7 +192,7 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
         await RefreshPlanUsageAsync();
     }
 
-    public Task SendQuietCommandAsync(string command) => _disposed ? Task.CompletedTask : Agent.QuietCommandAsync(command);
+    public Task SendQuietCommandAsync(string command) => _disposed || _inTerminal ? Task.CompletedTask : Agent.QuietCommandAsync(command);
 
     public Task SetPermissionModeAsync(PermissionMode mode)
     {
@@ -185,7 +212,7 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
     /// <summary>Pause demandée : Vibe n'en a pas, le tour est arrêté.</summary>
     public void Pause(bool requested)
     {
-        if (requested && !_disposed)
+        if (requested && !_disposed && !_inTerminal)
             Agent.CancelAsync().Forget();
     }
 
@@ -202,7 +229,7 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
 
     private async Task RefreshPlanUsageAsync()
     {
-        if (_disposed)
+        if (_disposed || _inTerminal)
             return;
         try
         {
@@ -241,7 +268,7 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
 
     private async Task SetAsync(string configId, string value)
     {
-        if (!_disposed)
+        if (!_disposed && !_inTerminal)
             await Agent.SetOptionAsync(configId, value);
     }
 
@@ -249,7 +276,7 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
 
     private void OnAgentChanged()
     {
-        if (_disposed)
+        if (_disposed || _replaying)
             return;
         var entries = Agent.Transcript.TakeReady();
         if (entries.Count > 0)
@@ -274,6 +301,91 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
             Current(VibeAgent.ThinkingConfigId));
     }
 
+    private VibeProcess StartVibe()
+    {
+        var vibe = new VibeProcess(_vibeAcp, _workingDirectory, _variables, $"Session Mistral \"{Session.Name}\"");
+        vibe.Exited += (_, _) => _dispatcher.BeginInvoke(() =>
+        {
+            if (vibe == _vibe)
+                OnExited();
+        });
+        return vibe;
+    }
+
+    /// <summary>Interface texte de Vibe reprise sur la session en cours, avec les variables de son environnement.</summary>
+    private TerminalLaunchSpec ConsoleSpec()
+    {
+        var variables = _variables.ToDictionary(pair => pair.Key, pair => (string?)pair.Value);
+        variables["PATH"] = Core.Prerequisites.ExecutableLocator.RegistryPath();
+        return new TerminalLaunchSpec(Core.Prerequisites.ExternalTools.Shared.Vibe ?? "vibe", ["--resume", Agent.SessionId!],
+            _workingDirectory, variables);
+    }
+
+    private void OnViewSwitched()
+    {
+        if (Chat.IsTerminalShown)
+            EnterTerminal();
+        else
+            LeaveTerminalAsync().Forget();
+    }
+
+    /// <summary>
+    /// Terminal demandé : le tour en cours s'arrête avec vibe-acp, puis l'interface texte de Vibe reprend la session.
+    /// Session pas encore ouverte (compte non connecté) : le chat reste affiché.
+    /// </summary>
+    private void EnterTerminal()
+    {
+        if (_disposed || _inTerminal || _vibe is null || Agent.SessionId is null)
+        {
+            if (!_inTerminal)
+                _dispatcher.BeginInvoke(() => Chat.IsTerminalShown = false);
+            return;
+        }
+        _inTerminal = true;
+        var vibe = _vibe;
+        _vibe = null;
+        vibe.Dispose();
+        if (Console.EnsureStarted())
+        {
+            View.SetTerminal(Console.Terminal);
+            Log.Info($"Session Mistral \"{Session.Name}\" : interface texte de Vibe affichée");
+            return;
+        }
+        Agent.Transcript.AddNotice("Mistral Vibe", Console.StartError ?? "");
+        _dispatcher.BeginInvoke(() => Chat.IsTerminalShown = false);
+    }
+
+    /// <summary>Retour au chat : l'interface texte est arrêtée, vibe-acp relancé, le fil rejoué par Vibe remplace l'ancien.</summary>
+    private async Task LeaveTerminalAsync()
+    {
+        if (_disposed || !_inTerminal)
+            return;
+        Console.Stop();
+        View.SetTerminal(null);
+        _vibe = StartVibe();
+        _replaying = true;
+        try
+        {
+            await Agent.ReopenAsync(_vibe.Client, AboutContent.Version);
+        }
+        catch (Exception exception) when (exception is AcpException or IOException)
+        {
+            Log.Error($"Session Mistral \"{Session.Name}\" : reprise après le terminal refusée", exception);
+            Agent.Transcript.AddNotice("Mistral Vibe", exception.Message);
+        }
+        finally
+        {
+            _replaying = false;
+            _inTerminal = false;
+        }
+        if (_disposed)
+            return;
+        Agent.Transcript.Flush();
+        Chat.Apply(Agent.Transcript.TakeReady(), restarted: true);
+        OnAgentChanged();
+        RefreshPlanUsageAsync().Forget();
+    }
+
     private void OnExited()
     {
         if (_exited || _disposed)
@@ -293,6 +405,7 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
         Memory.Dispose();
         Files.Dispose();
         Shell.Dispose();
-        _vibe.Dispose();
+        Console.Dispose();
+        _vibe?.Dispose();
     }
 }

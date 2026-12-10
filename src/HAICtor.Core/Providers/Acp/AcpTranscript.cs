@@ -101,6 +101,16 @@ public sealed class AcpTranscript(TimeProvider? clock = null)
         }
     }
 
+    /// <summary>Vide le fil en attente, avant que l'agent ne le rejoue en entier.</summary>
+    public void Reset()
+    {
+        _ready.Clear();
+        _endedTools.Clear();
+        _text.Clear();
+        _openKind = null;
+        _openMessage = null;
+    }
+
     /// <summary>Termine le message en cours (fin de tour).</summary>
     public void Flush()
     {

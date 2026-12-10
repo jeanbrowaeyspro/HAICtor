@@ -371,6 +371,32 @@ public class AcpTests
     /// Faux agent ACP : lit les messages du client, répond aux méthodes préparées (les autres restent sans réponse),
     /// et peut envoyer ses propres requêtes.
     /// </summary>
+    [Fact]
+    public async Task Vibe_agent_reopens_the_session_on_a_new_agent_with_the_replayed_thread()
+    {
+        using var first = new FakeAgent();
+        first.Answer("initialize", _ => new JsonObject());
+        first.Answer("session/new", _ => JsonNode.Parse(NewSessionResult));
+        using var vibe = new VibeAgent(first.Client(), "C:\\Projet", action => { lock (first) action(); });
+        await vibe.OpenAsync(null, "2.3.2").WaitAsync(Timeout);
+        vibe.Transcript.AddNotice("Mistral Vibe", "pas encore lu");
+
+        using var second = new FakeAgent();
+        second.Answer("initialize", _ => new JsonObject());
+        second.Answer("session/load", _ =>
+        {
+            second.Notify("session/update", JsonNode.Parse(SessionUpdate("""{"sessionUpdate":"user_message_chunk","messageId":"m1","content":{"type":"text","text":"Fait dans le terminal"}}""")));
+            return JsonNode.Parse(NewSessionResult);
+        });
+        await vibe.ReopenAsync(second.Client(), "2.3.2").WaitAsync(Timeout);
+        lock (first)
+            vibe.Transcript.Flush();
+
+        Assert.Equal("addced4d", second.Received("session/load")["sessionId"]!.GetValue<string>());
+        var entries = vibe.Transcript.TakeReady();
+        Assert.Equal("Fait dans le terminal", Assert.Single(entries).Text);
+    }
+
     private sealed class FakeAgent : IDisposable
     {
         private readonly Channel<string> _toClient = Channel.CreateUnbounded<string>();

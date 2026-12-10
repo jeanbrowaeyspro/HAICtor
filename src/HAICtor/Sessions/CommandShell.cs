@@ -114,6 +114,15 @@ internal sealed class CommandShell : IDisposable
     public Task RunAsync(string command) =>
         EnsureStarted() ? Terminal!.SendTextAsync(command, submit: true) : Task.CompletedTask;
 
+    /// <summary>Arrête le programme et tous ses processus ; il peut être relancé par <see cref="EnsureStarted"/>.</summary>
+    public void Stop()
+    {
+        if (_connection is null)
+            return;
+        StopProcess();
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     /// <summary>Arrête le shell et tous ses processus.</summary>
     public void Dispose()
     {
