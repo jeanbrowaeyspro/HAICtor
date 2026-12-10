@@ -113,7 +113,7 @@ public sealed class ProcessRunner : IProcessRunner
             {
                 process.Kill(entireProcessTree: true);
             }
-            catch (InvalidOperationException)
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or AggregateException)
             {
             }
             return Result(null);
