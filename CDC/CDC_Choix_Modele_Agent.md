@@ -1,0 +1,74 @@
+# Cahier des charges : choix du modèle et changement d'agent en cours de session
+
+## Objet
+
+Choisir le modèle d'une session dans une seule liste, modèles Claude et Mistral mêlés, et pouvoir en changer à tout moment, y compris vers l'autre fournisseur sur une session déjà commencée, sans que l'utilisateur voie la différence au-delà de la réponse du nouvel agent. Complète `CDC_Mistral_Vibe.md`, dont il remplace la règle "fournisseur fixé à la création de la session".
+
+## Principes retenus
+
+- Une seule liste de modèles dans la barre de session : modèles Claude et modèles Mistral (Jean, 2026-12-10).
+- Changement de modèle possible sur une session commencée. Vers l'autre fournisseur : la conversation est compactée avec le plus petit modèle du fournisseur précédent, puis le résumé est donné au nouvel agent. L'utilisateur ne voit pas plus que ça la différence (Jean, 2026-12-10).
+- Une seule jauge de contexte, qui suit le fournisseur en cours (Jean, 2026-12-10).
+- Saisie : "Message à l'agent" au lieu de "Message à Claude" (Jean, 2026-12-10).
+
+## Existant
+
+- Fournisseur enregistré dans la session (`Session.Provider`), fixé à la création ("Nouvelle session" ou "Nouvelle session Mistral").
+- Liste des modèles Claude : `SessionCommands.Models` (alias de Claude Code). Liste Mistral : `configOptions` de Vibe, connue seulement une fois la session Vibe ouverte (`VibeSession.OnOptionsChanged`).
+- Changement de modèle Claude en cours de session : `/model` tapé dans Claude Code. Mistral : `session/set_config_option`.
+- Compactage Claude en arrière-plan avec bascule au message suivant (`BackgroundCompaction`, `CompactionLines`) : résumé écrit dans le .jsonl, reprise sous le même identifiant.
+- Historique d'une session Mistral arrêtée : rejoué par Vibe (`session/load`), HAICtor ne lit pas ses fichiers.
+- Réglages d'une session : `SessionOptions` (mode, modèle, effort), par session, par environnement et général. Depuis la 2.3.2, une session Claude ignore un modèle ou un effort inconnu de Claude Code.
+
+## Liste des modèles
+
+- Une seule liste, groupée par fournisseur : Claude (modèle par défaut, Fable, Opus, Opus 1M, Sonnet, Haiku), puis Mistral (modèles fournis par Vibe).
+- Modèles Mistral proposés seulement si Vibe est installé.
+- Liste des niveaux de réflexion : celle du fournisseur du modèle choisi.
+- (à préciser selon les questions ouvertes)
+
+## Changement de modèle
+
+- Même fournisseur : comme aujourd'hui (`/model` pour Claude, `set_config_option` pour Mistral), sans compactage.
+- Autre fournisseur :
+  1. Résumé de la conversation par le plus petit modèle du fournisseur précédent : Haiku pour Claude, le plus petit modèle proposé par Vibe pour Mistral (Mistral Large 4 tant que c'est le seul).
+  2. Le résumé est donné au nouvel agent comme début de conversation, sans s'afficher comme un message de l'utilisateur.
+  3. Le fil reste à l'écran sans rechargement visible ni retour en arrière de la position de lecture.
+- Retour vers Claude : la session Claude précédente est reprise sous le même identifiant, résumé écrit dans son .jsonl comme pour la bascule de compactage (groupe d'onglets Claude in Chrome et Remote Control gardés).
+- (à préciser selon les questions ouvertes)
+
+## Jauge et barre de session
+
+- Une seule jauge de contexte : Claude (lecture actuelle) ou Mistral (`usage_update`), selon l'agent en cours.
+- Quota du forfait Vibe déplacé avec les jauges du compte (à côté des jauges 5 h et semaine de Claude), hors de la barre de session (Jean, 2026-12-10).
+- Combos de la barre : bloc "Dernière activité" gardé à gauche, largeur réduite à son texte (Jean, 2026-12-10).
+
+## Sécurités conservées et risques
+
+- Une session ne tourne jamais à deux endroits : l'ancien agent est arrêté avant que le nouveau reçoive le premier message.
+- Un résumé en échec : la session reste sur l'ancien agent, bandeau d'échec comme pour le compactage.
+- Le résumé fait perdre le détail de la conversation (comme tout compactage).
+
+## Modifications prévues
+
+(à rédiger après les réponses)
+
+## Décisions et questions ouvertes
+
+### Décisions prises
+
+- Liste unique de modèles, changement de fournisseur en cours de session par résumé du plus petit modèle du fournisseur précédent (Jean, 2026-12-10).
+- Une seule jauge de contexte, quota Vibe avec les jauges du compte (Jean, 2026-12-10).
+- "Dernière activité" à gauche, largeur réduite (Jean, 2026-12-10).
+- "Message à l'agent" dans la saisie (Jean, 2026-12-10).
+
+### Questions ouvertes
+
+Priorité haute
+1. Historique d'une session passée par Mistral : à l'écran, la partie Mistral n'est lisible qu'en relançant Vibe. Faut-il lire les fichiers de session de Vibe, garder une copie du fil dans HAICtor, ou relancer Vibe pour le rejouer ?
+2. Nouvelle session : le fournisseur suit-il le modèle choisi par défaut (réglage général, dernier choix de l'environnement), l'entrée "Nouvelle session Mistral" disparaissant ?
+3. Modèles Mistral avant l'ouverture d'une session Vibe (lente) : garder la dernière liste fournie par Vibe pour la proposer tout de suite ?
+
+Priorité moyenne
+4. Moment du changement d'agent : résumé lancé dès le choix du modèle, message suivant retenu jusqu'à ce que le résumé soit prêt ?
+5. Réglages sans équivalent chez l'autre fournisseur (mode Plan, niveaux de réflexion xhigh et max) : valeur la plus proche, ou valeur par défaut ?
