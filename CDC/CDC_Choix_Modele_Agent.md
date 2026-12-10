@@ -24,6 +24,7 @@ Choisir le modèle d'une session dans une seule liste, modèles Claude et Mistra
 
 - Une seule liste, groupée par fournisseur : Claude (modèle par défaut, Fable, Opus, Opus 1M, Sonnet, Haiku), puis Mistral (modèles fournis par Vibe).
 - Modèles Mistral proposés seulement si Vibe est installé.
+- Liste Mistral lue au démarrage de HAICtor : Vibe lancé en arrière-plan, sans fenêtre, le temps d'une `session/new` dans le dossier de données de HAICtor (seule réponse qui donne les modèles), session supprimée aussitôt (pour qu'elle n'apparaisse ni dans Vibe ni dans l'arborescence), puis Vibe arrêté. Compte Mistral non connecté ou échec : aucun modèle Mistral proposé, rien d'affiché (Jean, 2026-12-10).
 - Liste des niveaux de réflexion : celle du fournisseur du modèle choisi.
 - Le fournisseur d'une session se déduit de son modèle. Nouvelle session (bouton "+", Ctrl+N, menu "Nouvelle session") : fournisseur du modèle retenu pour elle (dernier choix de l'environnement, sinon réglage général, qui peuvent être un modèle Mistral). L'entrée "Nouvelle session Mistral" disparaît (Jean, 2026-12-10).
 - Le dernier choix d'une session, Claude ou Mistral, redevient celui de son environnement : la correction de la 2.3.2 (choix Mistral gardés pour la session seule) est levée, puisque le fournisseur suit désormais le modèle.
@@ -32,7 +33,7 @@ Choisir le modèle d'une session dans une seule liste, modèles Claude et Mistra
 ## Changement de modèle
 
 - Même fournisseur : comme aujourd'hui (`/model` pour Claude, `set_config_option` pour Mistral), sans compactage.
-- Autre fournisseur :
+- Autre fournisseur, résumé lancé en arrière-plan dès le choix du modèle (tour en cours : à la fin du tour). Pastille verte pulsée sur la barre pendant le résumé. Le message tapé entre-temps est retenu et part au nouvel agent dès que le résumé est prêt (Jean, 2026-12-10) :
   1. Résumé de la conversation par le plus petit modèle du fournisseur précédent : Haiku pour Claude, le plus petit modèle proposé par Vibe pour Mistral (Mistral Large 4 tant que c'est le seul).
   2. Le résumé est donné au nouvel agent comme début de conversation, sans s'afficher comme un message de l'utilisateur.
   3. Le fil reste à l'écran sans rechargement visible ni retour en arrière de la position de lecture.
@@ -65,13 +66,11 @@ Choisir le modèle d'une session dans une seule liste, modèles Claude et Mistra
 - "Dernière activité" à gauche, largeur réduite (Jean, 2026-12-10).
 - "Message à l'agent" dans la saisie (Jean, 2026-12-10).
 - Fournisseur d'une nouvelle session déduit du modèle retenu pour elle, plus d'entrée "Nouvelle session Mistral" (Jean, 2026-12-10).
+- Liste des modèles Mistral lue au démarrage de HAICtor par un Vibe en arrière-plan (Jean, 2026-12-10).
+- Changement de fournisseur : résumé lancé dès le choix du modèle, message suivant retenu jusqu'au résumé prêt (Jean, 2026-12-10).
 - Fil Mistral : copie gardée par HAICtor pour l'affichage, sans dépendre du format des fichiers de Vibe ni le relancer. Remplace pour les sessions de HAICtor la relecture par `session/load` (Jean, 2026-12-10).
 
 ### Questions ouvertes
 
-Priorité haute
-1. Modèles Mistral avant l'ouverture d'une session Vibe (lente) : garder la dernière liste fournie par Vibe pour la proposer tout de suite ?
-
 Priorité moyenne
-2. Moment du changement d'agent : résumé lancé dès le choix du modèle, message suivant retenu jusqu'à ce que le résumé soit prêt ?
-3. Réglages sans équivalent chez l'autre fournisseur (mode Plan, niveaux de réflexion xhigh et max) : valeur la plus proche, ou valeur par défaut ?
+1. Réglages sans équivalent chez l'autre fournisseur (mode Plan, niveaux de réflexion xhigh et max) : valeur la plus proche, ou valeur par défaut ?
