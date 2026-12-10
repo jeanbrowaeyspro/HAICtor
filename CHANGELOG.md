@@ -4,6 +4,13 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 (livraison). Le workflow de publication refuse une étiquette sans rubrique et en reprend le texte comme notes de la
 Release.
 
+## [2.3.1] - 2026-12-10
+
+- Sessions Mistral Vibe (si Vibe est installé) : menu "Nouvelle session Mistral", connexion à Mistral par le
+  navigateur, fil du chat (réponse, réflexion, étapes), cartes d'autorisation, arrêt du tour, images et fichiers
+  joints, commandes et skills de Vibe proposés dans la saisie, modes, modèle et réflexion dans la barre de session,
+  jauge du forfait Vibe, reprise d'une session arrêtée.
+
 ## [2.3.0] - 2026-12-09
 
 Livraison qui reprend les versions d'essai 2.2.1 à 2.2.7.
