@@ -112,7 +112,7 @@
                 <Button.Style>
                     <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                         <Setter Property="Content" Value="{l:Tr 'Show terminal'}" />
-                        <Setter Property="ToolTip" Value="{l:Tr 'Show the raw terminal of Claude Code (Ctrl+Shift+T)'}" />
+                        <Setter Property="ToolTip" Value="{l:Tr 'Show the raw terminal of the agent (Ctrl+Shift+T)'}" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding Chat.IsTerminalShown}" Value="True">
                                 <Setter Property="Content" Value="{l:Tr 'Show chat'}" />

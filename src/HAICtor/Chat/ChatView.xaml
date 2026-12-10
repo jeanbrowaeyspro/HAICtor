@@ -352,7 +352,7 @@
                                 Command="{Binding ShowTerminalCommand}" />
                         <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                                   Text="{l:Tr 'Claude Code is asking a question in the terminal.'}" />
+                                   Text="{l:Tr 'The agent is asking a question in the terminal.'}" />
                     </DockPanel>
                 </Border>
 
@@ -399,10 +399,10 @@
 
                 <!-- Session arrêtée : le message la relance ; démarrage : le message attend Claude Code. -->
                 <TextBlock x:Name="EndedHint" DockPanel.Dock="Top" Margin="0,0,0,6" Style="{StaticResource MutedWrapText}"
-                           Text="{l:Tr 'Claude Code is not running: sending a message starts it.'}"
+                           Text="{l:Tr 'The agent is not running: sending a message starts it.'}"
                            Visibility="{Binding IsEnded, Converter={StaticResource Visible}}" />
                 <TextBlock x:Name="StartingHint" DockPanel.Dock="Top" Margin="0,0,0,6" Style="{StaticResource MutedWrapText}"
-                           FontStyle="Italic" Text="{l:Tr 'Starting Claude Code, the message will be sent as soon as it is ready.'}"
+                           FontStyle="Italic" Text="{l:Tr 'Starting the agent, the message will be sent as soon as it is ready.'}"
                            Visibility="{Binding IsStarting, Converter={StaticResource Visible}}" />
 
                 <ItemsControl x:Name="PermissionList" DockPanel.Dock="Top" Focusable="False" ItemsSource="{Binding Permissions}"

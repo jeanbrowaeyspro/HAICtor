@@ -34,7 +34,7 @@ public sealed class NotificationTests
         Assert.Null(notifier.Flush(T0.AddSeconds(1)));
 
         var alert = notifier.Flush(T0.AddSeconds(2));
-        Assert.Equal(new WaitingAlert(A, "Scierie", "Claude Code has finished and is waiting for your reply."), alert);
+        Assert.Equal(new WaitingAlert(A, "Scierie", "The agent has finished and is waiting for your reply."), alert);
         Assert.Null(notifier.DueAt);
 
         // Toujours en attente (notification idle_prompt, relecture du .jsonl) : rien de plus.
@@ -51,7 +51,7 @@ public sealed class NotificationTests
         Assert.NotNull(notifier.Flush(T0.AddSeconds(2)));
         Assert.Equal(T0 + reminder, notifier.DueAt);
 
-        Assert.Equal(new WaitingAlert(A, "Scierie", "Claude Code is waiting for your permission. Waiting for 10 min."),
+        Assert.Equal(new WaitingAlert(A, "Scierie", "The agent is waiting for your permission. Waiting for 10 min."),
             notifier.Flush(T0 + reminder));
         Assert.Null(notifier.DueAt);
 
@@ -78,7 +78,7 @@ public sealed class NotificationTests
         var notifier = Create();
         notifier.Update(A, "Scierie", SessionState.Running, WaitReason.Question, T0);
         notifier.Update(A, "Scierie", SessionState.Finished, WaitReason.Question, T0);
-        Assert.Equal(new WaitingAlert(A, "Scierie", "Claude Code has finished and is waiting for your reply."),
+        Assert.Equal(new WaitingAlert(A, "Scierie", "The agent has finished and is waiting for your reply."),
             notifier.Flush(T0 + WaitingNotifier.SettleDelay));
 
         // Réponse vue (pastille grise) avant la fin du délai : plus de notification.
@@ -112,7 +112,7 @@ public sealed class NotificationTests
         var notifier = Create();
         notifier.Update(A, "Scierie", SessionState.Idle, WaitReason.Finished, T0);
         notifier.Update(A, "Scierie", SessionState.WaitingForInput, WaitReason.Question, T0);
-        Assert.Equal(new WaitingAlert(A, "Scierie", "Claude Code is asking you a question."), notifier.Flush(T0 + WaitingNotifier.SettleDelay));
+        Assert.Equal(new WaitingAlert(A, "Scierie", "The agent is asking you a question."), notifier.Flush(T0 + WaitingNotifier.SettleDelay));
 
         // Une réponse finie reste signalée seulement après un tour en cours.
         notifier.Update(A, "Scierie", SessionState.Finished, WaitReason.Finished, T0.AddSeconds(5));
@@ -157,7 +157,7 @@ public sealed class NotificationTests
         {
             RunThenWait(notifier, A, new string('x', 80), WaitReason.Permission);
             var alert = notifier.Flush(T0.AddSeconds(5))!;
-            Assert.Equal("Claude Code attend votre autorisation.", alert.Message);
+            Assert.Equal("L'agent attend votre autorisation.", alert.Message);
             Assert.Equal(WaitingNotifier.MaxTitleLength, alert.Title.Length);
 
             // Long chemin coupé par le début : le projet et la session restent lisibles.
@@ -169,7 +169,7 @@ public sealed class NotificationTests
 
             notifier.Update(A, "Scierie", SessionState.Running, WaitReason.Finished, T0);
             notifier.Update(A, "Scierie", SessionState.WaitingForInput, WaitReason.Question, T0);
-            Assert.Equal("Claude Code vous pose une question.", notifier.Flush(T0.AddSeconds(5))!.Message);
+            Assert.Equal("L'agent vous pose une question.", notifier.Flush(T0.AddSeconds(5))!.Message);
         }
         finally
         {

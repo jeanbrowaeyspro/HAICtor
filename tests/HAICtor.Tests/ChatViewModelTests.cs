@@ -409,7 +409,7 @@ public class ChatViewModelTests
         clock.Advance(ChatViewModel.ReceiptDelay);
         Assert.Equal((ChatViewModel.QueuedStatus, ChatViewModel.SendNowAction), (bubble.Status, bubble.Action));
 
-        // Remis dans la saisie de Claude Code (Échap sans tour en cours) : il n'y a plus qu'à retirer la bulle.
+        // Remis dans la saisie de l'agent (Échap sans tour en cours) : il n'y a plus qu'à retirer la bulle.
         chat.Apply(Entries(QueueOperation("popAll", "Continue", 20)), restarted: false);
         Assert.Equal((ChatViewModel.ReturnedStatus, null, true), (bubble.Status, bubble.Action, bubble.CanRemove));
 

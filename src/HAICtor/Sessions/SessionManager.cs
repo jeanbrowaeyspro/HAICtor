@@ -264,7 +264,7 @@ internal sealed partial class SessionManager : IDisposable
             Log.Error($"Lancement de la session \"{session.Name}\" en échec", exception);
             active?.Dispose();
             ShowHistory(session);
-            _dialogs.ShowError(Localizer.Instance["Start"], Localizer.Instance.Format("Claude Code could not be started: {0}", exception.Message));
+            _dialogs.ShowError(Localizer.Instance["Start"], Localizer.Instance.Format("The agent could not be started: {0}", exception.Message));
             return;
         }
 

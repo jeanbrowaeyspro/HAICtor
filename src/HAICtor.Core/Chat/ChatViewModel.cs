@@ -29,9 +29,9 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
     /// <summary>États d'une bulle provisoire (<see cref="ChatPromptItem.Status"/>).</summary>
     public const string SendingStatus = "Sending...";
     public const string QueuedStatus = "Queued";
-    public const string WaitingStatus = "Waiting for Claude Code to start";
+    public const string WaitingStatus = "Waiting for the agent to start";
     public const string NotSentStatus = "Not sent";
-    public const string ReturnedStatus = "Back in Claude Code's input";
+    public const string ReturnedStatus = "Back in the agent's input";
 
     /// <summary>Boutons d'une bulle provisoire (<see cref="ChatPromptItem.Action"/>).</summary>
     public const string SendNowAction = "Send now";

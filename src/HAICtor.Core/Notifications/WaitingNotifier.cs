@@ -214,9 +214,9 @@ public sealed class WaitingNotifier
 
     private static string ReasonKey(WaitReason reason) => reason switch
     {
-        WaitReason.Permission => "Claude Code is waiting for your permission.",
-        WaitReason.Question => "Claude Code is asking you a question.",
-        _ => "Claude Code has finished and is waiting for your reply.",
+        WaitReason.Permission => "The agent is waiting for your permission.",
+        WaitReason.Question => "The agent is asking you a question.",
+        _ => "The agent has finished and is waiting for your reply.",
     };
 
     internal static string Cut(string text, int length) => text.Length <= length ? text : text[..(length - 1)] + "…";

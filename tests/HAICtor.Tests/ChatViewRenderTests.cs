@@ -90,7 +90,7 @@ public sealed class ChatViewRenderTests
                 Assert.Contains("Refuser", texts);
                 Assert.Contains("Envoyer", texts);
                 Assert.Contains("Message à l'agent", texts);
-                Assert.DoesNotContain("Claude Code pose une question dans le terminal.", texts);
+                Assert.DoesNotContain("L'agent pose une question dans le terminal.", texts);
 
                 // Réponse donnée : la carte quitte le chat.
                 chat.Permissions[0].AllowCommand.Execute(null);
@@ -100,7 +100,7 @@ public sealed class ChatViewRenderTests
                 texts = SubagentsPanelRenderTests.VisibleTexts(host);
                 Assert.DoesNotContain("Autoriser", texts);
                 Assert.DoesNotContain("Message à l'agent", texts);
-                Assert.Contains("Claude Code pose une question dans le terminal.", texts);
+                Assert.Contains("L'agent pose une question dans le terminal.", texts);
 
                 // Saisie vide à la fin d'un tour : la suggestion de Claude Code remplace l'invitation.
                 chat.Draft = "";
@@ -162,7 +162,7 @@ public sealed class ChatViewRenderTests
                 Assert.Contains("No, exit", texts);
                 Assert.Contains("Yes, I trust this folder", texts);
                 Assert.Contains("Répondre dans le terminal", texts);
-                Assert.DoesNotContain("Claude Code pose une question dans le terminal.", texts);
+                Assert.DoesNotContain("L'agent pose une question dans le terminal.", texts);
             }
             finally
             {

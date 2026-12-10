@@ -114,7 +114,7 @@
                             <ItemsControl Focusable="False" ItemsSource="{Binding Chat.Permissions}"
                                           ItemTemplate="{StaticResource PermissionTemplate}" />
                             <ContentControl Focusable="False" Content="{Binding Chat.MenuCard}" />
-                            <TextBlock TextWrapping="Wrap" Text="{l:Tr 'Claude Code is asking a question in the terminal.'}"
+                            <TextBlock TextWrapping="Wrap" Text="{l:Tr 'The agent is asking a question in the terminal.'}"
                                        Visibility="{Binding Chat.TerminalQuestion, Converter={StaticResource Visible}, FallbackValue=Collapsed}" />
                         </StackPanel>
                         <Button HorizontalAlignment="Right" Margin="0,10,0,0" Padding="12,4"
