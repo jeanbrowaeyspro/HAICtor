@@ -34,6 +34,7 @@ Choisir le modèle d'une session dans une seule liste, modèles Claude et Mistra
   1. Résumé de la conversation par le plus petit modèle du fournisseur précédent : Haiku pour Claude, le plus petit modèle proposé par Vibe pour Mistral (Mistral Large 4 tant que c'est le seul).
   2. Le résumé est donné au nouvel agent comme début de conversation, sans s'afficher comme un message de l'utilisateur.
   3. Le fil reste à l'écran sans rechargement visible ni retour en arrière de la position de lecture.
+- Fil à l'écran : HAICtor garde sa propre copie du fil Mistral à mesure qu'il arrive (entrées du fil converties), sous le dossier de données de HAICtor. Une session arrêtée ou passée par Mistral s'affiche sans lancer Vibe. Une session Vibe créée hors de HAICtor, sans copie, reste rejouée par Vibe (`session/load`) (Jean, 2026-12-10).
 - Retour vers Claude : la session Claude précédente est reprise sous le même identifiant, résumé écrit dans son .jsonl comme pour la bascule de compactage (groupe d'onglets Claude in Chrome et Remote Control gardés).
 - (à préciser selon les questions ouvertes)
 
@@ -61,14 +62,14 @@ Choisir le modèle d'une session dans une seule liste, modèles Claude et Mistra
 - Une seule jauge de contexte, quota Vibe avec les jauges du compte (Jean, 2026-12-10).
 - "Dernière activité" à gauche, largeur réduite (Jean, 2026-12-10).
 - "Message à l'agent" dans la saisie (Jean, 2026-12-10).
+- Fil Mistral : copie gardée par HAICtor pour l'affichage, sans dépendre du format des fichiers de Vibe ni le relancer. Remplace pour les sessions de HAICtor la relecture par `session/load` (Jean, 2026-12-10).
 
 ### Questions ouvertes
 
 Priorité haute
-1. Historique d'une session passée par Mistral : à l'écran, la partie Mistral n'est lisible qu'en relançant Vibe. Faut-il lire les fichiers de session de Vibe, garder une copie du fil dans HAICtor, ou relancer Vibe pour le rejouer ?
-2. Nouvelle session : le fournisseur suit-il le modèle choisi par défaut (réglage général, dernier choix de l'environnement), l'entrée "Nouvelle session Mistral" disparaissant ?
-3. Modèles Mistral avant l'ouverture d'une session Vibe (lente) : garder la dernière liste fournie par Vibe pour la proposer tout de suite ?
+1. Nouvelle session : le fournisseur suit-il le modèle choisi par défaut (réglage général, dernier choix de l'environnement), l'entrée "Nouvelle session Mistral" disparaissant ?
+2. Modèles Mistral avant l'ouverture d'une session Vibe (lente) : garder la dernière liste fournie par Vibe pour la proposer tout de suite ?
 
 Priorité moyenne
-4. Moment du changement d'agent : résumé lancé dès le choix du modèle, message suivant retenu jusqu'à ce que le résumé soit prêt ?
-5. Réglages sans équivalent chez l'autre fournisseur (mode Plan, niveaux de réflexion xhigh et max) : valeur la plus proche, ou valeur par défaut ?
+3. Moment du changement d'agent : résumé lancé dès le choix du modèle, message suivant retenu jusqu'à ce que le résumé soit prêt ?
+4. Réglages sans équivalent chez l'autre fournisseur (mode Plan, niveaux de réflexion xhigh et max) : valeur la plus proche, ou valeur par défaut ?
