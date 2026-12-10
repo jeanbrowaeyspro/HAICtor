@@ -4,9 +4,6 @@
              xmlns:local="clr-namespace:HAICtor.Panels"
              xmlns:l="clr-namespace:HAICtor.Localization"
              xmlns:memory="clr-namespace:HAICtor.Core.Memory;assembly=HAICtor.Core">
-    <local:SessionPanel.Resources>
-    </local:SessionPanel.Resources>
-
     <Grid>
         <!-- Aucune session en cours affichée. -->
         <TextBlock x:Name="NoSessionText" Style="{StaticResource MessageText}" VerticalAlignment="Center"

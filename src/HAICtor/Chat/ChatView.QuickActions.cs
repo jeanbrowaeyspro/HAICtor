@@ -1,13 +1,10 @@
 using System.ComponentModel;
-using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
 using System.Windows.Input;
 using HAICtor.Core.Chat;
 using HAICtor.Core.Chat.QuickActions;
 using HAICtor.Core.Diagnostics;
-using HAICtor.Core.Localization;
 
 namespace HAICtor.Chat;
 

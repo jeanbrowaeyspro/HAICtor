@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Windows.Controls;
 using HAICtor.Core.Diagnostics;
 using HAICtor.Core.Extensions;

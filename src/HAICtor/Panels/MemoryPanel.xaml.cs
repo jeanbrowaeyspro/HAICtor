@@ -1,5 +1,4 @@
 using System.Windows;
-using System.Windows.Controls;
 using HAICtor.Core.Localization;
 using HAICtor.Core.Memory;
 using HAICtor.Core.Transcripts;

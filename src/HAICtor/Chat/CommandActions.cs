@@ -5,7 +5,6 @@ using HAICtor.Core.Chat.QuickActions;
 using HAICtor.Core.Diagnostics;
 using HAICtor.Core.Localization;
 using HAICtor.Dialogs;
-using HAICtor.Panels;
 
 namespace HAICtor.Chat;
 
