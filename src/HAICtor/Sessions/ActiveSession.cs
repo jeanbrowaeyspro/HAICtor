@@ -35,6 +35,7 @@ internal sealed class ActiveSession : IRunningSession, ISessionConsole, IPermiss
     /// </summary>
     private static readonly TimeSpan PointerlessMenuDelay = TimeSpan.FromSeconds(2);
 
+    private readonly StartupScreen _startup = new();
     private bool _disposed;
     private int _screenReadPending;
 
@@ -175,6 +176,27 @@ internal sealed class ActiveSession : IRunningSession, ISessionConsole, IPermiss
     {
         Connection.Start(Terminal.Columns, Terminal.Rows);
         _ = Task.Delay(LoginPromptWindow).ContinueWith(_ => LoginPrompt.Stop(), TaskScheduler.Default);
+        _ = Task.Delay(StartupScreen.Delay).ContinueWith(_ => Terminal.Dispatcher.BeginInvoke(CheckStartupScreen), TaskScheduler.Default);
+    }
+
+    /// <summary>
+    /// Écran resté inconnu après <see cref="StartupScreen.Delay"/> : compté comme question posée dans le terminal,
+    /// signalé comme écart de format, et son texte écrit dans le journal (profil de l'utilisateur masqué) pour que
+    /// HAICtor apprenne à le lire.
+    /// </summary>
+    private void CheckStartupScreen()
+    {
+        if (_disposed)
+            return;
+        var text = ScreenText();
+        if (!_startup.Expire(Screen, text.Trim().Length > 0))
+            return;
+        FormatDrift.Shared.Report(FunctionFamily.Questions, "écran de démarrage sans saisie ni menu lisible");
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        Log.Warning("Écran de démarrage non reconnu, compté comme question posée dans le terminal :" + Environment.NewLine
+            + text.Replace(profile, "%USERPROFILE%", StringComparison.OrdinalIgnoreCase).TrimEnd());
+        Screen = _startup.Apply(Screen);
+        ScreenChanged?.Invoke(this, Screen);
     }
 
     /// <summary>
@@ -281,7 +303,7 @@ internal sealed class ActiveSession : IRunningSession, ISessionConsole, IPermiss
     private void ReadScreen()
     {
         Interlocked.Exchange(ref _screenReadPending, 0);
-        var screen = TerminalScreen.Read(ScreenRows());
+        var screen = _startup.Apply(TerminalScreen.Read(ScreenRows()));
         if (_disposed || screen == Screen)
             return;
         Screen = screen;

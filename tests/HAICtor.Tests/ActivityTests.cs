@@ -311,6 +311,15 @@ public class SessionActivityTests
     }
 
     [Fact]
+    public void Setup_screen_waits_even_while_starting()
+    {
+        var starting = new SessionActivity { Starting = true, Screen = new TerminalScreen() { Setup = true } };
+        Assert.Equal(SessionState.WaitingForInput, starting.State);
+        Assert.Equal(Core.Notifications.WaitReason.Question, starting.WaitReason);
+        Assert.Equal(SessionState.Running, (starting with { Screen = new TerminalScreen() }).State);
+    }
+
+    [Fact]
     public void Pending_permission_always_waits()
     {
         var hooks = new HookSnapshot(SessionState.Running, Start, true);

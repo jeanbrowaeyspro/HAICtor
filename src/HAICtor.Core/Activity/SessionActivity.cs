@@ -80,8 +80,9 @@ public sealed record SessionActivity(HookSnapshot? Hooks = null, TranscriptSnaps
     public SessionState State => StateAt(DateTimeOffset.Now);
 
     /// <summary>
-    /// État de la session à l'heure donnée. En attente tant qu'une autorisation est demandée ou qu'un menu attend un
-    /// choix dans le terminal, même au démarrage (confiance du dossier, avant tout hook) ; en cours pendant le
+    /// État de la session à l'heure donnée. En attente tant qu'une autorisation est demandée, qu'un menu attend un
+    /// choix dans le terminal ou qu'un écran du premier lancement attend une réponse, même au démarrage (confiance du
+    /// dossier, avant tout hook) ; en cours pendant le
     /// démarrage avec un message à envoyer ; sinon la plus récente des sources datées (hooks, .jsonl depuis le
     /// lancement, message envoyé depuis moins de <see cref="PromptAcknowledgeDelay"/>), inactive si aucune ne l'est
     /// encore. Une question refermée sans hook compte comme une fin de tour au retour de la saisie. Une réponse finie
@@ -90,7 +91,7 @@ public sealed record SessionActivity(HookSnapshot? Hooks = null, TranscriptSnaps
     /// </summary>
     public SessionState StateAt(DateTimeOffset now)
     {
-        if (Hooks?.PermissionPending == true || Screen?.Menu == true)
+        if (Hooks?.PermissionPending == true || Screen is { Menu: true } or { Setup: true })
             return SessionState.WaitingForInput;
         if (Starting)
             return SessionState.Running;
