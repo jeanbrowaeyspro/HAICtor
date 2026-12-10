@@ -37,7 +37,7 @@ public static class PathTranslation
     private static List<string> Split(string path)
     {
         var text = path.Trim();
-        var unc = text.StartsWith(@"\\") || text.StartsWith("//");
+        var unc = text.StartsWith(@"\\", StringComparison.Ordinal) || text.StartsWith("//", StringComparison.Ordinal);
         var list = text.Split(['\\', '/'], StringSplitOptions.RemoveEmptyEntries).ToList();
         if (unc && list.Count > 0)
             list[0] = @"\\" + list[0];
