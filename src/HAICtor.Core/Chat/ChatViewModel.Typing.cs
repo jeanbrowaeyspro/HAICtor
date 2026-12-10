@@ -73,15 +73,7 @@ public sealed partial class ChatViewModel
     /// <summary>Saisie remplacée par le programme, sans la dater, curseur à la fin.</summary>
     private void ReplaceDraftText(string text)
     {
-        _replacingText = true;
-        try
-        {
-            Draft = text;
-        }
-        finally
-        {
-            _replacingText = false;
-        }
+        ReplaceText(() => Draft = text);
         DraftReplaced?.Invoke(this, EventArgs.Empty);
     }
 
@@ -91,10 +83,16 @@ public sealed partial class ChatViewModel
         if (_answerToRestore is not { } answer || card.Questions.Count == 0)
             return;
         _answerToRestore = null;
+        ReplaceText(() => card.Questions[0].OtherText = answer);
+    }
+
+    /// <summary>Texte remis par le programme, sans dater la saisie.</summary>
+    private void ReplaceText(Action replace)
+    {
         _replacingText = true;
         try
         {
-            card.Questions[0].OtherText = answer;
+            replace();
         }
         finally
         {

@@ -42,24 +42,11 @@ public static class FrontMatter
     }
 
     /// <summary>Première ligne de texte après l'en-tête, titre Markdown sans ses "#", vide s'il n'y en a pas.</summary>
-    public static string FirstLine(string file)
-    {
-        var lines = ReadLines(file);
-        var start = 0;
-        if (lines.Count > 0 && lines[0].Trim() == Fence)
-            start = lines.FindIndex(1, line => line.Trim() == Fence) + 1;
-        return lines.Skip(Math.Max(start, 0)).Select(line => line.Trim().TrimStart('#').Trim()).FirstOrDefault(line => line.Length > 0) ?? "";
-    }
+    public static string FirstLine(string file) =>
+        BodyLines(file).Select(line => line.Trim().TrimStart('#').Trim()).FirstOrDefault(line => line.Length > 0) ?? "";
 
     /// <summary>Texte qui suit l'en-tête (tout le fichier s'il n'en a pas), vide si le fichier est illisible.</summary>
-    public static string Body(string file)
-    {
-        var lines = ReadLines(file);
-        var start = 0;
-        if (lines.Count > 0 && lines[0].Trim() == Fence && lines.FindIndex(1, line => line.Trim() == Fence) is var end and > 0)
-            start = end + 1;
-        return string.Join("\n", lines.Skip(start)).Trim('\n', '\r');
-    }
+    public static string Body(string file) => string.Join("\n", BodyLines(file)).Trim('\n', '\r');
 
     /// <summary>
     /// Valeur écrite dans un en-tête : entre guillemets simples (sans séquence d'échappement en YAML, apostrophe
@@ -78,11 +65,14 @@ public static class FrontMatter
         _ => value,
     };
 
-    private static List<string> ReadLines(string file)
+    /// <summary>Lignes qui suivent l'en-tête (tout le fichier s'il n'en a pas), aucune si le fichier est illisible.</summary>
+    private static IEnumerable<string> BodyLines(string file)
     {
         try
         {
-            return File.ReadAllLines(file).ToList();
+            var lines = File.ReadAllLines(file);
+            var end = lines.Length > 0 && lines[0].Trim() == Fence ? Array.FindIndex(lines, 1, line => line.Trim() == Fence) : -1;
+            return lines.Skip(end + 1);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

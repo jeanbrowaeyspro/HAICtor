@@ -57,33 +57,22 @@ public static class MarkdownInlineParser
                     buffer.Append(' ');
                 i++;
             }
-            else if (c == '`')
+            else if (c == '`' && CodeSpan(text, i) is { } span)
             {
-                if (CodeSpan(text, i) is { } span)
-                {
-                    Add(new MarkdownCode(span.Code));
-                    i = span.End;
-                }
-                else
-                {
-                    var run = RunLength(text, i);
-                    buffer.Append(text, i, run);
-                    i += run;
-                }
+                Add(new MarkdownCode(span.Code));
+                i = span.End;
             }
-            else if (c is '*' or '_' or '~')
+            else if (c is '*' or '_' or '~' && Styled(text, i) is { } styled)
             {
-                if (Styled(text, i) is { } styled)
-                {
-                    Add(styled.Node);
-                    i = styled.End;
-                }
-                else
-                {
-                    var run = RunLength(text, i);
-                    buffer.Append(text, i, run);
-                    i += run;
-                }
+                Add(styled.Node);
+                i = styled.End;
+            }
+            else if (c is '`' or '*' or '_' or '~')
+            {
+                // Délimiteurs sans fermeture : la suite entière reste du texte.
+                var run = RunLength(text, i);
+                buffer.Append(text, i, run);
+                i += run;
             }
             else if ((c == '[' || (c == '!' && next == '[')) && Link(text, c == '!' ? i + 1 : i) is { } link)
             {
