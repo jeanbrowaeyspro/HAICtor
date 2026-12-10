@@ -28,7 +28,7 @@ public sealed record CommandLocation(CustomCommandOrigin Origin, PluginTarget? P
     };
 
     /// <summary>Appel d'une commande de ce nom à cet emplacement.</summary>
-    public string InvocationOf(string name) => "/" + (Plugin is null ? "" : Plugin.Plugin + ":") + name;
+    public string InvocationOf(string name) => CustomCommand.InvocationOf(Plugin?.Plugin, name);
 
     public override string ToString() => Label;
 }
@@ -92,7 +92,7 @@ public sealed class CustomCommandManager(string configDirectory, string? project
             (folder, replaced) => CustomCommands.Write(folder, name, description, instructions, editing?.File, replaced));
         return editing is null || same || !result.Succeeded
             ? Finish(result, null, location, name)
-            : Finish(result, await RemoveAsync(editing), location, name, editing);
+            : Finish(result, await DeleteAsync(editing), location, name, editing);
     }
 
     /// <summary>Déplace la commande telle quelle (en-tête et instructions) : écrite à la destination, puis retirée de son origine.</summary>
@@ -109,11 +109,8 @@ public sealed class CustomCommandManager(string configDirectory, string? project
         }
         var result = await WriteAsync(destination, command.Name, text, null, "Command {0} added",
             (folder, _) => CustomCommands.Copy(command.File, folder, command.Name));
-        return result.Succeeded ? Finish(result, await RemoveAsync(command), destination, command.Name, command) : result;
+        return result.Succeeded ? Finish(result, await DeleteAsync(command), destination, command.Name, command) : result;
     }
-
-    /// <summary>Supprime la commande : Corbeille, ou retrait du dépôt du plugin.</summary>
-    public Task<CommandResult> DeleteAsync(CustomCommand command) => RemoveAsync(command);
 
     /// <summary>
     /// Écrit à <paramref name="location"/> par <paramref name="write"/> (dossier, fichier remplacé de la même commande
@@ -162,8 +159,8 @@ public sealed class CustomCommandManager(string configDirectory, string? project
         }
     }
 
-    /// <summary>Retire la commande de son emplacement.</summary>
-    private async Task<CommandResult> RemoveAsync(CustomCommand command)
+    /// <summary>Supprime la commande : Corbeille, ou retrait du dépôt du plugin.</summary>
+    public async Task<CommandResult> DeleteAsync(CustomCommand command)
     {
         var tr = Localizer.Instance;
         if (command.Origin != CustomCommandOrigin.Plugin)

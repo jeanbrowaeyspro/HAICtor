@@ -161,7 +161,7 @@ public sealed class SideQuestionTests
                 Assert.Equal(["Envoyer normalement", "Envoyer en question rapide (/btw)"],
                     view.SendOptionsButton.ContextMenu!.Items.OfType<MenuItem>().Select(item => item.Header as string));
                 var config = Path.Combine(temp.Path, "config");
-                CustomCommands.Save(Path.Combine(config, "commands"), "publier-essai", "Fusionne les branches puis publie", "Publie.");
+                CustomCommands.Write(Path.Combine(config, "commands"), "publier-essai", "Fusionne les branches puis publie", "Publie.", null, null);
                 chat.Input.SetProject(Path.Combine(temp.Path, "projet"), config);
                 view.QuickActionsButton.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
                 for (var wait = 0; wait < 200 && chat.QuickActions.Items.Count == 0; wait++)

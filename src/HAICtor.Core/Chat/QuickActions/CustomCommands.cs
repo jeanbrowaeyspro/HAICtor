@@ -24,7 +24,10 @@ public sealed record CustomCommand(
     string Name, string Description, string File, CustomCommandOrigin Origin, string? Plugin = null, string? Marketplace = null, bool Writable = false)
 {
     /// <summary>Texte envoyé à Claude Code ("/nom", ou "/plugin:nom").</summary>
-    public string Invocation => "/" + (Plugin is null ? "" : Plugin + ":") + Name;
+    public string Invocation => InvocationOf(Plugin, Name);
+
+    /// <summary>Appel de la commande <paramref name="name"/> du plugin donné, ou sans plugin.</summary>
+    public static string InvocationOf(string? plugin, string name) => "/" + (plugin is null ? "" : plugin + ":") + name;
 
     /// <summary>Commande personnelle, de projet, ou d'un plugin modifiable : modifiable, déplaçable et supprimable.</summary>
     public bool IsEditable => Origin != CustomCommandOrigin.Plugin || Writable;
@@ -88,18 +91,12 @@ public static partial class CustomCommands
     /// <summary>
     /// Écrit la commande <paramref name="name"/> dans <paramref name="folder"/> (fichier temporaire puis remplacement).
     /// Nouvelle commande : en-tête avec sa description et disable-model-invocation: true, pour qu'elle ne soit pas
-    /// chargée dans le contexte entre deux usages. Commande modifiée (<paramref name="replacing"/>) : les autres clés
-    /// de son en-tête sont gardées, l'ancien fichier est retiré si elle change de nom. Rend le fichier écrit.
+    /// chargée dans le contexte entre deux usages. Commande modifiée : les autres clés de l'en-tête de
+    /// <paramref name="headerFile"/> sont gardées, <paramref name="replacedFile"/> (fichier de la même commande dans ce
+    /// dossier) est retiré si elle change de nom. Rend le fichier écrit.
     /// </summary>
     /// <exception cref="ArgumentException">Nom refusé.</exception>
     /// <exception cref="InvalidOperationException">Une autre commande porte déjà ce nom dans ce dossier.</exception>
-    public static string Save(string folder, string name, string description, string instructions, CustomCommand? replacing = null) =>
-        Write(folder, name, description, instructions, replacing?.File, replacing?.File);
-
-    /// <summary>
-    /// Écrit la commande comme <see cref="Save"/> : en-tête repris de <paramref name="headerFile"/> s'il est donné, et
-    /// <paramref name="replacedFile"/> (fichier de la même commande dans ce dossier) retiré s'il change de nom.
-    /// </summary>
     public static string Write(string folder, string name, string description, string instructions, string? headerFile, string? replacedFile)
     {
         var file = Target(folder, name, replacedFile);

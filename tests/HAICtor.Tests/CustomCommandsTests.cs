@@ -18,8 +18,8 @@ public sealed class CustomCommandsTests
         var personal = CustomCommands.FolderOf(CustomCommandOrigin.Personal, config, project)!;
         var local = CustomCommands.FolderOf(CustomCommandOrigin.Project, config, project)!;
 
-        var file = CustomCommands.Save(personal, "publier-essai", "Fusionne : puis publie", "Vérifie les branches.\r\nPuis publie.");
-        CustomCommands.Save(local, "tests", "Lance les tests", "dotnet test");
+        var file = CustomCommands.Write(personal, "publier-essai", "Fusionne : puis publie", "Vérifie les branches.\r\nPuis publie.", null, null);
+        CustomCommands.Write(local, "tests", "Lance les tests", "dotnet test", null, null);
         Assert.StartsWith("---" + Environment.NewLine + "description: 'Fusionne : puis publie'" + Environment.NewLine
             + "disable-model-invocation: true", File.ReadAllText(file));
 
@@ -31,9 +31,9 @@ public sealed class CustomCommandsTests
         Assert.Equal("Vérifie les branches.\nPuis publie.", CustomCommands.Instructions(saved));
 
         // Nom déjà pris : rien n'est écrasé. Renommée : l'ancien fichier disparaît, l'en-tête reste.
-        Assert.Throws<InvalidOperationException>(() => CustomCommands.Save(personal, "publier-essai", "x", "y"));
-        Assert.Throws<ArgumentException>(() => CustomCommands.Save(personal, "Publier Essai", "x", "y"));
-        var renamed = CustomCommands.Save(personal, "publier", "Publie", "Publie.", saved);
+        Assert.Throws<InvalidOperationException>(() => CustomCommands.Write(personal, "publier-essai", "x", "y", null, null));
+        Assert.Throws<ArgumentException>(() => CustomCommands.Write(personal, "Publier Essai", "x", "y", null, null));
+        var renamed = CustomCommands.Write(personal, "publier", "Publie", "Publie.", saved.File, saved.File);
         Assert.False(File.Exists(file));
         Assert.Contains("disable-model-invocation: true", File.ReadAllText(renamed));
 
@@ -76,7 +76,7 @@ public sealed class CustomCommandsTests
         await manager.LoadTargetsAsync();
         var plugin = Assert.Single(manager.Locations, location => location.Plugin is not null);
 
-        CustomCommands.Save(CustomCommands.FolderOf(CustomCommandOrigin.Personal, config, null)!, "publier", "Publie", "Publie.");
+        CustomCommands.Write(CustomCommands.FolderOf(CustomCommandOrigin.Personal, config, null)!, "publier", "Publie", "Publie.", null, null);
         var personal = Assert.Single(manager.Read());
 
         // Envoi refusé : la commande reste personnelle.
@@ -97,7 +97,7 @@ public sealed class CustomCommandsTests
         Assert.True(inPlugin.IsEditable);
 
         // Retour en personnelle, nom déjà pris refusé sans rien retirer du plugin.
-        CustomCommands.Save(CustomCommands.FolderOf(CustomCommandOrigin.Personal, config, null)!, "publier", "Autre", "Autre.");
+        CustomCommands.Write(CustomCommands.FolderOf(CustomCommandOrigin.Personal, config, null)!, "publier", "Autre", "Autre.", null, null);
         Assert.Equal("A command with this name already exists here.", (await manager.MoveAsync(inPlugin, CommandLocation.Personal)).Message);
         Assert.True(File.Exists(inPlugin.File));
         File.Delete(Path.Combine(CustomCommands.FolderOf(CustomCommandOrigin.Personal, config, null)!, "publier.md"));
