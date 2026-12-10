@@ -583,7 +583,7 @@
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
                                 <Setter Property="Visibility" Value="Collapsed" />
-                                <Setter Property="Text" Value="{l:Tr 'Message to Claude'}" />
+                                <Setter Property="Text" Value="{l:Tr 'Message to the agent'}" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding Draft}" Value="">
                                         <Setter Property="Visibility" Value="Visible" />

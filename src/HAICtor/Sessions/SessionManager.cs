@@ -422,7 +422,7 @@ internal sealed partial class SessionManager : IDisposable
     private void RefreshTitles()
     {
         var files = new List<(Session Session, SessionLaunchInfo Info)>();
-        foreach (var session in _store.Sessions.Where(s => !s.NameChosen && !s.NeverStarted))
+        foreach (var session in _store.Sessions.Where(s => !s.NameChosen && !s.NeverStarted && s.Provider == SessionProvider.Claude))
         {
             if (TryGetLaunchInfo(session) is { } info)
                 files.Add((session, info));

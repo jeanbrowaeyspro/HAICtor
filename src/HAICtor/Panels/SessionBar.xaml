@@ -87,7 +87,7 @@
 
         <StackPanel Orientation="Horizontal">
             <!-- Dernière activité : largeur fixe pour que les listes ne bougent ni d'une session à l'autre ni avec le temps. -->
-            <StackPanel Width="190" Margin="0,0,8,0" VerticalAlignment="Center">
+            <StackPanel Width="135" Margin="0,0,8,0" VerticalAlignment="Center">
                 <TextBlock Text="{l:Tr 'Last activity:'}" Foreground="{DynamicResource HaictorMutedTextBrush}" />
                 <TextBlock x:Name="ActivityLabel" Text="{Binding ActivityText}" TextTrimming="CharacterEllipsis"
                            Foreground="{DynamicResource HaictorMutedTextBrush}" />

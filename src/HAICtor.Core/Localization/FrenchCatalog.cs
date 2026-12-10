@@ -494,7 +494,7 @@ public static class FrenchCatalog
         ["Resume button message"] = "Message du bouton Reprendre",
         ["(empty = none)"] = "(vide = aucun)",
         ["continue"] = "reprends",
-        ["Message to Claude"] = "Message à Claude",
+        ["Message to the agent"] = "Message à l'agent",
         ["Attach files"] = "Joindre des fichiers",
         ["Attach files (or paste an image, or drop files on the input)"] =
             "Joindre des fichiers (ou coller une image, ou déposer des fichiers sur la saisie)",
