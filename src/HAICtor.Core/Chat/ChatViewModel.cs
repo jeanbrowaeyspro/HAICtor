@@ -308,6 +308,9 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         if (_pendingPrompt is not { } prompt)
             return;
         ClearPendingPrompt();
+        // Bascule prête (changement d'agent) : le message en attente part au nouvel agent.
+        if (Switch?.Invoke(prompt) == true)
+            return;
         SubmitAsync(prompt, _queue.Find(prompt)).Forget();
     }
 

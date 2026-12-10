@@ -221,6 +221,12 @@ internal sealed partial class SessionManager : IDisposable
         // Nouvelle session : son agent est celui du modèle retenu pour elle.
         if (session.NeverStarted)
             _store.SetProvider(session, ModelCatalog.ProviderOf(_store.ChosenOptionsOf(session).Model));
+        // Session arrêtée passée à un modèle de l'autre fournisseur : son agent résume d'abord la conversation.
+        else if (OtherProviderModel(session) is { } model)
+        {
+            _switchOnReady[session.Id] = (model, prompt);
+            prompt = null;
+        }
         if (session.Provider == SessionProvider.Mistral)
         {
             StartVibe(session, prompt);
@@ -289,6 +295,9 @@ internal sealed partial class SessionManager : IDisposable
         if (session.PendingMoveFrom is not null)
             Moves.ShowPendingMove(active);
         active.Controls.OptionsChanged += (_, _) => _store.SetLaunchOptions(session, active.Controls.Options);
+        WatchProviderSwitch(active);
+        if (_switchOnReady.ContainsKey(session.Id))
+            WhenInputReady(active, () => SwitchOnReady(active));
         active.Controls.Compaction = CreateCompaction(active, info);
         active.Source = () => SourceOf(active, info);
         active.Chat.SideQuestions = new SideQuestions(BackgroundClaude, active.Source);
@@ -459,12 +468,12 @@ internal sealed partial class SessionManager : IDisposable
             TranscriptTitle.Append(path, info.ClaudeSessionId, rename.Session.Name);
     }
 
-    /// <summary>Commande /rename envoyée avec le nom de la session dès que Claude Code lit le clavier.</summary>
-    private static void RenameWhenReady(ActiveSession active)
+    /// <summary>Action faite dès que Claude Code lit le clavier.</summary>
+    private static void WhenInputReady(ActiveSession active, Action action)
     {
         if (active.IsInputReady)
         {
-            active.Controls.SendCommand(TranscriptTitle.RenameCommand(active.Session.Name));
+            action();
             return;
         }
         EventHandler? handler = null;
@@ -473,10 +482,14 @@ internal sealed partial class SessionManager : IDisposable
             if (!active.IsInputReady)
                 return;
             active.InputReadyChanged -= handler;
-            RenameWhenReady(active);
+            action();
         };
         active.InputReadyChanged += handler;
     }
+
+    /// <summary>Commande /rename envoyée avec le nom de la session dès que Claude Code lit le clavier.</summary>
+    private static void RenameWhenReady(ActiveSession active) =>
+        WhenInputReady(active, () => active.Controls.SendCommand(TranscriptTitle.RenameCommand(active.Session.Name)));
 
     /// <summary>Lancement de la session, null si son environnement est introuvable.</summary>
     internal SessionLaunchInfo? TryGetLaunchInfo(Session session)
@@ -492,19 +505,28 @@ internal sealed partial class SessionManager : IDisposable
     }
 
     /// <summary>
-    /// Conversations d'avant les compactages de la session, en tête du chat : chacune lue dans son fichier .jsonl du
-    /// même dossier de projet (aucune ligne s'il a disparu).
+    /// Conversations d'avant la conversation en cours, en tête du chat, la plus récente en premier : les parties menées
+    /// par l'autre agent (fil Claude lu dans son .jsonl, fil Mistral dans sa copie), puis celles d'avant les compactages
+    /// des versions précédentes (aucune ligne pour un fichier disparu).
     /// </summary>
     private void ShowEarlier(Session session, SessionLaunchInfo info, ChatViewModel chat)
     {
         var root = ProjectsRootOf(info);
-        var conversations = session.EarlierClaudeSessionIds.AsEnumerable().Reverse()
-            .Select(id => (Func<IReadOnlyList<TranscriptEntry>>)(() =>
-                TranscriptEntries.ReadFile(TranscriptLocator.Locate(root, info.WorkingDirectory, id))))
-            .ToList();
+        Func<IReadOnlyList<TranscriptEntry>> Claude(Guid id) =>
+            () => TranscriptEntries.ReadFile(TranscriptLocator.Locate(root, info.WorkingDirectory, id));
+        var parts = session.Parts.Where(part => !IsCurrentPart(session, part))
+            .Select(part => part.Provider == SessionProvider.Mistral ? () => VibeThreads.Read(part.Id)
+                : Guid.TryParse(part.Id, out var id) ? Claude(id)
+                : null)
+            .OfType<Func<IReadOnlyList<TranscriptEntry>>>();
+        var conversations = parts.Reverse().Concat(session.EarlierClaudeSessionIds.AsEnumerable().Reverse().Select(Claude)).ToList();
         if (conversations.Count > 0)
             chat.SetEarlierAsync(conversations).Forget();
     }
+
+    /// <summary>Partie menée par l'agent en cours, affichée comme conversation en cours.</summary>
+    private static bool IsCurrentPart(Session session, SessionPart part) => part.Provider == session.Provider
+        && part.Id == (session.Provider == SessionProvider.Claude ? session.ClaudeSessionId.ToString() : session.VibeSessionId);
 
     /// <summary>Fichier .jsonl de la session (qui n'existe pas forcément).</summary>
     internal string TranscriptPath(SessionLaunchInfo info) =>
@@ -518,7 +540,14 @@ internal sealed partial class SessionManager : IDisposable
     {
         var history = new SessionHistory(session, text => Relaunch(session, text), _pastedImages, DecisionLog(session));
         // Environnement de la session introuvable, ou historique en cours de déplacement : chat vide.
-        if (!Moves.IsMoving(session) && TryGetLaunchInfo(session) is { } info)
+        if (session.Provider == SessionProvider.Mistral && TryGetLaunchInfo(session) is { } vibeInfo)
+        {
+            // Fil Mistral : la copie gardée par HAICtor, sans relancer Vibe.
+            if (session.VibeSessionId is { } id)
+                history.Chat.Apply(VibeThreads.Read(id), restarted: false);
+            ShowEarlier(session, vibeInfo, history.Chat);
+        }
+        else if (!Moves.IsMoving(session) && TryGetLaunchInfo(session) is { } info)
         {
             var monitor = ChatTranscript(session, info, history.Chat);
             // Volet des sous-agents et contexte de la barre : remplis aussi pour une session arrêtée.
@@ -1016,8 +1045,8 @@ internal sealed partial class SessionManager : IDisposable
         // Le chat (et le terminal) d'une session qui vient de s'arrêter reste affiché tant qu'elle est sélectionnée.
         if (FindRunning(session) is { } running)
             Show(session, running.View);
-        // Session Mistral : son historique n'est lisible qu'à travers Vibe, qui le rejoue à la reprise.
-        else if (_shown != session && session.Provider == SessionProvider.Mistral)
+        // Session Mistral sans copie de son fil (créée hors de HAICtor) : seul Vibe peut le rejouer.
+        else if (_shown != session && session.Provider == SessionProvider.Mistral && !VibeThreads.Exists(session.VibeSessionId))
             Start(session);
         else if (_shown != session)
             ShowHistory(session);
@@ -1137,13 +1166,12 @@ internal sealed partial class SessionManager : IDisposable
     {
         var active = DisplayedSession;
         var vibe = DisplayedVibe;
-        // Session Mistral arrêtée : la barre de Claude ne la concerne pas.
-        if (active is not null || vibe is not null || _host.Content is not SessionView || _shown?.Provider == SessionProvider.Mistral)
+        if (active is not null || vibe is not null || _host.Content is not SessionView)
             _stopped = null;
         else
             _stopped ??= StoppedControls(_shown!);
         Bar.Current = active?.Controls ?? vibe?.Controls ?? _stopped;
-        Bar.Chat = active?.Chat;
+        Bar.Chat = active?.Chat ?? vibe?.Chat;
     }
 
     /// <summary>Barre de la session arrêtée affichée, null si la session affichée tourne ou s'il n'y en a pas.</summary>

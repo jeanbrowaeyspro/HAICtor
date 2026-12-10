@@ -199,6 +199,13 @@ public sealed class BackgroundCompaction : ObservableObject, IDisposable
     }
 
     /// <summary>
+    /// Texte de reprise donné au nouvel agent d'une session (changement de fournisseur) : le résumé de la conversation,
+    /// puis le message de l'utilisateur. Le chat l'affiche en résumé suivi du message.
+    /// </summary>
+    public static string ResumePrompt(string summary, string message) =>
+        $"{Localizer.Instance[ResumeIntroduction]}\n\n{summary.Trim()}\n\n{Localizer.Instance[MessageIntroduction]}\n\n{message}";
+
+    /// <summary>
     /// Texte de reprise d'une session compactée par les versions précédentes (relance sur un nouvel identifiant),
     /// dans l'une ou l'autre langue : reconnu pour l'affichage des anciennes conversations.
     /// </summary>

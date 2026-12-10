@@ -92,13 +92,13 @@ public sealed class SessionControls : ObservableObject
     /// Bouton Compacter actif : grisé pour une session arrêtée, pendant le résumé en arrière-plan et une fois la
     /// bascule demandée. Résumé prêt, il fait la bascule.
     /// </summary>
-    public bool CanCompact => !IsStopped && _compaction?.CanPress != false;
+    public bool CanCompact => !IsStopped && _switchDot is null && _compaction?.CanPress != false;
 
     /// <summary>
     /// Pastille du bouton Compacter, même aspect que celle d'une session : verte pulsée pendant le résumé, bleue
     /// résumé prêt, null sinon.
     /// </summary>
-    public SessionState? CompactionDot => _compaction?.State switch
+    public SessionState? CompactionDot => _switchDot ?? _compaction?.State switch
     {
         CompactionState.Running => SessionState.Running,
         CompactionState.Ready => SessionState.Finished,
@@ -156,13 +156,46 @@ public sealed class SessionControls : ObservableObject
                 EffortChoices = ModelCatalog.EffortsFor(_model);
                 return;
             }
+            var previous = _model;
             if (!SetField(ref _model, value))
                 return;
+            ModelBeforeSwitch ??= previous;
             EffortChoices = ModelCatalog.EffortsFor(_model);
             OptionsChanged?.Invoke(this, EventArgs.Empty);
             ProviderSwitchRequested?.Invoke(this, value);
         }
     }
+
+    /// <summary>Modèle de l'agent en cours avant la demande de bascule, null sans bascule demandée.</summary>
+    public string? ModelBeforeSwitch { get; private set; }
+
+    /// <summary>Bascule abandonnée (résumé en échec) : le modèle d'avant revient, sans rien envoyer.</summary>
+    public void CancelSwitch()
+    {
+        SwitchDot = null;
+        if (ModelBeforeSwitch is not { } previous)
+            return;
+        ModelBeforeSwitch = null;
+        if (!SetField(ref _model, previous, nameof(Model)))
+            return;
+        EffortChoices = ModelCatalog.EffortsFor(_model);
+        OptionsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Pastille de la bascule vers l'autre fournisseur : verte pulsée pendant le résumé, bleue résumé prêt.</summary>
+    public SessionState? SwitchDot
+    {
+        get => _switchDot;
+        set
+        {
+            if (!SetField(ref _switchDot, value))
+                return;
+            OnPropertyChanged(nameof(CompactionDot));
+            OnPropertyChanged(nameof(CanCompact));
+        }
+    }
+
+    private SessionState? _switchDot;
 
     /// <summary>Fournisseur de l'agent en cours : un modèle de l'autre fournisseur demande une bascule.</summary>
     public SessionProvider Provider { get; init; } = SessionProvider.Claude;

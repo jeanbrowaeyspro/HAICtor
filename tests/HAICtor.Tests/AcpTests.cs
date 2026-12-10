@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
+using HAICtor.Core.Compaction;
 using HAICtor.Core.Providers.Acp;
 using HAICtor.Core.Providers.Vibe;
 using HAICtor.Core.Sessions;
@@ -133,6 +134,47 @@ public class AcpTests
         Assert.Equal("The user wants a list.", before[1].Text);
         Assert.Equal(TranscriptEntryKind.Text, Assert.Single(after).Kind);
         Assert.Equal("Le dossier est vide.", after[0].Text);
+    }
+
+    [Fact]
+    public void Resume_prompt_of_an_agent_switch_shows_the_summary_then_the_message()
+    {
+        var transcript = new AcpTranscript();
+        transcript.AddPrompt(BackgroundCompaction.ResumePrompt("Résumé de la conversation.", "Et maintenant ?"));
+        transcript.Apply(Update("""{"sessionUpdate":"user_message_chunk","content":{"type":"text","text":"Bonjour"}}"""));
+        transcript.Flush();
+
+        var entries = transcript.TakeReady();
+
+        Assert.Equal([TranscriptEntryKind.Summary, TranscriptEntryKind.Prompt, TranscriptEntryKind.Prompt], entries.Select(entry => entry.Kind));
+        Assert.EndsWith("Résumé de la conversation.", entries[0].Text);
+        Assert.Equal("Et maintenant ?", entries[1].Text);
+        Assert.Equal("Bonjour", entries[2].Text);
+    }
+
+    [Fact]
+    public void Vibe_thread_copy_is_read_back_and_a_bad_id_is_ignored()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "haictor-vibe-threads-" + Guid.NewGuid());
+        try
+        {
+            var threads = new VibeThreads(directory);
+            var entries = new[] { new TranscriptEntry(TranscriptEntryKind.Prompt, DateTimeOffset.Now, null, "Bonjour") };
+
+            threads.Save("abc-123", entries);
+            threads.Save("../x", entries);
+
+            Assert.True(threads.Exists("abc-123"));
+            Assert.False(threads.Exists("../x"));
+            Assert.False(threads.Exists(null));
+            Assert.Equal("Bonjour", Assert.Single(threads.Read("abc-123")).Text);
+            Assert.Empty(threads.Read("inconnu"));
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
+        }
     }
 
     [Fact]

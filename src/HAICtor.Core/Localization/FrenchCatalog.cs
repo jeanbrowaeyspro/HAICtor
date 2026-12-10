@@ -440,6 +440,8 @@ public static class FrenchCatalog
         ["Connections"] = "Connexions",
         ["Claude account"] = "Compte Claude",
         ["Mistral account"] = "Compte Mistral",
+        ["The conversation could not be summarized for the new model: the session keeps its model."] =
+            "La conversation n'a pas pu être résumée pour le nouveau modèle : la session garde son modèle.",
         ["Mistral Vibe is connected to your Mistral account."] = "Mistral Vibe est connecté à votre compte Mistral.",
         ["The connection state of Mistral Vibe could not be read."] = "L'état de la connexion de Mistral Vibe n'a pas pu être lu.",
         ["The connection of Mistral Vibe failed: {0}"] = "La connexion de Mistral Vibe a échoué : {0}",

@@ -26,6 +26,11 @@ internal sealed partial class SessionManager
 
     private VibeSession? FindVibe(Session session) => _vibe.GetValueOrDefault(session.Id);
 
+    /// <summary>Copies des fils Mistral gardées par HAICtor.</summary>
+    private VibeThreads VibeThreads => _vibeThreads ??= new VibeThreads(_store.Paths.VibeThreadsDirectory);
+
+    private VibeThreads? _vibeThreads;
+
     /// <summary>
     /// Lance vibe-acp pour la session et l'affiche : nouvelle session Vibe, ou reprise (historique rejoué) si elle a déjà
     /// tourné. <paramref name="prompt"/> part dès que la session est ouverte.
@@ -43,7 +48,8 @@ internal sealed partial class SessionManager
         try
         {
             vibe = new VibeSession(session, executable, info.WorkingDirectory, info.EnvironmentVariables,
-                info.Options ?? new Core.Sessions.SessionOptions(), Palette, () => CreateShellSpec(info), _pastedImages, Dispatcher);
+                info.Options ?? new Core.Sessions.SessionOptions(), Palette, () => CreateShellSpec(info), _pastedImages, Dispatcher,
+                VibeThreads);
         }
         catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
         {
@@ -65,9 +71,11 @@ internal sealed partial class SessionManager
             MistralPlanUsageChanged?.Invoke(this, EventArgs.Empty);
         };
         vibe.Controls.OptionsChanged += (_, _) => _store.SetLaunchOptions(session, vibe.Controls.Options);
+        WatchProviderSwitch(vibe);
         vibe.Controls.LoginRequested += (_, _) => OpenVibeAsync(vibe, login: true).Forget();
         // Titre donné par Vibe : nom de la session s'il n'a pas été choisi, comme pour Claude.
         vibe.Agent.Transcript.TitleChanged += (_, _) => Dispatcher.BeginInvoke(() => _store.ApplyTitle(session, vibe.Agent.Transcript.Title));
+        ShowEarlier(session, info, vibe.Chat);
         vibe.Chat.Starting(prompt);
         Show(session, vibe.View);
         _memoryTimer.Start();
@@ -100,6 +108,7 @@ internal sealed partial class SessionManager
             _store.SaveSessions();
         }
         RefreshVibeState(vibe);
+        SwitchOnReady(vibe);
     }
 
     /// <summary>

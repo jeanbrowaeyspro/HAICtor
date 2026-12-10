@@ -5,7 +5,15 @@
 - Pas encore fait : sessions Vibe créées hors HAICtor dans l'arborescence (`session/list`).
 - Pas encore fait : menus propres à Claude encore proposés sur une session Mistral (Remote Control, Dupliquer, déplacement de projet, Chrome), à masquer.
 - Pas branché pour Mistral : mise en veille, reprise après une mise à jour (saisie non envoyée), notifications de fin de tour, tableau de bord, relevé de mémoire vive.
-- Session Mistral arrêtée : la sélectionner relance `vibe-acp` (pas de lecture des fichiers de Vibe pour un historique sans lancement).
+- Session Mistral arrêtée créée avant 2.3.2 (sans copie de son fil) : la sélectionner relance `vibe-acp`, qui rejoue le fil.
+
+## Liste unique des modèles et changement d'agent (CDC\CDC_Choix_Modele_Agent.md, 2.3.2)
+- À valider par Jean à l'usage : liste Claude puis Mistral dès le démarrage, nouvelle session lancée sur un modèle Mistral, passage Claude vers Mistral puis retour vers Claude sur une même session (pastille verte, message saisi pendant le résumé, fil d'avant affiché au-dessus), terminal Vibe, nom automatique d'une session Mistral.
+- Plus petit modèle Mistral pour le résumé choisi par son nom (flash, small, mini, sinon le premier de la liste) : à confirmer.
+- Résumé côté Claude par Haiku : une conversation plus longue que son contexte échoue, le modèle par défaut de Claude Code prend alors le relais.
+- Retour vers Claude sur une session déjà passée par Claude : la première partie Claude est affichée sous la partie Mistral (même fichier .jsonl, repris sous le même identifiant), pas dans l'ordre chronologique.
+- Réglage absent chez le nouveau fournisseur : la valeur la plus proche est envoyée, mais le choix d'origine n'est pas encore remis au retour vers un fournisseur qui l'a.
+- Résumé prêt puis HAICtor fermé avant le message suivant : le résumé est perdu, il sera refait au lancement suivant.
 
 ## Chat graphique
 - Sélection d'une bulle à l'autre (ThreadSelection, 2026-12-02) : glisser, défilement au bord, Maj+clic, Ctrl+C. Copie du texte affiché des messages et des réponses seulement, une ligne vide entre deux. Sur plusieurs bulles, sélection dessinée sur un calque posé sur le fil (2026-12-03, WPF ne dessine pas la sélection d'une bulle sans focus). À valider à l'usage (la souris ne se teste pas hors écran) : surlignage continu pendant le glisser, couleur identique à la sélection d'une seule bulle, lignes vides non surlignées, clic droit puis "Copier" sans perdre la sélection, retour d'une bulle sortie de l'écran.

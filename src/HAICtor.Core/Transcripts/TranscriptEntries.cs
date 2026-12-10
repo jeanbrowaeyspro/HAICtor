@@ -275,14 +275,8 @@ public static partial class TranscriptEntries
             Add(entries, new TranscriptEntry(TranscriptEntryKind.Notice, time, OutputNotice, Shorten(output.Trim())));
         else if (Tag(text, "bash-input") is { } bash)
             entries.Add(new TranscriptEntry(TranscriptEntryKind.Notice, time, CommandNotice, "! " + bash));
-        else if (Unpasted(text) is var unpasted && BackgroundCompaction.IsResumePrompt(unpasted.TrimStart()))
-        {
-            // Texte de reprise d'un compactage : le résumé, puis le message de l'utilisateur qui l'a envoyé.
-            var (context, message) = BackgroundCompaction.SplitResumePrompt(unpasted.Trim());
-            entries.Add(new TranscriptEntry(TranscriptEntryKind.Summary, time, ResumedNotice, Shorten(context)));
-            if (!string.IsNullOrWhiteSpace(message))
-                entries.Add(new TranscriptEntry(TranscriptEntryKind.Prompt, time, null, Shorten(message.Trim('\r', '\n'))));
-        }
+        else if (Unpasted(text) is var unpasted && ResumeEntries(time, unpasted) is { } resumed)
+            entries.AddRange(resumed);
         else if (!HiddenPrefixes.Any(prefix => text.StartsWith(prefix, StringComparison.Ordinal)))
             entries.Add(new TranscriptEntry(TranscriptEntryKind.Prompt, time, null, Shorten(unpasted.Trim('\r', '\n'))));
     }
@@ -331,6 +325,21 @@ public static partial class TranscriptEntries
     }
 
     /// <summary>Texte sans les balises &lt;pasted_content&gt; des parties collées.</summary>
+    /// <summary>
+    /// Texte de reprise d'un compactage ou d'un changement d'agent : le résumé, puis le message de l'utilisateur qui l'a
+    /// envoyé ; null pour un autre message.
+    /// </summary>
+    public static IReadOnlyList<TranscriptEntry>? ResumeEntries(DateTimeOffset time, string text)
+    {
+        if (!BackgroundCompaction.IsResumePrompt(text.TrimStart()))
+            return null;
+        var (context, message) = BackgroundCompaction.SplitResumePrompt(text.Trim());
+        var summary = new TranscriptEntry(TranscriptEntryKind.Summary, time, ResumedNotice, Shorten(context));
+        return string.IsNullOrWhiteSpace(message)
+            ? [summary]
+            : [summary, new TranscriptEntry(TranscriptEntryKind.Prompt, time, null, Shorten(message.Trim('\r', '\n')))];
+    }
+
     public static string Unpasted(string text) => PastedContentTag().Replace(text, "");
 
     /// <summary>Texte d'un résumé de /compact : chaîne, ou blocs de texte mis bout à bout.</summary>

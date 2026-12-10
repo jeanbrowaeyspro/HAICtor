@@ -24,6 +24,9 @@ public enum SessionState
 }
 
 /// <summary>Agent de code qui mène une session.</summary>
+/// <summary>Partie d'une conversation : agent et identifiant de sa session (Claude Code ou Vibe).</summary>
+public sealed record SessionPart(SessionProvider Provider, string Id);
+
 public enum SessionProvider
 {
     /// <summary>Claude Code, dans un terminal piloté par HAICtor.</summary>
@@ -92,11 +95,20 @@ public sealed class Session : WorkspaceItem
     /// <summary>Identifiant de la session dans l'application Claude (local_...), quand elle y est inscrite ou en vient.</summary>
     public string? AppSessionId { get; set; }
 
-    /// <summary>Agent qui mène la conversation, choisi à la création et jamais changé ensuite.</summary>
+    /// <summary>Agent qui mène la conversation : celui du modèle choisi, changé par une bascule vers l'autre fournisseur.</summary>
     public SessionProvider Provider { get; set; } = SessionProvider.Claude;
 
-    /// <summary>Identifiant de la session dans Mistral Vibe (session/new, puis session/load à la reprise), null avant son premier lancement.</summary>
+    /// <summary>
+    /// Identifiant de la session dans Mistral Vibe (session/new, puis session/load à la reprise), null avant son premier
+    /// lancement et après une bascule vers Claude (le retour vers Mistral ouvre une nouvelle session Vibe).
+    /// </summary>
     public string? VibeSessionId { get; set; }
+
+    /// <summary>
+    /// Parties de la conversation menées par un autre agent que l'actuel, la plus ancienne en premier : affichées
+    /// au-dessus du fil en cours. La conversation Claude, reprise sous le même identifiant, n'y figure qu'une fois.
+    /// </summary>
+    public List<SessionPart> Parts { get; set; } = [];
 
     /// <summary>
     /// Session rangée dans la rubrique "Archivées" de la barre latérale : retirée de l'arbre sans être perdue,

@@ -64,6 +64,23 @@ public sealed class ModelCatalogTests : IDisposable
     }
 
     [Fact]
+    public void FailedSwitch_BringsBackThePreviousModel()
+    {
+        var controls = new SessionControls(new RecordingConsole(), new SessionOptions { Model = "opus", Effort = "max" });
+
+        controls.Model = "mistral-large-4-0";
+        controls.SwitchDot = SessionState.Running;
+        Assert.False(controls.CanCompact);
+        Assert.Equal(SessionState.Running, controls.CompactionDot);
+        controls.CancelSwitch();
+
+        Assert.Equal("opus", controls.Model);
+        Assert.Null(controls.ModelBeforeSwitch);
+        Assert.Null(controls.CompactionDot);
+        Assert.Contains(controls.EffortChoices, effort => effort.Value == "max");
+    }
+
+    [Fact]
     public void StoppedSession_KeepsTheChoiceForItsNextLaunch()
     {
         var controls = SessionControls.Stopped(new SessionOptions { Model = "opus" });

@@ -55,7 +55,7 @@ public sealed class AcpTranscript(TimeProvider? clock = null)
     public void AddPrompt(string text)
     {
         Flush();
-        _ready.Add(new TranscriptEntry(TranscriptEntryKind.Prompt, _clock.GetUtcNow(), null, text));
+        AddUserText(_clock.GetUtcNow(), text);
     }
 
     /// <summary>Notice (commande locale, erreur, connexion) ajoutée au fil.</summary>
@@ -114,11 +114,22 @@ public sealed class AcpTranscript(TimeProvider? clock = null)
     /// <summary>Termine le message en cours (fin de tour).</summary>
     public void Flush()
     {
-        if (_openKind is { } kind && _text.Length > 0)
+        if (_openKind == TranscriptEntryKind.Prompt && _text.Length > 0)
+            AddUserText(_openTime, _text.ToString());
+        else if (_openKind is { } kind && _text.Length > 0)
             _ready.Add(new TranscriptEntry(kind, _openTime, null, kind == TranscriptEntryKind.Thinking ? _text.ToString().Trim() : _text.ToString()));
         _openKind = null;
         _openMessage = null;
         _text.Clear();
+    }
+
+    /// <summary>Message de l'utilisateur ; un texte de reprise (changement d'agent) devient le résumé puis le message.</summary>
+    private void AddUserText(DateTimeOffset time, string text)
+    {
+        if (TranscriptEntries.ResumeEntries(time, text) is { } resumed)
+            _ready.AddRange(resumed);
+        else
+            _ready.Add(new TranscriptEntry(TranscriptEntryKind.Prompt, time, null, text));
     }
 
     /// <summary>Éléments complets depuis le dernier appel, à donner au fil.</summary>

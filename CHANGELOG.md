@@ -4,6 +4,21 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 (livraison). Le workflow de publication refuse une étiquette sans rubrique et en reprend le texte comme notes de la
 Release.
 
+## [2.3.2] - 2026-12-10
+
+- Une seule liste de modèles, Claude puis Mistral (liste Mistral lue au démarrage) : le fournisseur d'une nouvelle
+  session suit son modèle, l'entrée "Nouvelle session Mistral" disparaît.
+- Changement de modèle vers l'autre fournisseur sur une session commencée : la conversation est résumée en
+  arrière-plan par le plus petit modèle du fournisseur en cours (pastille verte), puis le message suivant part au
+  nouvel agent avec le résumé. Le fil d'avant reste affiché au-dessus.
+- Fil des sessions Mistral gardé par HAICtor : une session arrêtée s'affiche sans relancer Vibe.
+- Session Mistral : terminal (interface texte de Vibe sur la même session), nom repris du titre donné par Vibe,
+  niveaux de réflexion selon le modèle.
+- Mistral dans Options : Prérequis (uv, Mistral Vibe) et Connexion (compte Mistral).
+- Quota du forfait Vibe avec les jauges du compte, "Message à l'agent" dans la saisie, barre du bas resserrée à
+  gauche.
+- Correction : une session Claude créée après une session Mistral démarrait avec le modèle Mistral.
+
 ## [2.3.1] - 2026-12-10
 
 - Sessions Mistral Vibe (si Vibe est installé) : menu "Nouvelle session Mistral", connexion à Mistral par le

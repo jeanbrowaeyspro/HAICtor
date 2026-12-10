@@ -34,6 +34,8 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
     private readonly IReadOnlyDictionary<string, string> _variables;
     private readonly Dispatcher _dispatcher;
     private readonly SessionOptions _wanted;
+    private readonly VibeThreads _threads;
+    private List<TranscriptEntry> _thread = [];
     private VibeProcess? _vibe;
     private bool _inTerminal;
     private bool _replaying;
@@ -45,8 +47,9 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
     /// <param name="options">Choix voulus (mode, modèle, réflexion), appliqués s'ils existent dans Vibe.</param>
     public VibeSession(Session session, string vibeAcp, string workingDirectory, IReadOnlyDictionary<string, string> variables,
         SessionOptions options, TerminalPalette palette, Func<TerminalLaunchSpec> createShellSpec, PastedImageFolder? pastedImages,
-        Dispatcher dispatcher)
+        Dispatcher dispatcher, VibeThreads threads)
     {
+        _threads = threads;
         Session = session;
         _wanted = options;
         _vibeAcp = vibeAcp;
@@ -77,6 +80,12 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
         Chat.Input.SetProject(workingDirectory, TranscriptLocator.ConfigDirectory());
         Chat.Input.AgentCommands = [];
         View = new SessionView(Chat, null, RunInShellAsync) { LaunchesTerminal = true };
+        // Fil gardé par HAICtor affiché tout de suite, remplacé par celui que Vibe rejoue à l'ouverture.
+        if (session.VibeSessionId is { } saved)
+        {
+            _thread = [.. threads.Read(saved)];
+            Chat.Apply(_thread, restarted: false);
+        }
         Chat.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ChatViewModel.IsTerminalShown))
@@ -137,6 +146,8 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
     /// </summary>
     public async Task<bool> OpenAsync()
     {
+        var resumed = Session.VibeSessionId is not null;
+        _replaying = resumed;
         try
         {
             await Agent.OpenAsync(Session.VibeSessionId, AboutContent.Version);
@@ -148,6 +159,12 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
             LoginRequired?.Invoke(this, EventArgs.Empty);
             return false;
         }
+        finally
+        {
+            _replaying = false;
+        }
+        if (resumed)
+            TakeReplay();
         await ApplyWantedAsync();
         Chat.Ready();
         RefreshPlanUsageAsync().Forget();
@@ -199,7 +216,43 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
         return VibeModes.Choose(mode, available) is { } value ? SetAsync(VibeModes.ConfigId, value) : Task.CompletedTask;
     }
 
-    public Task SetModelAsync(string model) => SetChoiceAsync(VibeAgent.ModelConfigId, model);
+    public Task SetModelAsync(string model) => _leaving ? Task.CompletedTask : SetChoiceAsync(VibeAgent.ModelConfigId, model);
+
+    /// <summary>La conversation a un fil à résumer.</summary>
+    public bool HasThread => _thread.Count > 0;
+
+    /// <summary>
+    /// Résumé de la conversation par le plus petit modèle Mistral, sans rien montrer dans le fil, avant le passage à
+    /// l'autre fournisseur : la barre ne suit plus les choix de Vibe. Null sur un échec, le modèle d'avant revient.
+    /// </summary>
+    public async Task<string?> SummarizeAsync(string request)
+    {
+        if (_disposed || _inTerminal)
+            return null;
+        _leaving = true;
+        var previous = Current(VibeAgent.ModelConfigId);
+        string? summary = null;
+        try
+        {
+            if (ModelCatalog.SmallestMistral() is { } smallest)
+                await SetChoiceAsync(VibeAgent.ModelConfigId, smallest);
+            var reply = await Agent.QuietCommandAsync(request);
+            summary = string.IsNullOrWhiteSpace(reply) ? null : reply.Trim();
+        }
+        catch (Exception exception) when (exception is AcpException or IOException)
+        {
+            Log.Error($"Session Mistral \"{Session.Name}\" : résumé en échec", exception);
+        }
+        if (summary is null)
+        {
+            _leaving = false;
+            if (previous is not null && !_disposed)
+                await SetChoiceAsync(VibeAgent.ModelConfigId, previous).ContinueWith(_ => { }, TaskScheduler.Default);
+        }
+        return summary;
+    }
+
+    private bool _leaving;
 
     public Task SetEffortAsync(string effort) => SetChoiceAsync(VibeAgent.ThinkingConfigId, effort);
 
@@ -279,7 +332,11 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
             return;
         var entries = Agent.Transcript.TakeReady();
         if (entries.Count > 0)
+        {
             Chat.Apply(entries, restarted: false);
+            _thread.AddRange(entries);
+            SaveThread();
+        }
         var permissions = Agent.Permissions;
         var state = Agent.IsRunning || permissions.Count > 0 ? SessionState.Running : SessionState.Idle;
         Chat.ApplyRelay(new HookSnapshot(state, DateTimeOffset.Now, permissions.Count > 0), permissions);
@@ -289,6 +346,8 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
     /// <summary>Réglages appliqués par Vibe vers la barre : listes proposées et valeurs en cours.</summary>
     private void OnOptionsChanged()
     {
+        if (_leaving)
+            return;
         if (Agent.Options.FirstOrDefault(o => o.Id == VibeModes.ConfigId) is { } mode)
             Controls.PermissionModeChoices = VibeModes.Offered(mode.Choices.Select(c => c.Value))
                 .Select(m => SessionCommands.PermissionModes.First(choice => choice.Value == m)).ToList();
@@ -382,10 +441,30 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
         }
         if (_disposed)
             return;
-        Agent.Transcript.Flush();
-        Chat.Apply(Agent.Transcript.TakeReady(), restarted: true);
+        TakeReplay();
         OnAgentChanged();
         RefreshPlanUsageAsync().Forget();
+    }
+
+    /// <summary>
+    /// Fil rejoué par Vibe à la reprise : il remplace celui du chat et sa copie. Rien de rejoué (session perdue par
+    /// Vibe) : la copie reste affichée.
+    /// </summary>
+    private void TakeReplay()
+    {
+        Agent.Transcript.Flush();
+        var replayed = Agent.Transcript.TakeReady();
+        if (replayed.Count == 0)
+            return;
+        Chat.Apply(replayed, restarted: true);
+        _thread = [.. replayed];
+        SaveThread();
+    }
+
+    private void SaveThread()
+    {
+        if (Agent.SessionId is { } id)
+            _threads.Save(id, _thread);
     }
 
     private void OnExited()
