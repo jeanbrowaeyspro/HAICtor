@@ -22,7 +22,7 @@ internal sealed partial class SessionManager
 
     /// <summary>Session qui tourne, quel que soit son agent.</summary>
     public IRunningSession? FindRunning(Session session) =>
-        (IRunningSession?)Find(session) ?? _vibe.GetValueOrDefault(session.Id);
+        (IRunningSession?)Find(session) ?? FindVibe(session);
 
     private VibeSession? FindVibe(Session session) => _vibe.GetValueOrDefault(session.Id);
 
@@ -141,9 +141,7 @@ internal sealed partial class SessionManager
             return;
         vibe.Chat.End(text => Relaunch(vibe.Session, text));
         vibe.Dispose();
-        if (vibe.Session.State == SessionState.Finished)
-            _sidebar.SetUnread(vibe.Session, true);
-        _sidebar.UpdateSessionState(vibe.Session, SessionState.Ended);
+        MarkEnded(vibe.Session);
         UpdateBar();
         ShownSessionChanged?.Invoke(this, EventArgs.Empty);
     }

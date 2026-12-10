@@ -122,17 +122,8 @@ internal sealed partial class SessionManager : IDisposable
     /// Heure du dernier échange des sessions qui ne l'ont pas encore (sessions d'avant cette donnée, sessions de
     /// l'application Claude) : dernière ligne horodatée de leur fichier .jsonl, lue en arrière-plan.
     /// </summary>
-    private void FillLastExchanges()
-    {
-        var files = new List<(Session Session, string Path)>();
-        foreach (var session in _store.Sessions.Where(s => s.LastExchangeAt is null && !s.NeverStarted))
-        {
-            if (TryGetLaunchInfo(session) is { } info)
-                files.Add((session, TranscriptPath(info)));
-        }
-        if (files.Count == 0)
-            return;
-        Task.Run(() =>
+    private void FillLastExchanges() =>
+        ReadTranscriptsInBackground(s => s.LastExchangeAt is null && !s.NeverStarted, files =>
         {
             var found = files.Select(f => (f.Session, At: ExternalSessionDetector.LastTimestamp(f.Path)))
                 .Where(f => f.At is not null).ToList();
@@ -143,7 +134,22 @@ internal sealed partial class SessionManager : IDisposable
                 if (found.Count(f => f.Session.NoteExchange(f.At)) > 0)
                     _store.SaveSessions();
             });
-        }).Forget();
+        });
+
+    /// <summary>
+    /// Fichier .jsonl de chaque session retenue par <paramref name="filter"/> dont l'environnement existe, passé à
+    /// <paramref name="read"/> hors du fil de l'interface.
+    /// </summary>
+    private void ReadTranscriptsInBackground(Func<Session, bool> filter, Action<List<(Session Session, string Path)>> read)
+    {
+        var sessions = new List<(Session Session, SessionLaunchInfo Info)>();
+        foreach (var session in _store.Sessions.Where(filter))
+        {
+            if (TryGetLaunchInfo(session) is { } info)
+                sessions.Add((session, info));
+        }
+        if (sessions.Count > 0)
+            Task.Run(() => read([.. sessions.Select(s => (s.Session, TranscriptPath(s.Info)))])).Forget();
     }
 
     /// <summary>
@@ -431,25 +437,15 @@ internal sealed partial class SessionManager : IDisposable
     /// Démarrage : les sessions dont le nom n'a pas été choisi prennent le titre de leur fichier .jsonl, lu hors du
     /// fil de l'interface (fin du fichier seulement, sauf pour le premier message).
     /// </summary>
-    private void RefreshTitles()
-    {
-        var files = new List<(Session Session, SessionLaunchInfo Info)>();
-        foreach (var session in _store.Sessions.Where(s => !s.NameChosen && !s.NeverStarted && s.Provider == SessionProvider.Claude))
+    private void RefreshTitles() =>
+        ReadTranscriptsInBackground(s => !s.NameChosen && !s.NeverStarted && s.Provider == SessionProvider.Claude, files =>
         {
-            if (TryGetLaunchInfo(session) is { } info)
-                files.Add((session, info));
-        }
-        if (files.Count == 0)
-            return;
-        Task.Run(() =>
-        {
-            foreach (var (session, info) in files)
+            foreach (var (session, path) in files)
             {
-                if (TranscriptTitle.Read(TranscriptPath(info)) is { } title)
+                if (TranscriptTitle.Read(path) is { } title)
                     _host.Dispatcher.BeginInvoke(() => _store.ApplyTitle(session, title));
             }
-        }).Forget();
-    }
+        });
 
     /// <summary>
     /// Nom choisi dans HAICtor transmis à Claude Code, pour que l'application Claude et sa liste /resume l'affichent :
@@ -1093,15 +1089,7 @@ internal sealed partial class SessionManager : IDisposable
         _summarizer?.Cancel(active.Session.Id);
         active.Chat.End(text => Relaunch(active.Session, text));
         active.Dispose();
-        if (_active.Count == 0 && _vibe.Count == 0)
-        {
-            _memoryTimer.Stop();
-            _sleepTimer.Stop();
-        }
-        // Réponse pas encore vue (mise en veille, arrêt) : elle reste à lire une fois Claude Code arrêté.
-        if (active.Session.State == SessionState.Finished)
-            _sidebar.SetUnread(active.Session, true);
-        _sidebar.UpdateSessionState(active.Session, SessionState.Ended);
+        MarkEnded(active.Session);
         // Le chat de la session arrêtée reste affiché : ses sous-agents aussi, arrêtés avec elle.
         if (_shown == active.Session)
             ShownTranscriptChanged?.Invoke(this, ShownTranscript.Of(active) is { } shown ? shown with { Snapshot = shown.Snapshot?.Ended() } : null);
@@ -1110,6 +1098,20 @@ internal sealed partial class SessionManager : IDisposable
         if (_stopped is { } stopped && _shown == active.Session)
             stopped.ContextPercent = active.Controls.ContextPercent;
         ShownSessionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Session Claude ou Mistral arrêtée : minuteries arrêtées s'il n'en reste aucune, état Arrêtée dans la barre latérale.</summary>
+    private void MarkEnded(Session session)
+    {
+        if (_active.Count == 0 && _vibe.Count == 0)
+        {
+            _memoryTimer.Stop();
+            _sleepTimer.Stop();
+        }
+        // Réponse pas encore vue (mise en veille, arrêt) : elle reste à lire une fois l'agent arrêté.
+        if (session.State == SessionState.Finished)
+            _sidebar.SetUnread(session, true);
+        _sidebar.UpdateSessionState(session, SessionState.Ended);
     }
 
     /// <summary>
