@@ -1,6 +1,4 @@
-using System.Text.Json;
 using static HAICtor.Core.Json.JsonText;
-using static HAICtor.Core.Transcripts.TranscriptJson;
 
 namespace HAICtor.Core.Transcripts;
 
@@ -11,9 +9,6 @@ namespace HAICtor.Core.Transcripts;
 /// </summary>
 public sealed class SubagentTranscript
 {
-    /// <summary>Longueur affichée au plus pour un élément : les gros résultats d'outils (fichiers lus) sont coupés.</summary>
-    public const int MaxTextLength = TranscriptEntries.MaxTextLength;
-
     /// <summary>Outil par lequel un sous-agent rend son compte rendu, à la place d'un dernier texte.</summary>
     private const string HandbackTool = "SubagentHandback";
 

@@ -67,12 +67,6 @@ public sealed class UsageTracker
         return chosen is null ? null : chosen with { FiveHour = Expire(chosen.FiveHour, now), SevenDay = Expire(chosen.SevenDay, now) };
     }
 
-    /// <summary>Fenêtre de 5 h, null tant qu'aucune source ne l'a donnée.</summary>
-    public UsageGauge? FiveHour(DateTimeOffset now) => Current(now)?.FiveHour;
-
-    /// <summary>Fenêtre de la semaine, null tant qu'aucune source ne l'a donnée.</summary>
-    public UsageGauge? SevenDay(DateTimeOffset now) => Current(now)?.SevenDay;
-
     private UsageSnapshot? StatusLine()
     {
         if (_fiveHour is null && _sevenDay is null)

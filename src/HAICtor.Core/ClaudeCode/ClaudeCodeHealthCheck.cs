@@ -43,7 +43,4 @@ public sealed class ClaudeCodeHealthCheck(IClaudeExtensions claude, string proje
             issues.Add(new(FunctionFamily.Extensions, "commande \"claude mcp list\" en échec"));
         return issues;
     }
-
-    /// <summary>Dossier des sessions de Claude Code, tel que l'environnement le donne.</summary>
-    public static string DefaultProjectsRoot() => TranscriptLocator.ProjectsRoot();
 }

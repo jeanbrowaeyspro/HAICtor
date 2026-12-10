@@ -16,9 +16,6 @@ public sealed record AcpSession(string SessionId, IReadOnlyList<AcpOption> Optio
     public AcpOption? Option(string id) => Options.FirstOrDefault(option => option.Id == id);
 }
 
-/// <summary>Session enregistrée par l'agent (session/list).</summary>
-public sealed record AcpSavedSession(string SessionId, string Cwd, string? Title, DateTimeOffset? UpdatedAt);
-
 /// <summary>Choix d'une demande d'autorisation : identifiant, libellé, nature (allow_once, allow_always, reject_once...).</summary>
 public sealed record AcpPermissionOption(string OptionId, string Name, string Kind);
 
@@ -140,24 +137,6 @@ public sealed class AcpClient : IDisposable
             ["value"] = value,
         }, cancellation);
         return ReadOptions(result);
-    }
-
-    /// <summary>Sessions enregistrées par l'agent, toutes ou celles d'un dossier.</summary>
-    public async Task<IReadOnlyList<AcpSavedSession>> ListSessionsAsync(string? cwd = null, CancellationToken cancellation = default)
-    {
-        var parameters = new JsonObject();
-        if (cwd is not null)
-            parameters["cwd"] = cwd;
-        var result = await _connection.RequestAsync("session/list", parameters, cancellation);
-        if (result.ValueKind != JsonValueKind.Object || !result.TryGetProperty("sessions", out var sessions)
-            || sessions.ValueKind != JsonValueKind.Array)
-            return [];
-        return sessions.EnumerateArray()
-            .Where(session => JsonText.Text(session, "sessionId") is not null)
-            .Select(session => new AcpSavedSession(JsonText.Text(session, "sessionId")!, JsonText.Text(session, "cwd") ?? "",
-                JsonText.Text(session, "title"),
-                DateTimeOffset.TryParse(JsonText.Text(session, "updatedAt"), out var at) ? at : null))
-            .ToArray();
     }
 
     /// <summary>Connexion au compte par la méthode <paramref name="methodId"/> (Vibe : navigateur).</summary>

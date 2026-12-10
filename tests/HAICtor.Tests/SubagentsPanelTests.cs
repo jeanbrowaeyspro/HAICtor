@@ -83,7 +83,7 @@ public sealed class SubagentsPanelTests
         Assert.Empty(transcript.Entries);
         Assert.Null(transcript.Result);
 
-        var huge = new string('x', SubagentTranscript.MaxTextLength + 10);
+        var huge = new string('x', TranscriptEntries.MaxTextLength + 10);
         transcript.Apply(ToolResult("z", text: huge, sidechain: true));
         Assert.True(transcript.Entries[0].Text.Length < huge.Length);
     }

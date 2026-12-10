@@ -327,12 +327,12 @@ public class AccountUsageTrackerTests
     {
         var tracker = new UsageTracker();
         tracker.UpdateAccount(new AccountUsage(new UsageGauge(80, Now.AddMinutes(-1)), new UsageGauge(40, null)), Now);
-        Assert.Equal(new UsageGauge(0, null), tracker.FiveHour(Now));
-        Assert.Equal(new UsageGauge(40, null), tracker.SevenDay(Now));
+        Assert.Equal(new UsageGauge(0, null), tracker.Current(Now)?.FiveHour);
+        Assert.Equal(new UsageGauge(40, null), tracker.Current(Now)?.SevenDay);
 
         var relay = new UsageTracker();
         relay.Update(StaleStatusLine(Now.Date.AddHours(14).AddMinutes(48)));
-        Assert.Equal(new UsageGauge(0, null), relay.FiveHour(Now.Date.AddHours(17).AddMinutes(1)));
+        Assert.Equal(new UsageGauge(0, null), relay.Current(Now.Date.AddHours(17).AddMinutes(1))?.FiveHour);
     }
 
     [Fact]
@@ -345,7 +345,7 @@ public class AccountUsageTrackerTests
         tracker.UpdateAccount(Account(2, 0), Now.AddMinutes(1));
         tracker.UpdateAccount(Account(50, 50), Now.AddSeconds(30));
         Assert.Equal(2, changes);
-        Assert.Equal(2, tracker.FiveHour(Now)!.Percent);
+        Assert.Equal(2, tracker.Current(Now)!.FiveHour!.Percent);
     }
 
     [Fact]

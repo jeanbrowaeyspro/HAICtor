@@ -539,8 +539,8 @@ public class UsageTrackerTests
     {
         var tracker = new UsageTracker();
         tracker.Update(new StatusReading(new StatusLineData("Opus", 10, null, null), Now));
-        Assert.Null(tracker.FiveHour(Now));
-        Assert.Null(tracker.SevenDay(Now));
+        Assert.Null(tracker.Current(Now)?.FiveHour);
+        Assert.Null(tracker.Current(Now)?.SevenDay);
     }
 
     [Fact]
@@ -555,8 +555,8 @@ public class UsageTrackerTests
         tracker.Update(Reading(30, 20));
         tracker.Update(Reading(30, 30));
 
-        Assert.Equal(new UsageGauge(30, Now.AddHours(2)), tracker.FiveHour(Now));
-        Assert.Equal(new UsageGauge(50, Now.AddDays(3)), tracker.SevenDay(Now));
+        Assert.Equal(new UsageGauge(30, Now.AddHours(2)), tracker.Current(Now)?.FiveHour);
+        Assert.Equal(new UsageGauge(50, Now.AddDays(3)), tracker.Current(Now)?.SevenDay);
         Assert.Equal(2, changes);
     }
 
@@ -565,7 +565,7 @@ public class UsageTrackerTests
     {
         var tracker = new UsageTracker();
         tracker.Update(Reading(80, 0));
-        Assert.Equal(new UsageGauge(0, null), tracker.FiveHour(Now.AddHours(3)));
+        Assert.Equal(new UsageGauge(0, null), tracker.Current(Now.AddHours(3))?.FiveHour);
     }
 }
 

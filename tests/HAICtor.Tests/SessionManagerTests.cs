@@ -670,7 +670,7 @@ public sealed class SessionManagerTests
             // Barre d'état : contexte de la session, limites du compte.
             File.WriteAllText(Path.Combine(folder, RelayFiles.StatusFileName), RelayInputs.Status);
             PumpUntil(() => node.Detail.EndsWith("Context 45%"));
-            Assert.Equal(23.4, fixture.Manager.Usage.FiveHour(DateTimeOffset.FromUnixTimeSeconds(1763000000))!.Percent);
+            Assert.Equal(23.4, fixture.Manager.Usage.Current(DateTimeOffset.FromUnixTimeSeconds(1763000000))!.FiveHour!.Percent);
 
             // Outil autorisé puis exécuté : de nouveau en cours.
             File.AppendAllText(Path.Combine(folder, RelayFiles.EventsFileName), new RelayEvent(at.AddSeconds(2), HookActivity.PostToolUse, Tool: "Bash").ToLine() + "\n");
