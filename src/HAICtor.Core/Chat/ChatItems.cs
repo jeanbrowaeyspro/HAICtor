@@ -298,14 +298,8 @@ public sealed class ChatToolItem : ChatItem
     public IReadOnlyList<ToolImage> Images
     {
         get => _images;
-        private set
-        {
-            if (SetField(ref _images, value))
-                OnPropertyChanged(nameof(HasImages));
-        }
+        private set => SetField(ref _images, value);
     }
-
-    public bool HasImages => _images.Count > 0;
 
     /// <param name="json">Résultat complet s'il se lit comme du JSON, gardé pour les seuls outils MCP.</param>
     public void SetResult(string text, bool isError, string? json = null, IReadOnlyList<ToolImage>? images = null)

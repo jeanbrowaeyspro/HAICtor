@@ -51,10 +51,6 @@ public sealed class CustomCommandsViewModel(Func<CustomCommandManager> createMan
     /// <summary>Aucun plugin modifiable : la phrase qui renvoie à la connexion GitHub s'affiche.</summary>
     public bool HasNoPluginTarget => Manager.Targets.Count == 0;
 
-    /// <summary>Emplacements où déplacer la commande choisie.</summary>
-    public IReadOnlyList<CommandLocation> MoveTargets =>
-        Selected is { IsEditable: true } command ? Manager.Locations.Where(location => location != Manager.LocationOf(command)).ToList() : [];
-
     /// <summary>Relit les commandes et les plugins modifiables ; la commande choisie reste choisie si elle existe encore.</summary>
     public async Task LoadAsync()
     {

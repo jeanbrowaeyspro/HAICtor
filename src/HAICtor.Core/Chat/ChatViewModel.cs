@@ -3,18 +3,16 @@ using System.Windows.Input;
 using HAICtor.Core.Activity;
 using HAICtor.Core.Chat.Input;
 using HAICtor.Core.Diagnostics;
-using HAICtor.Core.Localization;
 using HAICtor.Core.Model;
 using HAICtor.Core.Relay;
 using HAICtor.Core.Sessions;
-using HAICtor.Core.Threading;
 using HAICtor.Core.Transcripts;
 using HAICtor.Core.ViewModels;
 
 namespace HAICtor.Core.Chat;
 
 /// <summary>
-/// Chat d'une session : fil tiré du fichier .jsonl (<see cref="Apply"/>), cartes des demandes d'autorisation tirées
+/// Chat d'une session : fil tiré du fichier .jsonl (<see cref="Apply(IReadOnlyList{TranscriptEntry}, bool)"/>), cartes des demandes d'autorisation tirées
 /// du relais (<see cref="ApplyRelay"/>), saisie envoyée au Claude Code du terminal caché. Le terminal reste
 /// affichable à tout moment (<see cref="IsTerminalShown"/>) ; tant qu'il l'est, les demandes y sont posées.
 /// </summary>
@@ -101,7 +99,6 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         SendCommand = new RelayCommand(() => SendAsync().Forget());
         InterruptCommand = new RelayCommand(() => _console.SendTextAsync(Escape, submit: false).Forget());
         ShowTerminalCommand = new RelayCommand(() => IsTerminalShown = true);
-        ShowChatCommand = new RelayCommand(() => IsTerminalShown = false);
         ToggleViewCommand = new RelayCommand(() => IsTerminalShown = !IsTerminalShown);
         Input = new ChatInput(this);
         Dictation = new ChatDictation(console, _clock, () => Draft, text => Draft = text);
@@ -384,8 +381,6 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
     public ICommand InterruptCommand { get; }
 
     public ICommand ShowTerminalCommand { get; }
-
-    public ICommand ShowChatCommand { get; }
 
     public ICommand ToggleViewCommand { get; }
 

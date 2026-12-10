@@ -25,8 +25,6 @@ public sealed record CompletionItem(string Name, string Description, CompletionK
 {
     public string Value { get; init; } = Value ?? Name;
 
-    public bool HasDescription => Description.Length > 0;
-
     /// <summary>
     /// Partie du nom comparée en priorité au texte tapé : nom du fichier ou du dossier, nom de la commande sans son
     /// plugin.
