@@ -29,7 +29,7 @@ public sealed class SessionControlsTests
     [Fact]
     public void PermissionModeNames_MatchClaudeCode()
     {
-        Assert.Equal(["manual", "acceptEdits", "plan", "auto"], PermissionModes.CycleOrder.Select(PermissionModes.CliName));
+        Assert.Equal(["manual", "acceptEdits", "plan", "auto"], Enum.GetValues<PermissionMode>().Select(PermissionModes.CliName));
         Assert.Equal(PermissionMode.Manual, PermissionModes.Parse("default"));
         Assert.Equal(PermissionMode.AcceptEdits, PermissionModes.Parse("acceptEdits"));
         Assert.Null(PermissionModes.Parse("bypassPermissions"));

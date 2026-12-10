@@ -23,8 +23,6 @@ public enum PermissionMode
 public static class PermissionModes
 {
     /// <summary>Ordre du cycle de Maj+Tab dans Claude Code.</summary>
-    public static IReadOnlyList<PermissionMode> CycleOrder => Cycle;
-
     private static readonly PermissionMode[] Cycle =
         [PermissionMode.Manual, PermissionMode.AcceptEdits, PermissionMode.Plan, PermissionMode.Auto];
 
