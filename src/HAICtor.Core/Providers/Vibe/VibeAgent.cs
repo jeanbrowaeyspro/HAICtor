@@ -4,7 +4,6 @@ using HAICtor.Core.Chat;
 using HAICtor.Core.Json;
 using HAICtor.Core.Providers.Acp;
 using HAICtor.Core.Relay;
-using HAICtor.Core.Sessions;
 using HAICtor.Core.Transcripts;
 
 namespace HAICtor.Core.Providers.Vibe;
@@ -93,9 +92,7 @@ public sealed class VibeAgent : IDisposable
     /// </summary>
     public Task ReopenAsync(AcpClient client, string clientVersion)
     {
-        foreach (var pending in _permissions.Values)
-            pending.Answer.TrySetResult(null);
-        _permissions.Clear();
+        DropPermissions();
         _toolCalls.Clear();
         _quietReply = null;
         IsRunning = false;
@@ -149,9 +146,7 @@ public sealed class VibeAgent : IDisposable
     {
         if (SessionId is not { } id)
             return;
-        foreach (var pending in _permissions.Values.ToList())
-            pending.Answer.TrySetResult(null);
-        _permissions.Clear();
+        DropPermissions();
         await _client.CancelAsync(id);
         Publish();
     }
@@ -290,10 +285,16 @@ public sealed class VibeAgent : IDisposable
         if (_disposed)
             return;
         _disposed = true;
+        DropPermissions();
+        _client.Dispose();
+    }
+
+    /// <summary>Demandes d'autorisation en attente annulées : Vibe ne reçoit aucun choix.</summary>
+    private void DropPermissions()
+    {
         foreach (var pending in _permissions.Values)
             pending.Answer.TrySetResult(null);
         _permissions.Clear();
-        _client.Dispose();
     }
 
     private sealed record PendingPermission(RelayPermission Request, IReadOnlyList<AcpPermissionOption> Options, TaskCompletionSource<string?> Answer);
