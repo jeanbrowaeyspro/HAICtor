@@ -4,6 +4,12 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 (livraison). Le workflow de publication refuse une étiquette sans rubrique et en reprend le texte comme notes de la
 Release.
 
+## [2.4.0] - 2026-12-10
+
+- Écran de démarrage inconnu (confiance du dossier non lue) compté comme question après 10 s.
+- Écran du premier lancement en attente au lieu d'en cours.
+- Texte de l'écran écrit dans le journal.
+
 ## [2.3.4] - 2026-12-10
 
 - Textes des sessions : "l'agent" au lieu de "Claude" (autorisation, réflexion, envoi, interruption, dictée).
