@@ -1,6 +1,5 @@
 using System.Text.Json;
 using static HAICtor.Core.Json.JsonText;
-using static HAICtor.Core.Transcripts.TranscriptJson;
 
 namespace HAICtor.Core.Transcripts;
 

@@ -126,7 +126,7 @@ internal static class ClaudeProcesses
             return null;
         try
         {
-            NtQueryInformationProcess(handle, ProcessCommandLineInformation, IntPtr.Zero, 0, out var length);
+            _ = NtQueryInformationProcess(handle, ProcessCommandLineInformation, IntPtr.Zero, 0, out var length);
             if (length <= 0)
                 return null;
             var buffer = Marshal.AllocHGlobal(length);

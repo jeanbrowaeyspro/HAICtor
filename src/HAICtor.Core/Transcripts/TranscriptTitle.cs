@@ -3,7 +3,6 @@ using System.Text.Json;
 using HAICtor.Core.Chat;
 using HAICtor.Core.Storage;
 using static HAICtor.Core.Json.JsonText;
-using static HAICtor.Core.Transcripts.TranscriptJson;
 
 namespace HAICtor.Core.Transcripts;
 
