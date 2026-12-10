@@ -529,39 +529,29 @@ public sealed class SidebarViewModel : ObservableObject, IDisposable
     /// Double-clic : sur un environnement, ou sur un projet qui n'en a qu'un, lance une nouvelle session dans cet
     /// environnement. Faux pour les autres éléments (le double-clic garde son effet habituel).
     /// </summary>
-    public bool Open(TreeNode node)
+    public bool Open(TreeNode node) => StartNewSessionIn(node switch
     {
-        var target = node switch
-        {
-            ProjectNode { SingleEnvironment: { } single } project => (project.Project, single),
-            EnvironmentNode environment => (environment.Project, environment.Environment),
-            _ => default,
-        };
-        if (target.Item2 is null)
-            return false;
-        StartNewSession(target.Item1, target.Item2);
-        return true;
-    }
+        ProjectNode { SingleEnvironment: { } single } project => (project.Project, single),
+        EnvironmentNode environment => (environment.Project, environment.Environment),
+        _ => default,
+    });
 
     /// <summary>
     /// Ctrl+N : nouvelle session dans le projet de l'élément sélectionné, dans l'environnement de la session ou de
     /// l'environnement sélectionnés, sinon dans le premier du projet. Sur un groupe ou une de ses sessions libres,
     /// nouvelle session libre du groupe. Faux sans projet ni groupe sélectionné.
     /// </summary>
-    public bool NewSessionInSelectedProject()
+    public bool NewSessionInSelectedProject() => StartNewSessionIn(_selectedNode switch
     {
-        var target = _selectedNode switch
-        {
-            SessionNode session => (session.Project, session.Environment),
-            EnvironmentNode environment => (environment.Project, environment.Environment),
-            GroupNode group => FreeSessionsOf(group.Group),
-            _ => SelectedProject is { Environments: [var first, ..] } project ? (project, first) : default,
-        };
-        if (target.Item2 is null)
-            return false;
-        StartNewSession(target.Item1, target.Item2);
-        return true;
-    }
+        SessionNode session => (session.Project, session.Environment),
+        EnvironmentNode environment => (environment.Project, environment.Environment),
+        GroupNode group => FreeSessionsOf(group.Group),
+        _ => SelectedProject is { Environments: [var first, ..] } project ? (project, first) : default,
+    });
+
+    /// <summary>Nouvelle session dans l'environnement visé ; faux s'il n'y en a pas (cible sans environnement).</summary>
+    private bool StartNewSessionIn((Project Project, EnvironmentProfile Environment) target) =>
+        target.Environment is not null && StartNewSession(target.Project, target.Environment) is not null;
 
     /// <summary>
     /// Bouton "Nouvelle session" de la barre latérale : session libre du groupe "Non classées" (créé s'il n'existe
@@ -654,8 +644,7 @@ public sealed class SidebarViewModel : ObservableObject, IDisposable
     /// </summary>
     private void Archive(Session session)
     {
-        if (IsOpen(session))
-            SessionStopRequested?.Invoke(this, session);
+        StopOpen([session]);
         Guid? selectId = _selectedNode?.Item == session ? ParentIdOf(session) : null;
         _store.SetArchived(session, true);
         Rebuild(selectId);
@@ -803,8 +792,7 @@ public sealed class SidebarViewModel : ObservableObject, IDisposable
             message += Environment.NewLine + _text["The files on disk are not deleted."];
         if (!_dialogs.Confirm(_text["Delete"], message))
             return;
-        foreach (var session in sessions.Where(IsOpen))
-            SessionStopRequested?.Invoke(this, session);
+        StopOpen(sessions);
         var parentId = ParentIdOf(item);
         _store.Delete(item);
         Rebuild(parentId);
@@ -1050,7 +1038,7 @@ public sealed class SidebarViewModel : ObservableObject, IDisposable
         var archived = sessions.Count(s => s.IsArchived);
         var actions = new List<MenuAction>();
         if (open > 0)
-            actions.Add(new(_text.Format("Stop ({0})", open), CloseMarked));
+            actions.Add(new(_text.Format("Stop ({0})", open), () => StopOpen(MarkedSessions())));
         if (archived < sessions.Count)
             actions.Add(new(_text.Format("Archive ({0})", sessions.Count - archived), ArchiveMarked));
         if (archived > 0)
@@ -1059,10 +1047,10 @@ public sealed class SidebarViewModel : ObservableObject, IDisposable
         return actions;
     }
 
-    /// <summary>Arrête les sessions choisies qui tournent ; la sélection multiple reste.</summary>
-    private void CloseMarked()
+    /// <summary>Arrête celles des sessions qui tournent (pour le menu groupé, la sélection multiple reste).</summary>
+    private void StopOpen(IEnumerable<Session> sessions)
     {
-        foreach (var session in MarkedSessions().Where(IsOpen))
+        foreach (var session in sessions.Where(IsOpen))
             SessionStopRequested?.Invoke(this, session);
     }
 
@@ -1073,8 +1061,7 @@ public sealed class SidebarViewModel : ObservableObject, IDisposable
     private void ArchiveMarked()
     {
         var sessions = MarkedSessions().Where(s => !s.IsArchived).ToList();
-        foreach (var session in sessions.Where(IsOpen))
-            SessionStopRequested?.Invoke(this, session);
+        StopOpen(sessions);
         var selectId = SelectionAfterRemoving(sessions);
         foreach (var session in sessions)
             _store.SetArchived(session, true);
@@ -1099,8 +1086,7 @@ public sealed class SidebarViewModel : ObservableObject, IDisposable
             [_text.Format("Delete {0} sessions?", sessions.Count), .. SessionLines(sessions)]);
         if (!_dialogs.Confirm(_text["Delete"], message))
             return;
-        foreach (var session in sessions.Where(IsOpen))
-            SessionStopRequested?.Invoke(this, session);
+        StopOpen(sessions);
         var selectId = SelectionAfterRemoving(sessions);
         foreach (var session in sessions)
             _store.Delete(session);
