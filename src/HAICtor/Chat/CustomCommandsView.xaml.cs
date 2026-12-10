@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Controls;
 using HAICtor.Core.Chat.QuickActions;
 using HAICtor.Core.Diagnostics;
-using HAICtor.Panels;
 
 namespace HAICtor.Chat;
 
@@ -45,23 +44,21 @@ public partial class CustomCommandsView : UserControl
         List.SelectedItem = selected;
     }
 
-    private Task ReloadAsync() => _model.LoadAsync();
-
     private async void OnNewClick(object sender, RoutedEventArgs e)
     {
         if (await CommandActions.EditAsync(new CustomCommandForm(), _model.Manager))
-            await ReloadAsync();
+            await _model.LoadAsync();
     }
 
     private async void OnEditClick(object sender, RoutedEventArgs e)
     {
         if (_model.Selected is { IsEditable: true } command && await CommandActions.EditAsync(new CustomCommandForm(editing: command), _model.Manager))
-            await ReloadAsync();
+            await _model.LoadAsync();
     }
 
     private void OnMoveClick(object sender, RoutedEventArgs e)
     {
-        if (_model.Selected is not { } command || CommandActions.MoveItem(command, _model.Manager, ReloadAsync) is not { } move)
+        if (_model.Selected is not { } command || CommandActions.MoveItem(command, _model.Manager, _model.LoadAsync) is not { } move)
             return;
         var menu = new ContextMenu { PlacementTarget = MoveButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
         foreach (var item in move.Items.Cast<MenuItem>().ToList())
@@ -81,10 +78,10 @@ public partial class CustomCommandsView : UserControl
     private async void OnDeleteClick(object sender, RoutedEventArgs e)
     {
         if (_model.Selected is { IsEditable: true } command && await CommandActions.DeleteAsync(command, _model.Manager))
-            await ReloadAsync();
+            await _model.LoadAsync();
     }
 
-    private async void OnRefreshClick(object sender, RoutedEventArgs e) => await ReloadAsync();
+    private async void OnRefreshClick(object sender, RoutedEventArgs e) => await _model.LoadAsync();
 
     /// <summary>Clic droit : le menu d'une commande, comme dans les actions rapides.</summary>
     private void OnListContextMenuOpening(object sender, ContextMenuEventArgs e)
@@ -92,7 +89,7 @@ public partial class CustomCommandsView : UserControl
         e.Handled = true;
         if (_model.Selected is not { } command)
             return;
-        var menu = CommandActions.Menu(command, _model.Manager, ReloadAsync);
+        var menu = CommandActions.Menu(command, _model.Manager, _model.LoadAsync);
         menu.PlacementTarget = List;
         menu.IsOpen = true;
     }

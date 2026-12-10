@@ -148,15 +148,13 @@ public sealed class HaictorDialog : Window
         return pixels;
     }
 
-    /// <summary>Index du bouton choisi, -1 si le dialogue est fermé autrement.</summary>
-    public int Result => _result;
-
     private void Close(int index)
     {
         _result = index;
         Close();
     }
 
+    /// <summary>Index du bouton choisi, -1 si le dialogue est fermé autrement.</summary>
     public int ShowModal()
     {
         ShowDialog();

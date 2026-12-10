@@ -13,15 +13,10 @@ public interface IBellSound
     void Play();
 }
 
-/// <summary>Son de cloche intégré à HAICtor (Ressourcesell.wav, généré par make_bell.py), joué sans attendre sa fin.</summary>
+/// <summary>Son de cloche intégré à HAICtor (Ressources\bell.wav, généré par make_bell.py), joué sans attendre sa fin.</summary>
 public sealed class BellSound : IBellSound, IDisposable
 {
-    private const string Name = "bell";
-
-    private readonly EmbeddedSound _sound = new(Name);
-
-    /// <summary>Son intégré, lu dans les ressources de HAICtor.</summary>
-    public static Stream Open() => EmbeddedSound.Open(Name);
+    private readonly EmbeddedSound _sound = new("bell");
 
     public void Play() => _sound.Play();
 
