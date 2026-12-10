@@ -79,8 +79,6 @@ public sealed class AcpClient : IDisposable
     /// <summary>Méthodes de connexion annoncées par l'agent (identifiants), connues après <see cref="InitializeAsync"/>.</summary>
     public IReadOnlyList<string> AuthMethods { get; private set; } = [];
 
-    public AcpConnection Connection => _connection;
-
     public async Task InitializeAsync(string clientName, string clientVersion, CancellationToken cancellation = default)
     {
         var result = await _connection.RequestAsync("initialize", new JsonObject

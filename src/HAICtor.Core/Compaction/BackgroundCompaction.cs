@@ -129,9 +129,6 @@ public sealed class BackgroundCompaction : ObservableObject, IDisposable
         ? Localizer.Instance.Format("The summary could not be prepared: {0}", _error ?? "")
         : "";
 
-    /// <summary>Résumé obtenu, null tant qu'il n'est pas prêt.</summary>
-    public string? Summary => _summary?.Text;
-
     /// <summary>Lancement en cours (pour attendre sa fin).</summary>
     public Task Completion { get; private set; } = Task.CompletedTask;
 

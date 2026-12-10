@@ -272,7 +272,7 @@ public sealed class CompactionTests : IDisposable
         await compaction.StartAsync();
 
         Assert.Equal(CompactionState.Ready, compaction.State);
-        Assert.Equal("Résumé demandé", compaction.Summary);
+        Assert.EndsWith("\n\nRésumé demandé", compaction.BuildSummary());
         Assert.Equal(["-p", BackgroundCompaction.SummaryRequest, "--output-format", "text", "--resume"], claude.Requests[1].Arguments.Take(5));
 
         using var failing = Create(new FakeBackgroundClaude((_, _) => Task.FromResult(Failure)));
