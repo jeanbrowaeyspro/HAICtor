@@ -102,8 +102,7 @@ public sealed class ReminderScheduler : IDisposable
         {
             if (reminder.SnoozedUntil > now || reminder is { Pending: null, SnoozedUntil: null, NextDue: { } next } && next > now)
                 continue;
-            reminder.Pending = null;
-            reminder.SnoozedUntil = null;
+            Release(reminder);
             reminder.NextDue = reminder.NextAfter(now, Zone);
             reminder.Active = reminder.NextDue is not null;
             dropped = true;
@@ -137,8 +136,8 @@ public sealed class ReminderScheduler : IDisposable
                 scheduled = reminder.Pending ?? reminder.SnoozedUntil!.Value;
                 late = now - reminder.SnoozedUntil!.Value;
             }
+            Release(reminder);
             reminder.Pending = scheduled;
-            reminder.SnoozedUntil = null;
             Ring(reminder, scheduled, late > MissedAfter, now);
         }
         if (due.Count > 0)
@@ -196,7 +195,6 @@ public sealed class ReminderScheduler : IDisposable
     public void SetActive(Reminder reminder, bool active)
     {
         reminder.Active = active;
-        Release(reminder);
         Reset(reminder);
         Commit();
     }
@@ -207,9 +205,7 @@ public sealed class ReminderScheduler : IDisposable
     /// </summary>
     public byte[] ExportDefinitions()
     {
-        var file = new ReminderStore.ReminderFile { Reminders = [.. Reminders.Select(Definition)] };
-        return System.Text.Encoding.UTF8.GetBytes(
-            System.Text.Json.JsonSerializer.Serialize(file, JsonFile.Options).ReplaceLineEndings("\n") + "\n");
+        return JsonFile.SyncBytes(new ReminderStore.ReminderFile { Reminders = [.. Reminders.Select(Definition)] });
     }
 
     /// <summary>
@@ -218,16 +214,7 @@ public sealed class ReminderScheduler : IDisposable
     /// </summary>
     public bool ImportDefinitions(byte[] json)
     {
-        ReminderStore.ReminderFile? received;
-        try
-        {
-            received = System.Text.Json.JsonSerializer.Deserialize<ReminderStore.ReminderFile>(json, JsonFile.Options);
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            return false;
-        }
-        if (received is null)
+        if (JsonFile.TryDeserialize<ReminderStore.ReminderFile>(json) is not { } received)
             return false;
         var local = Reminders.ToDictionary(reminder => reminder.Id);
         var result = new List<Reminder>();
@@ -266,8 +253,7 @@ public sealed class ReminderScheduler : IDisposable
 
     private void Reset(Reminder reminder)
     {
-        reminder.Pending = null;
-        reminder.SnoozedUntil = null;
+        Release(reminder);
         reminder.NextDue = reminder.Active ? reminder.NextAfter(Now, Zone) : null;
     }
 
@@ -282,8 +268,6 @@ public sealed class ReminderScheduler : IDisposable
 
     private void Ring(Reminder reminder, DateTimeOffset scheduled, bool missed, DateTimeOffset now)
     {
-        foreach (var previous in Alerts.Where(alert => alert.Reminder == reminder).ToList())
-            Alerts.Remove(previous);
         var alert = new ReminderAlert(reminder, scheduled, missed, now, Zone);
         Alerts.Add(alert);
         Rang?.Invoke(this, alert);

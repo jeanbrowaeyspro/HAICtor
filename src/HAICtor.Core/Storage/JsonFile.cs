@@ -65,6 +65,23 @@ public static class JsonFile
         }
     }
 
+    /// <summary>Texte d'un fichier synchronisé entre postes : JSON indenté en UTF-8, fins de ligne LF.</summary>
+    public static byte[] SyncBytes<T>(T value) =>
+        System.Text.Encoding.UTF8.GetBytes(JsonSerializer.Serialize(value, Options).ReplaceLineEndings("\n") + "\n");
+
+    /// <summary>Texte reçu d'un autre poste ; null s'il est illisible.</summary>
+    public static T? TryDeserialize<T>(byte[] json) where T : class
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<T>(json, Options);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     public static void Save<T>(string path, T value)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

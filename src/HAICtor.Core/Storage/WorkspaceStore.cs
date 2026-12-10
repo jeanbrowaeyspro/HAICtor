@@ -99,7 +99,7 @@ public sealed class WorkspaceStore
             System.Text.Json.JsonSerializer.Serialize(Workspace, JsonFile.Options), JsonFile.Options)!;
         foreach (var project in copy.AllProjects())
             project.Folder = ProfilePaths.Neutral(project.Folder, _paths.UserProfile);
-        return System.Text.Encoding.UTF8.GetBytes(System.Text.Json.JsonSerializer.Serialize(copy, JsonFile.Options).ReplaceLineEndings("\n") + "\n");
+        return JsonFile.SyncBytes(copy);
     }
 
     /// <summary>Dossiers des projets ramenés au profil de ce poste (<see cref="ProfilePaths.Local"/>). Rend vrai si l'un a changé.</summary>
@@ -122,16 +122,7 @@ public sealed class WorkspaceStore
     /// </summary>
     public bool ImportWorkspace(byte[] json)
     {
-        Workspace? received;
-        try
-        {
-            received = System.Text.Json.JsonSerializer.Deserialize<Workspace>(json, JsonFile.Options);
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            return false;
-        }
-        if (received is null)
+        if (JsonFile.TryDeserialize<Workspace>(json) is not { } received)
             return false;
         LocalizeFolders(received);
         var orphans = Sessions.Select(s => s.ProjectId).Distinct()
