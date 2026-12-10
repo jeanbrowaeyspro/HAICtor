@@ -8,7 +8,12 @@ namespace HAICtor.Core.Transcripts;
 internal static class TranscriptJson
 {
     public static long Number(JsonElement element, string name) =>
-        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var number) ? number : 0;
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value)
+        && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var number) ? number : 0;
+
+    /// <summary>Contexte occupé par un appel au modèle (usage) : jetons d'entrée, de cache créé et de cache lu.</summary>
+    public static long ContextTokens(JsonElement usage) =>
+        Number(usage, "input_tokens") + Number(usage, "cache_creation_input_tokens") + Number(usage, "cache_read_input_tokens");
 
     public static bool Bool(JsonElement element, string name) =>
         element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;

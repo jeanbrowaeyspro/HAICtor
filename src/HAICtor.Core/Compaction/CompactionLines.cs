@@ -118,11 +118,8 @@ public static class CompactionLines
                 || !root.TryGetProperty("message", out var message) || message.ValueKind != JsonValueKind.Object
                 || !message.TryGetProperty("usage", out var usage) || usage.ValueKind != JsonValueKind.Object)
                 continue;
-            return Tokens(usage, "input_tokens") + Tokens(usage, "cache_read_input_tokens") + Tokens(usage, "cache_creation_input_tokens");
+            return TranscriptJson.ContextTokens(usage);
         }
         return 0;
     }
-
-    private static long Tokens(JsonElement usage, string name) =>
-        usage.TryGetProperty(name, out var value) && value.TryGetInt64(out var tokens) ? tokens : 0;
 }

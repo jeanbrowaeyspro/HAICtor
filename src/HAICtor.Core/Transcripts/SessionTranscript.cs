@@ -170,7 +170,7 @@ public sealed partial class SessionTranscript
             _longContext = true;
         if (message.TryGetProperty("usage", out var usage) && usage.ValueKind == JsonValueKind.Object)
         {
-            _contextTokens = Number(usage, "input_tokens") + Number(usage, "cache_creation_input_tokens") + Number(usage, "cache_read_input_tokens");
+            _contextTokens = ContextTokens(usage);
             if (Text(message, "id") is { } messageId)
                 _turnOutputTokens[messageId] = Number(usage, "output_tokens");
         }

@@ -66,6 +66,5 @@ public static class ClaudeSettings
     }
 
     private static long? Window(JsonElement settings) =>
-        settings.ValueKind == JsonValueKind.Object && settings.TryGetProperty(WindowKey, out var value)
-        && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var tokens) && tokens > 0 ? tokens : null;
+        Transcripts.TranscriptJson.Number(settings, WindowKey) is > 0 and var tokens ? tokens : null;
 }

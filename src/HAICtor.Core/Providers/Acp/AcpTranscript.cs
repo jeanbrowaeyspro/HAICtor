@@ -251,21 +251,15 @@ public sealed class AcpTranscript(TimeProvider? clock = null)
 
     private void SetUsage(JsonElement update)
     {
-        var used = Number(update, "used");
-        var size = Number(update, "size");
-        var total = update.TryGetProperty("_meta", out var meta) ? Number(meta, "totalTokens") : 0;
+        var used = TranscriptJson.Number(update, "used");
+        var size = TranscriptJson.Number(update, "size");
+        var total = update.TryGetProperty("_meta", out var meta) ? TranscriptJson.Number(meta, "totalTokens") : 0;
         var usage = new AcpUsage(used, size, total);
         if (usage == Usage)
             return;
         Usage = usage;
         UsageChanged?.Invoke(this, EventArgs.Empty);
     }
-
-    private static long Number(JsonElement element, string name) =>
-        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value)
-        && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var number)
-            ? number
-            : 0;
 
     private void SetCommands(JsonElement update)
     {
