@@ -36,6 +36,7 @@ public sealed partial class PluginRepository(IGitHubCli github, Func<string, str
 {
     private readonly Dictionary<string, bool> _pushable = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _lock = new(1, 1);
+    private readonly SemaphoreSlim _readLock = new(1, 1);
     private string? _account;
     private string? _lastAccount;
     private DateTime _accountRead = DateTime.MinValue;
@@ -51,20 +52,29 @@ public sealed partial class PluginRepository(IGitHubCli github, Func<string, str
     {
         if (!github.IsAvailable)
             return [];
-        // Compte relu au plus une fois par minute : le menu des actions rapides et le formulaire n'attendent pas gh.
-        if (DateTime.UtcNow - _accountRead > TimeSpan.FromMinutes(1))
+        // Une lecture à la fois : une seconde (menu puis formulaire aussitôt) attend le compte au lieu de le voir absent.
+        await _readLock.WaitAsync(cancellation).ConfigureAwait(false);
+        try
         {
-            _accountRead = DateTime.UtcNow;
-            _lastAccount = await github.AccountAsync(cancellation).ConfigureAwait(false);
+            // Compte relu au plus une fois par minute : le menu des actions rapides et le formulaire n'attendent pas gh.
+            if (DateTime.UtcNow - _accountRead > TimeSpan.FromMinutes(1))
+            {
+                _accountRead = DateTime.UtcNow;
+                _lastAccount = await github.AccountAsync(cancellation).ConfigureAwait(false);
+            }
+            if (_lastAccount is not { } account)
+                return [];
+            var repositories = MarketplaceRepositories(configDirectory);
+            var targets = new List<PluginTarget>();
+            foreach (var (name, marketplace, folder) in SlashCommandCatalog.EnabledPlugins(configDirectory, projectDirectory))
+                if (repositories.GetValueOrDefault(marketplace) is { } repository && await CanPushAsync(account, repository, cancellation).ConfigureAwait(false))
+                    targets.Add(new PluginTarget(name, marketplace, repository, folder));
+            return targets.OrderBy(target => target.Plugin, StringComparer.OrdinalIgnoreCase).ToList();
         }
-        if (_lastAccount is not { } account)
-            return [];
-        var repositories = MarketplaceRepositories(configDirectory);
-        var targets = new List<PluginTarget>();
-        foreach (var (name, marketplace, folder) in SlashCommandCatalog.EnabledPlugins(configDirectory, projectDirectory))
-            if (repositories.GetValueOrDefault(marketplace) is { } repository && await CanPushAsync(account, repository, cancellation).ConfigureAwait(false))
-                targets.Add(new PluginTarget(name, marketplace, repository, folder));
-        return targets.OrderBy(target => target.Plugin, StringComparer.OrdinalIgnoreCase).ToList();
+        finally
+        {
+            _readLock.Release();
+        }
     }
 
     private async Task<bool> CanPushAsync(string account, string repository, CancellationToken cancellation)
