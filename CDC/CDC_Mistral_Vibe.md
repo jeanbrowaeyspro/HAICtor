@@ -40,15 +40,18 @@ Ouvrir dans HAICtor des sessions Mistral Vibe à côté des sessions Claude Code
 
 ## Lancement et cycle d'une session
 
-- Fournisseur choisi à la création de chaque session : HAICtor n'a pas de fenêtre de nouvelle session, le menu d'un dossier, d'un projet ou d'un environnement propose "Nouvelle session Mistral" sous "Nouvelle session" (Claude). Le bouton "+" reste Claude. Un même projet peut mêler sessions Claude et Mistral.
-- Le fournisseur est enregistré dans la session et ne change plus ensuite.
+- Fournisseur d'une session et changement en cours de session : voir `CDC_Choix_Modele_Agent.md` (le fournisseur suit le modèle choisi, plus d'entrée "Nouvelle session Mistral"). Un même projet peut mêler sessions Claude et Mistral.
 - Première version : fil (réponse, réflexion, étapes), jetons en direct, arborescence, reprise, autorisations, images et fichiers joints, menu des commandes et skills fourni par Vibe.
 - Hors première version : dictée vocale et annonce vocale de fin de tour.
 - Sessions Vibe créées hors HAICtor (terminal, application Vibe) : reprises dans l'arborescence comme celles de l'application Claude, rangées par dossier dans le projet correspondant, sinon dans "Non classées". La liste vient de `session/list` de Vibe, jamais de la lecture de ses fichiers.
 - Un processus `vibe-acp` par session ouverte, lancé sans fenêtre dans le dossier de la session, arrêté à la fermeture de la session ou de HAICtor (objet de tâche Windows comme pour Claude).
 - Nouvelle session : `session/new` (dossier, serveurs MCP). Reprise : `session/load`, qui rejoue l'historique dans le fil.
-- Vibe absent du poste (`vibe-acp` ni dans le PATH ni dans `%USERPROFILE%\.local\bin`) : l'entrée "Nouvelle session Mistral" n'apparaît pas. Vibe cherché une fois au démarrage de HAICtor.
-- Session Mistral arrêtée : HAICtor ne lit pas les fichiers de Vibe, la sélectionner relance `vibe-acp`, qui rejoue l'historique (`session/load`).
+- Vibe absent du poste (`vibe-acp` ni dans le PATH ni dans `%USERPROFILE%\.local\bin`) : aucun modèle Mistral proposé. Vibe cherché une fois au démarrage de HAICtor.
+- Prérequis (Options) : Vibe listé comme prérequis facultatif, avec son état et sa commande d'installation (`uv tool install mistral-vibe`) (Jean, 2026-12-10).
+- Connexion (Options) : partie Mistral à côté de celle de Claude, état du compte (`_auth/status`), boutons de connexion (`authenticate`, "browser-auth") et de déconnexion (Jean, 2026-12-10).
+- Session Mistral arrêtée : HAICtor ne lit pas les fichiers de Vibe. Fil affiché depuis la copie gardée par HAICtor (`CDC_Choix_Modele_Agent.md`), sinon relance de `vibe-acp`, qui rejoue l'historique (`session/load`).
+- Nom de la session : titre donné par Vibe (`session_info_update`) quand le nom n'a pas été choisi, comme pour Claude.
+- Terminal : "Afficher le terminal" ouvre l'interface texte de Vibe sur la même session (`vibe --resume`). Vibe ne tourne jamais à deux endroits : le pilotage ACP est arrêté (chat en pause) tant que le terminal est affiché, puis repris par `session/load` au retour au chat (Jean, 2026-12-10).
 - Compte non connecté (`session/new` refusé) : bandeau "Se connecter à Mistral" qui lance la connexion par navigateur de Vibe (`authenticate`, méthode "browser-auth"), puis ouvre la session.
 
 ## Fil de chat
@@ -87,10 +90,10 @@ Ouvrir dans HAICtor des sessions Mistral Vibe à côté des sessions Claude Code
 
 ## Modèle, compactage, jetons et jauges
 
-- Modèle et niveau de réflexion choisis dans la barre de session, comme pour Claude, avec la liste fournie par Vibe (`session/set_config_option`).
+- Modèle et niveau de réflexion choisis dans la barre de session, dans la liste unique Claude et Mistral (`CDC_Choix_Modele_Agent.md`), appliqués par `session/set_config_option`.
 - Compactage : celui de Vibe (seuil automatique, `/compact`). Pas de bascule propre à HAICtor. Le résumé s'affiche dans le fil, l'historique reste à l'écran.
 - Session : jetons et occupation de la fenêtre de contexte depuis `usage_update`.
-- Compte : quota Mistral affiché dans les jauges, à côté de celles de Claude. Lu par la commande `/usage` envoyée à Vibe à la fin de chaque tour d'une session Mistral (pas de jeton consommé, rien dans l'historique). Le texte "Vibe plan: N% used, resets on <date>." est analysé : s'il change de forme, la jauge passe en "inconnu" sans erreur.
+- Compte : quota Mistral affiché avec les jauges du compte, à côté de celles de Claude, pas dans la barre de session (Jean, 2026-12-10). Lu par la commande `/usage` envoyée à Vibe à la fin de chaque tour d'une session Mistral (pas de jeton consommé, rien dans l'historique). Le texte "Vibe plan: N% used, resets on <date>." est analysé : s'il change de forme, la jauge passe en "inconnu" sans erreur.
 
 ## Fonctions sans équivalent Vibe
 
@@ -112,13 +115,15 @@ Ouvrir dans HAICtor des sessions Mistral Vibe à côté des sessions Claude Code
 - Menus de l'arborescence : "Nouvelle session Mistral", détection de Vibe.
 - Jauge "Forfait Vibe" dans la barre de session, à côté du contexte.
 - Traductions dans `FrenchCatalog.cs`, tests des classes du client ACP et de la conversion avec un faux `vibe-acp`.
+- Évolutions du 2026-12-10 : titre de Vibe vers le nom de la session (`AcpTranscript.TitleChanged`), terminal de Vibe (`vibe --resume <id>` dans un pseudo-terminal, pilotage ACP arrêté puis repris), Vibe dans les prérequis et la connexion des Options, jauge du forfait déplacée vers `UsageBar`. Le reste (liste unique, changement de fournisseur) : `CDC_Choix_Modele_Agent.md`.
 
 ## Décisions et questions ouvertes
 
 ### Décisions prises
 
 - Pilotage par ACP plutôt que par terminal ou API directe : fil structuré, conforme à la règle "pas de lecture d'écran" (Jean, 2026-12-09).
-- Fournisseur choisi à chaque session (Claude par défaut), pas par projet ni par environnement : un projet peut mêler les deux (Jean, 2026-12-09).
+- Fournisseur choisi à chaque session (Claude par défaut), pas par projet ni par environnement : un projet peut mêler les deux (Jean, 2026-12-09). Depuis le 2026-12-10, il suit le modèle choisi et peut changer en cours de session (`CDC_Choix_Modele_Agent.md`).
+- Terminal de Vibe affiché à la demande, pilotage ACP en pause pendant ce temps. Vibe dans les prérequis et la connexion des Options (Jean, 2026-12-10).
 - Première version : fil de base, autorisations, images et fichiers, commandes et skills. Dictée et annonce vocales plus tard (Jean, 2026-12-09).
 - Sessions Vibe créées hors HAICtor reprises dans l'arborescence comme celles de l'application Claude, par `session/list` (Jean, 2026-12-09).
 - Modes : même sélecteur que Claude, correspondance Manuel / ask, Modifications acceptées / accept-edits, Auto / smart-approve, Plan caché sans équivalent, auto-approve non proposé (Jean, 2026-12-09).

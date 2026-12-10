@@ -28,8 +28,6 @@ Choisir le modèle d'une session dans une seule liste, modèles Claude et Mistra
 - Liste des niveaux de réflexion : celle du fournisseur du modèle choisi.
 - Le fournisseur d'une session se déduit de son modèle. Nouvelle session (bouton "+", Ctrl+N, menu "Nouvelle session") : fournisseur du modèle retenu pour elle (dernier choix de l'environnement, sinon réglage général, qui peuvent être un modèle Mistral). L'entrée "Nouvelle session Mistral" disparaît (Jean, 2026-12-10).
 - Le dernier choix d'une session, Claude ou Mistral, redevient celui de son environnement : la correction de la 2.3.2 (choix Mistral gardés pour la session seule) est levée, puisque le fournisseur suit désormais le modèle.
-- (à préciser selon les questions ouvertes)
-
 ## Changement de modèle
 
 - Même fournisseur : comme aujourd'hui (`/model` pour Claude, `set_config_option` pour Mistral), sans compactage.
@@ -39,7 +37,7 @@ Choisir le modèle d'une session dans une seule liste, modèles Claude et Mistra
   3. Le fil reste à l'écran sans rechargement visible ni retour en arrière de la position de lecture.
 - Fil à l'écran : HAICtor garde sa propre copie du fil Mistral à mesure qu'il arrive (entrées du fil converties), sous le dossier de données de HAICtor. Une session arrêtée ou passée par Mistral s'affiche sans lancer Vibe. Une session Vibe créée hors de HAICtor, sans copie, reste rejouée par Vibe (`session/load`) (Jean, 2026-12-10).
 - Retour vers Claude : la session Claude précédente est reprise sous le même identifiant, résumé écrit dans son .jsonl comme pour la bascule de compactage (groupe d'onglets Claude in Chrome et Remote Control gardés).
-- (à préciser selon les questions ouvertes)
+- Réglage absent chez le nouveau fournisseur : valeur la plus proche. Plan devient Manuel, "Très haut" et "Max" deviennent High. Le réglage choisi reste mémorisé et revient au retour vers un fournisseur qui l'a (Jean, 2026-12-10).
 
 ## Jauge et barre de session
 
@@ -55,7 +53,15 @@ Choisir le modèle d'une session dans une seule liste, modèles Claude et Mistra
 
 ## Modifications prévues
 
-(à rédiger après les réponses)
+- `Session` : fournisseur en cours (déduit du modèle), identifiants Claude et Vibe gardés tous les deux, parties du fil dans l'ordre (Claude, Mistral...) pour l'affichage.
+- `SessionCommands` / barre de session : liste unique groupée par fournisseur, niveaux de réflexion du fournisseur choisi, correspondance des réglages absents.
+- Lecture de la liste Mistral au démarrage (`ExternalTools`, client ACP) : `session/new` puis suppression de la session, Vibe arrêté.
+- `SessionManager` : changement de fournisseur (résumé en arrière-plan, arrêt de l'ancien agent, lancement du nouveau avec le résumé, message retenu), nouvelle session lancée selon le fournisseur du modèle.
+- Résumé : Claude par `BackgroundCompaction` avec Haiku, Mistral par une session Vibe d'arrière-plan sur le plus petit modèle. Retour vers Claude par `CompactionLines` sous le même identifiant.
+- Copie du fil Mistral : écrite par `VibeSession` à mesure, relue pour l'affichage d'une session arrêtée.
+- `SidebarViewModel` : entrée "Nouvelle session Mistral" supprimée. `WorkspaceStore` : dernier choix Mistral de nouveau retenu par l'environnement.
+- `SessionBar.xaml` : jauge du forfait Vibe retirée (vers `UsageBar`), largeur de "Dernière activité" réduite. `ChatView.xaml` / `FrenchCatalog.cs` : "Message to the agent".
+- Tests : liste unique, correspondance des réglages, changement de fournisseur avec un faux `vibe-acp`, copie du fil.
 
 ## Décisions et questions ouvertes
 
@@ -69,8 +75,8 @@ Choisir le modèle d'une session dans une seule liste, modèles Claude et Mistra
 - Liste des modèles Mistral lue au démarrage de HAICtor par un Vibe en arrière-plan (Jean, 2026-12-10).
 - Changement de fournisseur : résumé lancé dès le choix du modèle, message suivant retenu jusqu'au résumé prêt (Jean, 2026-12-10).
 - Fil Mistral : copie gardée par HAICtor pour l'affichage, sans dépendre du format des fichiers de Vibe ni le relancer. Remplace pour les sessions de HAICtor la relecture par `session/load` (Jean, 2026-12-10).
+- Réglage absent chez le nouveau fournisseur : valeur la plus proche, réglage choisi rétabli au retour (Jean, 2026-12-10).
 
 ### Questions ouvertes
 
-Priorité moyenne
-1. Réglages sans équivalent chez l'autre fournisseur (mode Plan, niveaux de réflexion xhigh et max) : valeur la plus proche, ou valeur par défaut ?
+Questions ouvertes : aucune
