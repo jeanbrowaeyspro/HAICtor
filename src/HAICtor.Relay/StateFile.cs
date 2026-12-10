@@ -16,24 +16,24 @@ internal static class StateFile
     /// <summary>Remplace tout le contenu du fichier d'un coup (fichier temporaire puis renommage).</summary>
     public static void Replace(string path, string content)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        Retry(() => SafeFile.Write(path, content));
+        Retry(path, () => SafeFile.Write(path, content));
     }
 
     /// <summary>Ajoute une ligne entière en une seule écriture, seul écrivain du fichier pendant l'ajout.</summary>
     public static void AppendLine(string path, string line)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var bytes = Utf8.GetBytes(line + "\n");
-        Retry(() =>
+        Retry(path, () =>
         {
             using var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read | FileShare.Delete);
             stream.Write(bytes);
         });
     }
 
-    private static void Retry(Action action)
+    /// <summary>Crée le dossier de <paramref name="path"/>, puis fait l'écriture, avec nouvelles tentatives si le fichier est occupé.</summary>
+    private static void Retry(string path, Action action)
     {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         for (var attempt = 1; ; attempt++)
         {
             try
@@ -41,11 +41,7 @@ internal static class StateFile
                 action();
                 return;
             }
-            catch (IOException) when (attempt < Attempts)
-            {
-                Thread.Sleep(RetryDelay);
-            }
-            catch (UnauthorizedAccessException) when (attempt < Attempts)
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException && attempt < Attempts)
             {
                 Thread.Sleep(RetryDelay);
             }
