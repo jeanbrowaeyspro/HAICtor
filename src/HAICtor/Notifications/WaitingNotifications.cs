@@ -40,7 +40,7 @@ internal sealed class WaitingNotifications : IDisposable
         _clock = clock ?? TimeProvider.System;
         Notifier = new WaitingNotifier(() => settings.NotifyWhenSessionWaits || settings.Announce != AnnounceMode.None, IsInView,
             settings.GetNotifyAgainDelay);
-        Announcer = new WaitingAnnouncer(speech, _clock, Spoken, () => settings.TurnSummaryModel.Length > 0,
+        Announcer = new WaitingAnnouncer(speech, _clock, Spoken, IsInView, () => settings.TurnSummaryModel.Length > 0,
             () => _sessions.Active.Any(active => active.Chat.Dictation.IsActive), SystemAttention.MicrophoneBusy, SystemAttention.DoNotDisturb);
         _sessions.SummaryArrived += OnSummaryArrived;
         _timer = new DispatcherTimer(DispatcherPriority.Background, window.Dispatcher);

@@ -20,18 +20,21 @@ public sealed record SpokenSession(string Name, bool Waiting, TurnSummary? Summa
 /// Annonce vocale des sessions signalées par <see cref="WaitingNotifier"/> : une annonce à la fois, dans l'ordre
 /// d'arrivée. Une annonce attend la phrase "SAY" du résumé de chaque session (au plus <see cref="SayTimeout"/>, texte fixe
 /// au-delà), attend la fin d'une dictée, est abandonnée si le micro est pris par une autre application ou en mode
-/// "Ne pas déranger", et perd les sessions qui n'attendent plus.
+/// "Ne pas déranger", et perd les sessions qui n'attendent plus ou qui sont affichées dans la fenêtre active.
 /// </summary>
 /// <param name="speech">Lecture à voix haute.</param>
 /// <param name="clock">Horloge des minuteries.</param>
 /// <param name="session">Session à annoncer, null si elle n'est plus lancée.</param>
+/// <param name="inView">Vrai si la session est affichée dans la fenêtre active de HAICtor : elle n'est pas annoncée.</param>
 /// <param name="expectSay">Vrai si un modèle de résumé est choisi : sans lui, aucune phrase n'est attendue.</param>
 /// <param name="dictating">Vrai pendant une dictée.</param>
 /// <param name="micBusy">Vrai si le micro est pris par une autre application.</param>
 /// <param name="doNotDisturb">Vrai en mode "Ne pas déranger" de Windows.</param>
-public sealed class WaitingAnnouncer(ISpeech speech, TimeProvider clock, Func<Guid, SpokenSession?> session, Func<bool> expectSay,
+public sealed class WaitingAnnouncer(ISpeech speech, TimeProvider clock, Func<Guid, SpokenSession?> session, Func<Guid, bool> inView, Func<bool> expectSay,
     Func<bool> dictating, Func<bool> micBusy, Func<bool> doNotDisturb) : IDisposable
 {
+    private readonly Func<Guid, bool> _inView = inView;
+
     /// <summary>Attente maximale de la phrase du résumé.</summary>
     public static readonly TimeSpan SayTimeout = TimeSpan.FromSeconds(20);
 
@@ -78,7 +81,8 @@ public sealed class WaitingAnnouncer(ISpeech speech, TimeProvider clock, Func<Gu
             List<(WaitingItem Item, SpokenSession Session)> live = [];
             if (next.Text is null)
             {
-                live = [.. next.Items.Select(item => (item, session(item.SessionId))).Where(pair => pair.Item2 is { Waiting: true })
+                live = [.. next.Items.Select(item => (item, session(item.SessionId)))
+                    .Where(pair => pair.Item2 is { Waiting: true } && !_inView(pair.item.SessionId))
                     .Select(pair => (pair.item, pair.Item2!))];
                 if (live.Count == 0)
                 {

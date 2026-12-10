@@ -9,8 +9,8 @@
 - Session Mistral arrêtée créée avant 2.3.2 (sans copie de son fil) : la sélectionner relance `vibe-acp`, qui rejoue le fil.
 
 ## Liste unique des modèles et changement d'agent (CDC\CDC_Choix_Modele_Agent.md, 2.3.2)
-- À valider par Jean à l'usage : liste Claude puis Mistral dès le démarrage, nouvelle session lancée sur un modèle Mistral, passage Claude vers Mistral puis retour vers Claude sur une même session (pastille verte, message saisi pendant le résumé, fil d'avant affiché au-dessus), terminal Vibe, nom automatique d'une session Mistral.
-- Plus petit modèle Mistral pour le résumé choisi par son nom (flash, small, mini, sinon le premier de la liste) : à confirmer.
+- Validé par Jean à l'usage le 2026-12-10 : liste Claude puis Mistral dès le démarrage, nouvelle session lancée sur un modèle Mistral, passage Claude vers Mistral puis retour vers Claude sur une même session (pastille verte, message saisi pendant le résumé, fil d'avant affiché au-dessus), terminal Vibe, nom automatique d'une session Mistral.
+- Validé par Jean à l'usage le 2026-12-10 : plus petit modèle Mistral pour le résumé choisi par son nom (flash, small, mini, sinon le premier de la liste).
 - Résumé côté Claude par Haiku : une conversation plus longue que son contexte échoue, le modèle par défaut de Claude Code prend alors le relais.
 - Retour vers Claude sur une session déjà passée par Claude : la première partie Claude est affichée sous la partie Mistral (même fichier .jsonl, repris sous le même identifiant), pas dans l'ordre chronologique.
 - Réglage absent chez le nouveau fournisseur : la valeur la plus proche est envoyée, mais le choix d'origine n'est pas encore remis au retour vers un fournisseur qui l'a.
@@ -257,14 +257,14 @@
 - Durées mesurées (lignes "début" / "fin (N ms)") : démarrage jusqu'à la fenêtre prête, lancement d'une session, premier passage de l'indexation des statistiques, synchronisation de la configuration, compactage, première lecture du .jsonl d'une session.
 
 ## Dictée vocale (CDC\CDC_Dictee_Vocale.md)
-- À essayer dans HAICtor avec un vrai micro : bouton maintenu, clic / clic, raccourci, dictée pendant un tour, texte sur plusieurs lignes, fin sans parole.
-- Verr. Maj comme raccourci : vérifier à l'essai que l'appui simulé rend bien à la touche son état d'avant (voyant du clavier, majuscules dans un autre logiciel ensuite).
+- Validé par Jean à l'usage le 2026-12-10 : dictée au vrai micro, bouton maintenu, clic / clic, raccourci, dictée pendant un tour, texte sur plusieurs lignes, fin sans parole. Verr. Maj comme raccourci : la touche retrouve bien son état d'avant.
 - Micro refusé par Windows ou absent : relever le message réel de Claude Code pour le reprendre sous la saisie (aujourd'hui, message générique qui renvoie au terminal).
 - Pas de test automatique du raccourci clavier : l'appui simulé sur Verr. Maj toucherait le clavier du poste.
 
 ## Annonce vocale et mot clé (CDC\CDC_Annonce_Vocale.md)
 - Licences des fichiers téléchargés à l'activation (jamais livrés avec l'installeur) : Piper (MIT, utilise espeak-ng sous GPL v3, exécuté comme programme séparé), voix siwis (CC BY 4.0), tom et upmc (voir la fiche de chaque voix sur rhasspy/piper-voices), lessac, amy et alba (voir leur fiche), Vosk (Apache 2.0), modèles small fr et en (Apache 2.0). À relire avant une diffusion hors du poste de Jean.
 - À valider par Jean à l'usage : voix et volume de l'annonce, délai de la phrase du résumé (20 s), annonce abandonnée pendant une visio (micro pris) et en mode "Ne pas déranger" (Windows 11 : vérifier que SHQueryUserNotificationState le signale bien).
+- Corrigé le 2026-12-10 : l'annonce vocale partait même quand la session annoncée était déjà affichée et au premier plan. `WaitingAnnouncer` reçoit maintenant `IsInView` et écarte au moment de parler les sessions affichées dans la fenêtre active (fenêtre réduite ou non visible : toutes les sessions sont annoncées). À valider par Jean à l'usage.
 - À valider par Jean à l'usage : "Fais le point" (Ctrl+Maj+0, contenu et longueur du point lu), badge de risque et réponse suggérée sur des cartes réelles.
 - À valider par Jean à l'usage : téléchargement réel des fichiers vocaux depuis les Paramètres (Piper, voix, Vosk et modèle de la langue), progression, reprise par "Réessayer" après une coupure réseau.
 - Mot clé, à valider par Jean à l'usage avec un vrai micro : "hector" bien reconnu (réglage de la sensibilité), faux réveils pendant une visio ou une conversation, charge du processeur de l'écoute continue, micro partagé avec la dictée de Claude Code, retour au premier plan depuis une autre application (Windows peut se contenter de faire clignoter le bouton de la barre des tâches), "stop" retiré de la saisie, envoi par "Hector, envoie" (reconnu d'une traite, mots bien retirés de la saisie quelle que soit l'écriture de Claude Code), arrêt sur 5 s de silence dans une pièce bruyante (le bruit de fond continu n'est absorbé qu'au bout d'une vingtaine de secondes), sons de dictée audibles au volume par défaut et pas trop forts au casque.

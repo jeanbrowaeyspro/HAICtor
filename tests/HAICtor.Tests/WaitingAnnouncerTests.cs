@@ -14,11 +14,12 @@ public sealed class WaitingAnnouncerTests : IDisposable
     private readonly FakeSpeech _speech = new();
     private readonly Dictionary<Guid, SpokenSession> _sessions = [];
     private readonly WaitingAnnouncer _announcer;
+    private readonly HashSet<Guid> _inView = [];
     private bool _dictating;
     private bool _micBusy;
 
     public WaitingAnnouncerTests() =>
-        _announcer = new WaitingAnnouncer(_speech, _clock, id => _sessions.GetValueOrDefault(id), () => true, () => _dictating, () => _micBusy, () => false);
+        _announcer = new WaitingAnnouncer(_speech, _clock, id => _sessions.GetValueOrDefault(id), id => _inView.Contains(id), () => true, () => _dictating, () => _micBusy, () => false);
 
     private WaitingItem Add(string name, WaitReason reason, TurnSummary? summary = null, TimeSpan? waited = null)
     {
@@ -89,6 +90,23 @@ public sealed class WaitingAnnouncerTests : IDisposable
         _announcer.Announce([Add("Deux", WaitReason.Finished)]);
         Assert.Single(_speech.Spoken);
         Assert.False(_announcer.IsSpeaking);
+    }
+
+    [Fact]
+    public void Does_not_announce_a_session_shown_in_the_active_window()
+    {
+        var shown = Add("Vu", WaitReason.Finished);
+        var other = Add("Autre", WaitReason.Finished);
+        _inView.Add(shown.SessionId);
+        _announcer.Announce([shown, other]);
+        var spoken = Assert.Single(_speech.Spoken);
+        Assert.Contains("Autre", spoken);
+        Assert.DoesNotContain("Vu", spoken);
+
+        _speech.Finish();
+        _inView.Clear();
+        _announcer.Announce([shown]);
+        Assert.Contains("Vu", _speech.Spoken[1]);
     }
 
     [Fact]
