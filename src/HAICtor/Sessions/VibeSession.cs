@@ -225,26 +225,12 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
         try
         {
             var usage = await Agent.RefreshPlanUsageAsync();
-            ShowPlanUsage(usage);
             PlanUsageChanged?.Invoke(this, usage);
         }
         catch (Exception exception) when (exception is AcpException or IOException)
         {
             Log.Info($"Session Mistral \"{Session.Name}\" : quota du forfait non lu ({exception.Message})");
         }
-    }
-
-    /// <summary>Quota du forfait vers la barre : pourcentage et date de renouvellement, "inconnu" si la réponse ne se lit plus.</summary>
-    public void ShowPlanUsage(VibePlanUsage? usage)
-    {
-        var text = Core.Localization.Localizer.Instance;
-        Controls.PlanPercent = usage?.Percent;
-        Controls.PlanText = usage is null
-            ? text["Vibe plan: unknown"]
-            : text.Format("Vibe plan {0} %", usage.Percent.ToString("0", System.Globalization.CultureInfo.CurrentCulture));
-        Controls.PlanToolTip = usage?.ResetsOn is { } resets
-            ? text.Format("Renewed on {0}", resets.ToString("d", System.Globalization.CultureInfo.CurrentCulture))
-            : null;
     }
 
     /// <summary>Mode, modèle et réflexion voulus, envoyés seulement s'ils existent dans Vibe et diffèrent de l'actuel.</summary>

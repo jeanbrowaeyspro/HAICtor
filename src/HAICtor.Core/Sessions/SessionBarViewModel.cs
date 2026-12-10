@@ -61,7 +61,7 @@ public sealed class SessionBarViewModel : ObservableObject, IDisposable
     public string ActivityText => _current switch
     {
         { IsWorking: true } => Localizer.Instance["Running"],
-        { LastExchangeAt: { } at } => ActivityTimeText.Format(at, ActivityClock.Instance.Now),
+        { LastExchangeAt: { } at } => ActivityTimeText.Format(at, ActivityClock.Instance.Now, compact: true),
         _ => "",
     };
 

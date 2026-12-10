@@ -57,6 +57,8 @@
                 <ContentControl x:Name="FiveHourGauge" Content="{Binding FiveHour}" ContentTemplate="{StaticResource GaugeTemplate}" Focusable="False" />
                 <ContentControl x:Name="SevenDayGauge" Content="{Binding SevenDay}" ContentTemplate="{StaticResource GaugeTemplate}" Focusable="False" />
             </StackPanel>
+            <!-- Forfait Mistral Vibe : lu par la commande /usage à la fin d'un tour d'une session Mistral. -->
+            <ContentControl x:Name="MistralPlanGauge" Content="{Binding MistralPlan}" ContentTemplate="{StaticResource GaugeTemplate}" Focusable="False" />
         </DockPanel>
     </Border>
 </UserControl>

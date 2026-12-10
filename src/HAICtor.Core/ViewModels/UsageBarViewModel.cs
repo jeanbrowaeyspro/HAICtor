@@ -10,7 +10,8 @@ namespace HAICtor.Core.ViewModels;
 public enum UsageLevel { Normal, Warning, Critical }
 
 /// <summary>Une jauge de la barre d'état : libellé, % consommé et heure de remise à zéro, masquée tant qu'inconnue.</summary>
-public sealed class UsageGaugeViewModel(string labelKey) : ObservableObject
+/// <param name="dateOnly">Remise à zéro donnée au jour près (forfait Mistral Vibe) : date seule.</param>
+public sealed class UsageGaugeViewModel(string labelKey, bool dateOnly = false) : ObservableObject
 {
     private UsageGauge? _gauge;
     private DateTimeOffset _now;
@@ -38,7 +39,9 @@ public sealed class UsageGaugeViewModel(string labelKey) : ObservableObject
         : "";
 
     /// <summary>"Remise à zéro 14:30" (ou "ven. 14:30" un autre jour), vide si l'heure n'est pas connue ou est passée.</summary>
-    public string ResetText => _gauge?.ResetsAt is { } resetsAt ? Localizer.Instance.Format("Resets {0}", TimeText(resetsAt, _now)) : "";
+    public string ResetText => _gauge?.ResetsAt is { } resetsAt
+        ? Localizer.Instance.Format("Resets {0}", dateOnly ? resetsAt.ToLocalTime().ToString("d", CultureInfo.CurrentCulture) : TimeText(resetsAt, _now))
+        : "";
 
     /// <summary>Heure locale de remise à zéro : l'heure seule le jour même, sinon le jour et l'heure (culture courante).</summary>
     public static string TimeText(DateTimeOffset at, DateTimeOffset now)
@@ -89,7 +92,18 @@ public sealed class UsageBarViewModel : ObservableObject, IDisposable
 
     public UsageGaugeViewModel SevenDay { get; } = new("Week");
 
-    public bool IsVisible => FiveHour.IsVisible || SevenDay.IsVisible || _totalBytes is not null;
+    /// <summary>Forfait Mistral Vibe, masqué tant qu'aucune session Mistral ne l'a lu.</summary>
+    public UsageGaugeViewModel MistralPlan { get; } = new("Vibe plan", dateOnly: true);
+
+    public bool IsVisible => FiveHour.IsVisible || SevenDay.IsVisible || MistralPlan.IsVisible || _totalBytes is not null;
+
+    /// <summary>Forfait Mistral Vibe relu (fin d'un tour d'une session Mistral) ; null : jauge masquée.</summary>
+    public void UpdateMistralPlan(Providers.Vibe.VibePlanUsage? usage)
+    {
+        var resets = usage?.ResetsOn is { } day ? new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue)) : (DateTimeOffset?)null;
+        MistralPlan.Update(usage is null ? null : new UsageGauge(usage.Percent, resets), _clock());
+        OnPropertyChanged(nameof(IsVisible));
+    }
 
     private long? _totalBytes;
     private long? _shownBytes;
@@ -142,6 +156,7 @@ public sealed class UsageBarViewModel : ObservableObject, IDisposable
         var current = _tracker.Current(now);
         FiveHour.Update(current?.FiveHour, now);
         SevenDay.Update(current?.SevenDay, now);
+        MistralPlan.Refresh();
         ToolTipText = current is null ? ""
             : Localizer.Instance.Format(current.Source == UsageSource.Account
                     ? "Usage limits of the account, read at {0}"

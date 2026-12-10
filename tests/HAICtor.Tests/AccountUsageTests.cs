@@ -366,4 +366,20 @@ public class AccountUsageTrackerTests
         Assert.Equal(2, bar.FiveHour.Percent);
         Assert.True(bar.SevenDay.IsVisible);
     }
+
+    [Fact]
+    public void Mistral_plan_gauge_shows_the_vibe_quota_with_its_renewal_date()
+    {
+        using var bar = new UsageBarViewModel(new UsageTracker(), () => Now);
+        Assert.False(bar.MistralPlan.IsVisible);
+        Assert.False(bar.IsVisible);
+
+        bar.UpdateMistralPlan(new HAICtor.Core.Providers.Vibe.VibePlanUsage(12.5, new DateOnly(2027, 1, 1)));
+        Assert.True(bar.IsVisible);
+        Assert.Equal(12.5, bar.MistralPlan.Percent);
+        Assert.Contains(new DateTime(2027, 1, 1).ToString("d", System.Globalization.CultureInfo.CurrentCulture), bar.MistralPlan.ResetText);
+
+        bar.UpdateMistralPlan(null);
+        Assert.False(bar.MistralPlan.IsVisible);
+    }
 }

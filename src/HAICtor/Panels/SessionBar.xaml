@@ -64,17 +64,6 @@
                      Tag="{Binding Current.CompactionDot, FallbackValue={x:Null}}" />
         </Grid>
 
-        <!-- Forfait de l'agent (Mistral Vibe) : texte, jauge dessous, à droite du contexte. -->
-        <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" ToolTip="{Binding Current.PlanToolTip}"
-                    Visibility="{Binding Current.HasPlan, Converter={StaticResource Visible}, FallbackValue=Collapsed}">
-            <TextBlock x:Name="PlanLabel" Text="{Binding Current.PlanText}" MinWidth="90" TextAlignment="Center"
-                       Foreground="{DynamicResource HaictorMutedTextBrush}" />
-            <ProgressBar x:Name="PlanGauge" Height="4" Margin="0,3,0,0" Minimum="0" Maximum="100"
-                         Value="{Binding Current.PlanPercent, Mode=OneWay, TargetNullValue=0, FallbackValue=0}"
-                         Foreground="{DynamicResource HaictorStateRunningBrush}"
-                         Background="{DynamicResource HaictorBorderBrush}" BorderThickness="0" />
-        </StackPanel>
-
         <!-- Contexte de la session : texte, jauge dessous à la même largeur, contre le bouton Compacter. -->
         <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,8,0">
             <TextBlock x:Name="ContextLabel" Text="{Binding ContextText}" MinWidth="90" TextAlignment="Center"

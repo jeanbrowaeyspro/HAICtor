@@ -93,7 +93,7 @@ Ouvrir dans HAICtor des sessions Mistral Vibe à côté des sessions Claude Code
 - Modèle et niveau de réflexion choisis dans la barre de session, dans la liste unique Claude et Mistral (`CDC_Choix_Modele_Agent.md`), appliqués par `session/set_config_option`.
 - Compactage : celui de Vibe (seuil automatique, `/compact`). Pas de bascule propre à HAICtor. Le résumé s'affiche dans le fil, l'historique reste à l'écran.
 - Session : jetons et occupation de la fenêtre de contexte depuis `usage_update`.
-- Compte : quota Mistral affiché avec les jauges du compte, à côté de celles de Claude, pas dans la barre de session (Jean, 2026-12-10). Lu par la commande `/usage` envoyée à Vibe à la fin de chaque tour d'une session Mistral (pas de jeton consommé, rien dans l'historique). Le texte "Vibe plan: N% used, resets on <date>." est analysé : s'il change de forme, la jauge passe en "inconnu" sans erreur.
+- Compte : quota Mistral affiché avec les jauges du compte, à côté de celles de Claude, pas dans la barre de session (Jean, 2026-12-10). Lu par la commande `/usage` envoyée à Vibe à la fin de chaque tour d'une session Mistral (pas de jeton consommé, rien dans l'historique). Le texte "Vibe plan: N% used, resets on <date>." est analysé : s'il change de forme, la jauge est masquée, sans erreur. Jauge "Forfait Vibe" avec sa date de remise à zéro, comme les jauges 5 h et semaine.
 
 ## Fonctions sans équivalent Vibe
 

@@ -208,37 +208,6 @@ public sealed class SessionControls : ObservableObject
 
     public string LoginMessage => Localization.Localizer.Instance[LoginMessageKey];
 
-    /// <summary>Consommation du forfait de l'agent en %, affichée sous <see cref="PlanText"/> ; null si elle n'est pas connue.</summary>
-    public double? PlanPercent
-    {
-        get => _planPercent;
-        set => SetField(ref _planPercent, value);
-    }
-
-    /// <summary>Forfait de l'agent tel que la barre l'affiche ("Forfait Vibe 12 %"), null pour ne rien afficher.</summary>
-    public string? PlanText
-    {
-        get => _planText;
-        set
-        {
-            if (SetField(ref _planText, value))
-                OnPropertyChanged(nameof(HasPlan));
-        }
-    }
-
-    /// <summary>Infobulle du forfait (date de renouvellement), null sans détail.</summary>
-    public string? PlanToolTip
-    {
-        get => _planToolTip;
-        set => SetField(ref _planToolTip, value);
-    }
-
-    public bool HasPlan => _planText is not null;
-
-    private double? _planPercent;
-    private string? _planText;
-    private string? _planToolTip;
-
     /// <summary>Heure du dernier échange de la session (<see cref="HAICtor.Core.Model.Session.LastExchangeAt"/>), null si elle n'est pas connue.</summary>
     public DateTimeOffset? LastExchangeAt
     {

@@ -15,7 +15,8 @@ public static class ActivityTimeText
     private static readonly CultureInfo French = CultureInfo.GetCultureInfo("fr-FR");
     private static readonly CultureInfo English = CultureInfo.GetCultureInfo("en-GB");
 
-    public static string Format(DateTimeOffset at, DateTimeOffset now)
+    /// <param name="compact">Date en chiffres ("le 30/09/2025 à 23:59") pour un champ étroit (barre de session).</param>
+    public static string Format(DateTimeOffset at, DateTimeOffset now, bool compact = false)
     {
         var text = Localizer.Instance;
         var elapsed = now - at;
@@ -30,7 +31,7 @@ public static class ActivityTimeText
             return text.Format("at {0}", time);
         if (local.Date == today.AddDays(-1))
             return text.Format("yesterday at {0}", time);
-        var date = local.ToString("d MMMM yyyy", text.IsFrench ? French : English);
+        var date = local.ToString(compact ? "dd/MM/yyyy" : "d MMMM yyyy", text.IsFrench ? French : English);
         return text.Format("on {0} at {1}", date, time);
     }
 }

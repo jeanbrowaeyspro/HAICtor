@@ -232,7 +232,7 @@ public sealed class MainWindowRenderTests
                 model.Current = controls;
                 var bitmap = UiThread.Render(bar, 900, 40, png);
                 var label = bar.ActivityLabel;
-                Assert.Equal("le 30 septembre 2025 à 23:59", label.Text);
+                Assert.Equal("le 30/09/2025 à 23:59", label.Text);
                 var full = new TextBlock { Text = label.Text, FontFamily = label.FontFamily, FontSize = label.FontSize };
                 full.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 var width = ((FrameworkElement)label.Parent).Width;
