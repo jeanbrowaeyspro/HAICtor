@@ -4,7 +4,7 @@
 - À valider par Jean à l'usage : nouvelle session Mistral depuis le menu, bandeau de connexion puis connexion par le navigateur, fil (réponse, réflexion, étapes), cartes d'autorisation en mode Manuel (les quatre boutons), arrêt du tour, images et fichiers joints, menu des commandes et skills, sélecteurs de la barre (modes, modèle, réflexion), jauge "Forfait Vibe", reprise d'une session arrêtée (historique rejoué).
 - Pas encore fait : sessions Vibe créées hors HAICtor dans l'arborescence (`session/list`).
 - Pas encore fait : menus propres à Claude encore proposés sur une session Mistral (Remote Control, Dupliquer, déplacement de projet, Chrome), à masquer.
-- KO constaté par Jean le 2026-12-10 : actions rapides (bouton éclair) sur une session Mistral. Le menu lit les commandes du dossier `.claude` de Claude Code (`Chat.Input.ConfigDirectory`, toujours celui de Claude même en session Mistral), pas les commandes et skills de Vibe annoncés par `available_commands_update`.
+- Actions rapides (bouton éclair) sur une session Mistral : le menu lit les commandes du dossier `.claude` de Claude Code (`Chat.Input.ConfigDirectory`, toujours celui de Claude même en session Mistral). Corrigé le 2026-12-10 : sur une session Mistral, le clic envoie le prompt de la commande (`CustomCommands.Instructions`) au lieu du "/nom", Maj+clic idem dans la saisie. À valider par Jean à l'usage.
 - Pas branché pour Mistral : mise en veille, reprise après une mise à jour (saisie non envoyée), notifications de fin de tour, tableau de bord, relevé de mémoire vive.
 - Session Mistral arrêtée créée avant 2.3.2 (sans copie de son fil) : la sélectionner relance `vibe-acp`, qui rejoue le fil.
 
