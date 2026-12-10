@@ -1,5 +1,5 @@
 using System.ComponentModel;
-using System.IO;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -58,20 +58,11 @@ public partial class ToolResultPresenter : UserControl
             return;
         _built = true;
         var view = _tool.IsRawShown ? null : _tool.ResultView;
-        Table.Columns.Clear();
         Table.ItemsSource = null;
         Tree.ItemsSource = null;
+        SetColumns(Table, view is { IsTable: true } ? view.Columns : []);
         if (view is { IsTable: true })
-        {
-            for (var index = 0; index < view.Columns.Count; index++)
-                Table.Columns.Add(new DataGridTextColumn
-                {
-                    Header = view.Columns[index].Replace("_", "__"),
-                    Binding = new Binding($"[{index}]"),
-                    MaxWidth = 400,
-                });
             Table.ItemsSource = view.Rows;
-        }
         else if (view is not null)
             Tree.ItemsSource = view.Tree;
         Table.Visibility = view is { IsTable: true } ? Visibility.Visible : Visibility.Collapsed;
@@ -84,6 +75,22 @@ public partial class ToolResultPresenter : UserControl
             if (Thumbnail(image) is { } picture)
                 Pictures.Children.Add(picture);
         Pictures.Visibility = Pictures.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>
+    /// Colonnes de texte d'un tableau dont chaque ligne est une liste de cellules (aussi l'aperçu CSV de l'onglet
+    /// Fichiers) : "_" doublé dans l'en-tête, sinon pris pour une touche d'accès.
+    /// </summary>
+    internal static void SetColumns(DataGrid table, IReadOnlyList<string> headers)
+    {
+        table.Columns.Clear();
+        for (var i = 0; i < headers.Count; i++)
+            table.Columns.Add(new DataGridTextColumn
+            {
+                Header = headers[i].Replace("_", "__", StringComparison.Ordinal),
+                Binding = new Binding($"[{i.ToString(CultureInfo.InvariantCulture)}]"),
+                MaxWidth = 400,
+            });
     }
 
     /// <summary>Vignette cliquable ; null si les données ne se lisent pas comme une image.</summary>

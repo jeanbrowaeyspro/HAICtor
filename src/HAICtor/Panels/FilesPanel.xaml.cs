@@ -124,7 +124,7 @@ public partial class FilesPanel : SessionPanel
     private void ShowPreview()
     {
         var preview = _observed?.Preview;
-        FrameworkElement? view = null;
+        FrameworkElement? view;
         if (preview is null)
             view = null;
         else if (preview.Message.Length > 0)
@@ -162,16 +162,7 @@ public partial class FilesPanel : SessionPanel
     private FrameworkElement ShowTable(CsvTable table)
     {
         Table.ItemsSource = null;
-        Table.Columns.Clear();
-        for (var i = 0; i < table.Header.Count; i++)
-        {
-            Table.Columns.Add(new DataGridTextColumn
-            {
-                Header = table.Header[i].Replace("_", "__", StringComparison.Ordinal),
-                Binding = new Binding($"[{i.ToString(CultureInfo.InvariantCulture)}]"),
-                MaxWidth = 400,
-            });
-        }
+        ToolResultPresenter.SetColumns(Table, table.Header);
         Table.ItemsSource = table.Rows;
         TableNote.Text = table.HiddenRows > 0
             ? string.Format(CultureInfo.CurrentCulture, Localizer.Instance["{0} rows, the first {1} shown"], table.TotalRows, table.Rows.Count)
