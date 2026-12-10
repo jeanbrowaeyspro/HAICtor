@@ -166,7 +166,7 @@ public sealed class PrerequisitesViewModel : ObservableObject
 
     public bool IsEmpty => Items.Count == 0;
 
-    public bool HasMissing => Items.Any(i => i.State == PrerequisiteState.Missing);
+    public bool HasMissing => Items.Any(i => i.State == PrerequisiteState.Missing && !i.Definition.Optional);
 
     public int UpdateCount => Items.Count(i => i.State == PrerequisiteState.UpdateAvailable);
 
@@ -181,6 +181,10 @@ public sealed class PrerequisitesViewModel : ObservableObject
     }
 
     public bool IsIdle => !IsBusy;
+
+    /// <summary>Coché d'office s'il peut l'être, sauf un prérequis facultatif absent.</summary>
+    private static void Preselect(PrerequisiteItem item) =>
+        item.IsSelected = item.CanSelect && !(item.Definition.Optional && item.State == PrerequisiteState.Missing);
 
     /// <summary>Installation ou mise à jour en cours (elle continue si la fenêtre est fermée).</summary>
     public bool IsInstalling
@@ -257,7 +261,7 @@ public sealed class PrerequisitesViewModel : ObservableObject
         item.Executable = local.Executable;
         item.UpdateMethod = UpdateMethod.None;
         item.State = local.Present ? PrerequisiteState.Installed : PrerequisiteState.Missing;
-        item.IsSelected = item.CanSelect;
+        Preselect(item);
         if (!checkLatest)
             return;
 
@@ -267,7 +271,7 @@ public sealed class PrerequisitesViewModel : ObservableObject
         item.CheckingLatest = false;
         if (local.Present && latest.Latest is not null)
             item.State = latest.UpdateAvailable ? PrerequisiteState.UpdateAvailable : PrerequisiteState.UpToDate;
-        item.IsSelected = item.CanSelect;
+        Preselect(item);
     }
 
     /// <summary>Installe ou met à jour les éléments cochés un par un, puis détecte de nouveau.</summary>
@@ -296,6 +300,8 @@ public sealed class PrerequisitesViewModel : ObservableObject
                 failed.Add(item.Name);
                 if (item.UpdateMethod == UpdateMethod.OwnCommand)
                     AppendLine(Localizer.Instance.Format("{0}: the update command was not found.", item.Name));
+                else if (!string.IsNullOrWhiteSpace(item.Definition.InstallCommand))
+                    AppendLine(Localizer.Instance.Format("{0}: the install command was not found.", item.Name));
                 else
                     AppendLine(Localizer.Instance["winget was not found. Install \"App Installer\" from the Microsoft Store, then try again."]);
             }
@@ -329,6 +335,12 @@ public sealed class PrerequisitesViewModel : ObservableObject
         if (item.State == PrerequisiteState.UpdateAvailable && item.UpdateMethod == UpdateMethod.OwnCommand)
         {
             return _locator.ResolveCommand(item.Definition.UpdateCommand, item.Executable) is var (file, arguments)
+                ? _locator.Request(file, arguments, WingetCommand.InstallTimeout)
+                : null;
+        }
+        if (item.State != PrerequisiteState.UpdateAvailable && !string.IsNullOrWhiteSpace(item.Definition.InstallCommand))
+        {
+            return _locator.ResolveCommand(item.Definition.InstallCommand, null) is var (file, arguments)
                 ? _locator.Request(file, arguments, WingetCommand.InstallTimeout)
                 : null;
         }

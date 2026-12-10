@@ -81,8 +81,12 @@ public sealed class PrerequisitesTests
     public void Catalog_ShippedFileAndInvalidEntries()
     {
         var shipped = PrerequisiteCatalog.Load(PrerequisiteCatalog.DefaultPath);
-        Assert.Equal(["Anthropic.ClaudeCode", "Git.Git", "Python.Python.3.14", "OpenJS.NodeJS.LTS", "GitHub.cli"],
+        Assert.Equal(["Anthropic.ClaudeCode", "Git.Git", "Python.Python.3.14", "OpenJS.NodeJS.LTS", "GitHub.cli", "astral-sh.uv", ""],
             shipped.Select(p => p.WingetId));
+        var vibe = shipped.Single(p => p.Name == "Mistral Vibe");
+        Assert.True(vibe.Optional);
+        Assert.Equal("uv tool install mistral-vibe", vibe.InstallCommand);
+        Assert.Equal("3.2.2", PrerequisiteDetector.LatestFrom("""{"info":{"classifiers":["Python :: 3.12"],"version":"3.2.2"}}""", vibe.LatestVersionJsonPath));
         Assert.All(shipped, p => Assert.False(string.IsNullOrWhiteSpace(p.RoleFr)));
         Assert.Equal("claude update", shipped[0].UpdateCommand);
 

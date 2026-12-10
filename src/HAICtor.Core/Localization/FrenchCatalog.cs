@@ -106,6 +106,7 @@ public static class FrenchCatalog
         ["Mistral Vibe is not installed."] = "Mistral Vibe n'est pas installé.",
         ["Mistral Vibe is not connected to your Mistral account."] = "Mistral Vibe n'est pas connecté à votre compte Mistral.",
         ["Vibe plan"] = "Forfait Vibe",
+        ["{0}: the install command was not found."] = "{0} : la commande d'installation est introuvable.",
         ["\"{0}\" is already open in the Claude app or in another terminal. Close it there, then open it again here."] =
             "\"{0}\" est déjà ouverte dans l'application Claude ou dans un autre terminal. Fermez-la là-bas, puis rouvrez-la ici.",
         ["Unclassified"] = "Non classées",

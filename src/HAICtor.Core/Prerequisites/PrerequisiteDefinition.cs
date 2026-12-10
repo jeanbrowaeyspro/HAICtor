@@ -25,10 +25,25 @@ public sealed class PrerequisiteDefinition
     public string? LatestVersionUrl { get; set; }
 
     /// <summary>
+    /// Chemin de la version dans la réponse JSON de <see cref="LatestVersionUrl"/>, propriétés séparées par des points
+    /// (ex. "info.version" pour PyPI). Sans lui, la réponse est lue comme du texte.
+    /// </summary>
+    public string? LatestVersionJsonPath { get; set; }
+
+    /// <summary>
+    /// Commande d'installation propre à l'outil, à la place de winget (ex. "uv tool install mistral-vibe"). Avec elle,
+    /// l'identifiant winget est facultatif.
+    /// </summary>
+    public string? InstallCommand { get; set; }
+
+    /// <summary>
     /// Commande de mise à jour propre à l'outil, utilisée quand winget ne le gère pas et que son programme est
     /// trouvé (ex. "claude update", ou le gestionnaire d'installation de Python par son chemin complet).
     /// </summary>
     public string? UpdateCommand { get; set; }
+
+    /// <summary>Facultatif (ex. Mistral Vibe) : absent, il n'est ni coché d'office ni signalé au premier lancement.</summary>
+    public bool Optional { get; set; }
 
     public string RoleEn { get; set; } = "";
 
@@ -66,7 +81,7 @@ public sealed class PrerequisiteCatalog
         }
         return catalog?.Prerequisites
             .Where(p => p.Name.Trim().Length > 0
-                        && WingetCommand.IsValidId(p.WingetId)
+                        && (WingetCommand.IsValidId(p.WingetId) || (p.WingetId.Length == 0 && !string.IsNullOrWhiteSpace(p.InstallCommand)))
                         && (!string.IsNullOrWhiteSpace(p.VersionCommand) || p.Locations.Count > 0))
             .ToList() ?? [];
     }

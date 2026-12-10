@@ -77,7 +77,7 @@ public sealed class PrerequisiteDetector(
     {
         var (present, installedVersion) = (local.Present, local.Version);
         var winget = WingetCommand.Locate(locator);
-        if (present && winget is not null)
+        if (present && winget is not null && definition.WingetId.Length > 0)
         {
             var list = await QueryWingetAsync(winget, WingetCommand.ListArguments(definition.WingetId), cancellation).ConfigureAwait(false);
             if (WingetCommand.ParseList(list, definition.WingetId) is { } row)
@@ -86,8 +86,8 @@ public sealed class PrerequisiteDetector(
 
         string? latest = null;
         if (!string.IsNullOrWhiteSpace(definition.LatestVersionUrl))
-            latest = VersionText.Parse(await _fetchText(definition.LatestVersionUrl, cancellation).ConfigureAwait(false) ?? "");
-        else if (winget is not null)
+            latest = LatestFrom(await _fetchText(definition.LatestVersionUrl, cancellation).ConfigureAwait(false), definition.LatestVersionJsonPath);
+        else if (winget is not null && definition.WingetId.Length > 0)
             latest = WingetCommand.ParseShowVersion(await QueryWingetAsync(winget, WingetCommand.ShowArguments(definition.WingetId), cancellation).ConfigureAwait(false));
         if (latest is null)
             return LatestVersionResult.Unknown;
@@ -97,6 +97,26 @@ public sealed class PrerequisiteDetector(
             ? UpdateMethod.OwnCommand
             : UpdateMethod.None;
         return new LatestVersionResult(latest, updateAvailable, method);
+    }
+
+    /// <summary>Version lue dans la réponse : au chemin JSON donné, sinon dans le texte. Null si introuvable.</summary>
+    internal static string? LatestFrom(string? response, string? jsonPath)
+    {
+        if (response is null)
+            return null;
+        if (string.IsNullOrWhiteSpace(jsonPath))
+            return VersionText.Parse(response);
+        try
+        {
+            var node = System.Text.Json.Nodes.JsonNode.Parse(response);
+            foreach (var name in jsonPath.Split('.'))
+                node = node?[name];
+            return node?.GetValueKind() == System.Text.Json.JsonValueKind.String ? VersionText.Parse(node.GetValue<string>()) : null;
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException)
+        {
+            return null;
+        }
     }
 
     private async Task<string> QueryWingetAsync(string winget, string arguments, CancellationToken cancellation)

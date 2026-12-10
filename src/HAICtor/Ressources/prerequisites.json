@@ -53,6 +53,32 @@
       ],
       "role_en": "Access to GitHub repositories",
       "role_fr": "Accès aux dépôts GitHub"
+    },
+    {
+      "name": "uv",
+      "optional": true,
+      "winget_id": "astral-sh.uv",
+      "version_command": "uv --version",
+      "locations": [
+        "%USERPROFILE%\\.local\\bin\\uv.exe"
+      ],
+      "update_command": "uv self update",
+      "role_en": "Installs Mistral Vibe",
+      "role_fr": "Installation de Mistral Vibe"
+    },
+    {
+      "name": "Mistral Vibe",
+      "optional": true,
+      "version_command": "vibe --version",
+      "locations": [
+        "%USERPROFILE%\\.local\\bin\\vibe.exe"
+      ],
+      "latest_version_url": "https://pypi.org/pypi/mistral-vibe/json",
+      "latest_version_json_path": "info.version",
+      "install_command": "uv tool install mistral-vibe",
+      "update_command": "uv tool upgrade mistral-vibe",
+      "role_en": "Mistral AI agent, optional (Mistral models)",
+      "role_fr": "Agent IA de Mistral, facultatif (modèles Mistral)"
     }
   ]
 }
