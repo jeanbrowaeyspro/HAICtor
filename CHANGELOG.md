@@ -4,6 +4,21 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 (livraison). Le workflow de publication refuse une étiquette sans rubrique et en reprend le texte comme notes de la
 Release.
 
+## [2.3.4] - 2026-12-10
+
+- Textes des sessions : "l'agent" au lieu de "Claude" (autorisation, réflexion, envoi, interruption, dictée).
+- Actions rapides sur une session Mistral : le prompt de la commande est envoyé au lieu du "/nom".
+- Annonce vocale : une session affichée dans la fenêtre active n'est plus annoncée.
+- Correction : le compactage ou le changement de fournisseur échouait sur un .jsonl dont un compteur de jetons est nul.
+- Correction : sur une session Mistral, un réglage refusé par Vibe bloquait tous les réglages et commandes suivants.
+- Correction : une installation de prérequis arrêtée au délai pouvait interrompre la suite sans bilan.
+- Correction : erreur possible du terminal quand son historique se vide pendant qu'on est remonté dedans.
+- Correction : formulaire "Nouvelle commande" sans emplacement de plugin s'il est ouvert pendant la lecture du compte
+  GitHub.
+- Correction : relevé de mémoire arrêté pour une session Mistral à l'arrêt de la dernière session Claude, et jamais
+  arrêté après la dernière session Mistral. Fenêtre Détail de Claude Code gardée en mémoire après sa fermeture.
+- Revue du code : code mort retiré et doublons mis en commun (300 lignes de moins), sans changement de fonction.
+
 ## [2.3.3] - 2026-12-10
 
 - Textes des sessions neutres vis-à-vis du fournisseur ("l'agent" au lieu de "Claude Code") : démarrage, attente,

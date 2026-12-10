@@ -270,3 +270,13 @@
 - Mot clé, à valider par Jean à l'usage avec un vrai micro : "hector" bien reconnu (réglage de la sensibilité), faux réveils pendant une visio ou une conversation, charge du processeur de l'écoute continue, micro partagé avec la dictée de Claude Code, retour au premier plan depuis une autre application (Windows peut se contenter de faire clignoter le bouton de la barre des tâches), "stop" retiré de la saisie, envoi par "Hector, envoie" (reconnu d'une traite, mots bien retirés de la saisie quelle que soit l'écriture de Claude Code), arrêt sur 5 s de silence dans une pièce bruyante (le bruit de fond continu n'est absorbé qu'au bout d'une vingtaine de secondes), sons de dictée audibles au volume par défaut et pas trop forts au casque.
 - Mot clé dans une session arrêtée, à valider par Jean à l'usage : relance puis dictée dès que Claude Code est prêt (pas de son entre le mot clé et le début de l'écoute pendant le démarrage), saisie gardée.
 - Mot clé : libvosk.dll est chargée par chemin complet depuis le dossier des fichiers vocaux, ses DLL voisines comprises. À vérifier au premier essai réel (journal "Mot clé : écoute de ..." ou erreur de démarrage).
+
+## Revue du code du 2026-12-10 (2.3.4) : points laissés
+- À trancher par Jean : `LimitStatus.Tokens`, `RemainingTokens` et `ReachedAt` (avec `LimitEstimator.Forecast`) ne sont lus par aucun écran, alors que `CDC\CDC_Statistiques.md` prévoit de les afficher dans la barre d'usage. Les afficher ou les retirer.
+- `ActiveSession` et `VibeSession` : Shell, Changes, Memory, Files, `ShellRequested`, `RunInShellAsync` et leur Dispose sont identiques. Une classe de base commune est possible, non faite (ordre de construction et de libération différent entre les deux).
+- `VibeSession` : si son constructeur échoue après le lancement de vibe-acp, le processus n'est pas arrêté.
+- `AcpConnection.Dispatch` : un message mal formé (méthode non texte, code d'erreur non entier) arrête la lecture sans fermer la connexion, les requêtes en attente ne finissent pas. Jamais vu avec Vibe.
+- `WakeableLoop` : une passe plus longue que le délai d'arrêt continue après la libération de ses signaux (exception non observée, sans effet visible).
+- Paramètres jamais utilisés : `tool` de `ToolSummary.Of`, `sessionId` de `WaitingAnnouncer.OnSummary`.
+- Styles XAML en double (ligne de liste de FilesPanel et DiffPanel, bouton `Action` de RemindersView et ExtensionsView, `Label` des formulaires) : laissés, un dictionnaire commun ferait résoudre leur `BasedOn` sur le style classique au lieu du style Fluent.
+- Retour au premier plan d'une fenêtre encore recopié dans `StatisticsOpener` et `PrerequisitesOpener` (`MainWindow.BringToFront` existe).
