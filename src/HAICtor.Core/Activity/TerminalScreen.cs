@@ -103,7 +103,7 @@ public sealed partial record TerminalScreen(string? Suggestion = null, bool Inpu
     [GeneratedRegex("^" + Screen.Pointer + @"\s*\d+\.\s")]
     private static partial Regex MenuChoice();
 
-    private static bool IsRule(ScreenRow row) => row.Text.TrimStart().StartsWith(Screen.Rule);
+    internal static bool IsRule(ScreenRow row) => row.Text.TrimStart().StartsWith(Screen.Rule);
 
     /// <summary>
     /// Texte atténué d'une saisie vide (rien de tapé avant), sur une ou plusieurs lignes jusqu'au trait du bas,

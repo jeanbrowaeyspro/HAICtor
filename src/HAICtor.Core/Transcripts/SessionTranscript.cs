@@ -37,7 +37,6 @@ public sealed partial class SessionTranscript
 
     private static readonly HashSet<string> AgentTools = ["Agent", "Task"];
 
-    /// <summary>Lignes de l'utilisateur qui ne lancent pas de tour (commandes locales) ou qui l'interrompent.</summary>
     /// <summary>
     /// Messages de Claude Code lui-même (fin d'une tâche de fond, compte rendu d'un sous-agent) : ils ne lancent pas
     /// un tour à eux seuls, Claude peut ne jamais les traiter (limite d'utilisation atteinte). Le tour démarre avec
@@ -45,8 +44,7 @@ public sealed partial class SessionTranscript
     /// </summary>
     private static readonly string[] NotificationPrefixes = ["<task-notification>", "<agent-message"];
 
-    private const string InterruptedPrefix = "[Request interrupted by user";
-
+    /// <summary>Lignes de l'utilisateur qui ne lancent pas de tour (commandes locales).</summary>
     private static readonly string[] LocalCommandPrefixes =
         ["<command-name>", "<local-command-stdout>", "<local-command-stderr>", "<local-command-caveat>"];
 
@@ -248,7 +246,7 @@ public sealed partial class SessionTranscript
         if (localCommand && _state == SessionState.Finished)
             return;
         _pendingTools.Clear();
-        var idle = localCommand || text.StartsWith(InterruptedPrefix, StringComparison.Ordinal);
+        var idle = localCommand || text.StartsWith(TranscriptEntries.InterruptedPrefix, StringComparison.Ordinal);
         if (!idle)
             _turnOutputTokens.Clear();
         SetState(idle ? SessionState.Idle : SessionState.Running, timestamp);

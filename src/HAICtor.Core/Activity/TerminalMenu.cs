@@ -49,7 +49,7 @@ public sealed partial record TerminalMenu(string Text, string Options, int Focus
         var numbered = QuestionMenu.Numbered(line[column..]) is not null;
         bool IsOption(int index) => index != pointer && Indent(rows[index].Text) == column
             && (QuestionMenu.Numbered(rows[index].Text.Trim()) is not null) == numbered;
-        bool IsDescription(int index) => Indent(rows[index].Text) > column && !IsRule(rows[index]);
+        bool IsDescription(int index) => Indent(rows[index].Text) > column && !TerminalScreen.IsRule(rows[index]);
         var first = pointer;
         for (var index = pointer - 1; index >= 0 && (IsOption(index) || IsDescription(index)); index--)
             if (IsOption(index))
@@ -115,7 +115,7 @@ public sealed partial record TerminalMenu(string Text, string Options, int Focus
     private static TerminalMenu Create(IReadOnlyList<ScreenRow> rows, int first, IEnumerable<string> options, int focused,
         IEnumerable<bool>? checks = null, string submit = "")
     {
-        var top = LastIndex(first, index => IsRule(rows[index])) + 1;
+        var top = LastIndex(first, index => TerminalScreen.IsRule(rows[index])) + 1;
         var text = Enumerable.Range(top, first - top).Select(index => rows[index].Text.Trim()).Where(text => text.Length > 0).TakeLast(MaxTextLines);
         return new TerminalMenu(string.Join('\n', text), string.Join('\n', options.Select(option => option.Trim())), focused,
             string.Concat((checks ?? []).Select(check => check ? '1' : '0')), submit);
@@ -139,6 +139,4 @@ public sealed partial record TerminalMenu(string Text, string Options, int Focus
     }
 
     private static int Indent(string text) => text.Trim().Length == 0 ? -1 : text.Length - text.TrimStart().Length;
-
-    private static bool IsRule(ScreenRow row) => row.Text.TrimStart().StartsWith(Screen.Rule);
 }

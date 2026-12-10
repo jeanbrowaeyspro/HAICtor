@@ -113,7 +113,7 @@ public static partial class TranscriptEntries
     public const string ReturnedOperation = "return";
     public const string ClearedOperation = "clear";
 
-    private const string InterruptedPrefix = "[Request interrupted by user";
+    internal const string InterruptedPrefix = "[Request interrupted by user";
 
     /// <summary>Fin d'un texte coupé par <see cref="Shorten"/>.</summary>
     public const string ShortenedSuffix = "\n[...]";
@@ -324,7 +324,6 @@ public static partial class TranscriptEntries
             entries.Add(entry);
     }
 
-    /// <summary>Texte sans les balises &lt;pasted_content&gt; des parties collées.</summary>
     /// <summary>
     /// Texte de reprise d'un compactage ou d'un changement d'agent : le résumé, puis le message de l'utilisateur qui l'a
     /// envoyé ; null pour un autre message.
@@ -340,6 +339,7 @@ public static partial class TranscriptEntries
             : [summary, new TranscriptEntry(TranscriptEntryKind.Prompt, time, null, Shorten(message.Trim('\r', '\n')))];
     }
 
+    /// <summary>Texte sans les balises &lt;pasted_content&gt; des parties collées.</summary>
     public static string Unpasted(string text) => PastedContentTag().Replace(text, "");
 
     /// <summary>Texte d'un résumé de /compact : chaîne, ou blocs de texte mis bout à bout.</summary>
