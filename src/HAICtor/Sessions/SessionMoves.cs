@@ -1,6 +1,5 @@
 using HAICtor.Core.Localization;
 using HAICtor.Core.Model;
-using HAICtor.Core.Sessions;
 using HAICtor.Core.Storage;
 using HAICtor.Core.Transcripts;
 using HAICtor.Core.ViewModels;

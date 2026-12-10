@@ -13,7 +13,6 @@ using HAICtor.Core.Model;
 using HAICtor.Core.Relay;
 using HAICtor.Core.Sessions;
 using HAICtor.Core.Transcripts;
-using HAICtor.Panels;
 using HAICtor.Terminal.Controls;
 using HAICtor.Terminal.Emulation;
 using HAICtor.Terminal.Processes;

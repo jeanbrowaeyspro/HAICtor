@@ -1,4 +1,3 @@
-using System.IO;
 using System.Windows.Threading;
 using HAICtor.Core.ClaudeApp;
 using HAICtor.Core.Diagnostics;

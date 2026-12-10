@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
 using System.Windows.Threading;
@@ -61,11 +60,6 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
 
         Shell = new CommandShell(createShellSpec, palette);
         Console = new CommandShell(ConsoleSpec, palette);
-        Console.StateChanged += (_, _) =>
-        {
-            if (Console.HasStopped && Chat.IsTerminalShown)
-                Chat.IsTerminalShown = false;
-        };
         Controls = new SessionControls(this, options)
         {
             Provider = SessionProvider.Mistral,
@@ -80,6 +74,11 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
         Chat.Input.SetProject(workingDirectory, TranscriptLocator.ConfigDirectory());
         Chat.Input.AgentCommands = [];
         View = new SessionView(Chat, null, RunInShellAsync) { LaunchesTerminal = true };
+        Console.StateChanged += (_, _) =>
+        {
+            if (Console.HasStopped && Chat.IsTerminalShown)
+                Chat.IsTerminalShown = false;
+        };
         // Fil gardé par HAICtor affiché tout de suite, remplacé par celui que Vibe rejoue à l'ouverture.
         if (session.VibeSessionId is { } saved)
         {
@@ -134,15 +133,12 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
     /// <summary>vibe-acp s'est arrêté (fil de l'interface).</summary>
     public event EventHandler? Exited;
 
-    /// <summary>Le compte Mistral n'est pas connecté : le bandeau de connexion est affiché.</summary>
-    public event EventHandler? LoginRequired;
-
     /// <summary>Quota du forfait relu après un tour.</summary>
     public event EventHandler<VibePlanUsage?>? PlanUsageChanged;
 
     /// <summary>
     /// Ouvre la session Vibe (nouvelle ou reprise), applique les choix voulus puis rend la saisie. Faux si le compte
-    /// n'est pas connecté (<see cref="LoginRequired"/>) ou si Vibe a refusé.
+    /// n'est pas connecté (bandeau de connexion affiché) ou si Vibe a refusé.
     /// </summary>
     public async Task<bool> OpenAsync()
     {
@@ -156,7 +152,6 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
         {
             Log.Info($"Session Mistral \"{Session.Name}\" : compte Mistral non connecté");
             Controls.ReportLoginRequired(DateTimeOffset.Now);
-            LoginRequired?.Invoke(this, EventArgs.Empty);
             return false;
         }
         finally
