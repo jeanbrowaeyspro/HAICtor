@@ -11,7 +11,6 @@ using HAICtor.Core.Extensions;
 using HAICtor.Extensions;
 using HAICtor.Core.Localization;
 using HAICtor.Core.Reminders;
-using HAICtor.Core.Requests;
 using HAICtor.Core.Sessions;
 using HAICtor.Core.Speech;
 using HAICtor.Core.Settings;
@@ -69,65 +68,17 @@ public sealed partial class SettingsContent
         _extensions = extensions;
         _settings = settings;
         _startup = startup;
-        StartWithWindowsBox = new CheckBox
-        {
-            Content = Localizer.Instance["Start HAICtor with Windows"],
-            IsChecked = startup.IsEnabled,
-        };
-        CheckForUpdatesBox = new CheckBox
-        {
-            Content = Localizer.Instance["Check for updates at startup"],
-            IsChecked = settings.CheckForUpdatesAtStartup,
-            Margin = new Thickness(0, 12, 0, 0),
-        };
-        IncludeTestVersionsBox = new CheckBox
-        {
-            Content = Localizer.Instance["Include test versions"],
-            IsChecked = settings.IncludeTestVersions,
-            Margin = new Thickness(0, 12, 0, 0),
-        };
-        CheckPrerequisiteUpdatesBox = new CheckBox
-        {
-            Content = Localizer.Instance["Check for prerequisite updates at startup"],
-            IsChecked = settings.CheckPrerequisiteUpdatesAtStartup,
-            Margin = new Thickness(0, 12, 0, 0),
-        };
-        NotifyWhenSessionWaitsBox = new CheckBox
-        {
-            Content = Localizer.Instance["Notify me when a session is waiting for me"],
-            IsChecked = settings.NotifyWhenSessionWaits,
-            Margin = new Thickness(0, 12, 0, 0),
-        };
-        RegisterSessionsInClaudeAppBox = new CheckBox
-        {
-            Content = Localizer.Instance["Show HAICtor sessions in the Claude app"],
-            IsChecked = settings.RegisterSessionsInClaudeApp,
-            Margin = new Thickness(0, 12, 0, 0),
-        };
-        ShowThinkingBox = new CheckBox
-        {
-            Content = Localizer.Instance["Show the agent's thinking in the chat"],
-            IsChecked = settings.ShowThinking,
-            Margin = new Thickness(0, 12, 0, 0),
-        };
-        WarnWhenClaudeCodeChangesBox = new CheckBox
-        {
-            Content = Localizer.Instance["Warn when Claude Code changes"],
-            IsChecked = settings.WarnWhenClaudeCodeChanges,
-            Margin = new Thickness(0, 12, 0, 0),
-        };
-        HardwareRenderingBox = new CheckBox
-        {
-            Content = Localizer.Instance["Draw with the graphics card (at next startup)"],
-            IsChecked = settings.HardwareRendering,
-            Margin = new Thickness(0, 12, 0, 0),
-        };
-        AutoCompactBox = new CheckBox
-        {
-            Content = Localizer.Instance["Compact sessions in the background when the context reaches"],
-            IsChecked = settings.AutoCompact,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
+        StartWithWindowsBox = Check("Start HAICtor with Windows", startup.IsEnabled);
+        CheckForUpdatesBox = SpacedCheck("Check for updates at startup", settings.CheckForUpdatesAtStartup);
+        IncludeTestVersionsBox = SpacedCheck("Include test versions", settings.IncludeTestVersions);
+        CheckPrerequisiteUpdatesBox = SpacedCheck("Check for prerequisite updates at startup", settings.CheckPrerequisiteUpdatesAtStartup);
+        NotifyWhenSessionWaitsBox = SpacedCheck("Notify me when a session is waiting for me", settings.NotifyWhenSessionWaits);
+        RegisterSessionsInClaudeAppBox = SpacedCheck("Show HAICtor sessions in the Claude app", settings.RegisterSessionsInClaudeApp);
+        ShowThinkingBox = SpacedCheck("Show the agent's thinking in the chat", settings.ShowThinking);
+        WarnWhenClaudeCodeChangesBox = SpacedCheck("Warn when Claude Code changes", settings.WarnWhenClaudeCodeChanges);
+        HardwareRenderingBox = SpacedCheck("Draw with the graphics card (at next startup)", settings.HardwareRendering);
+        AutoCompactBox = Check("Compact sessions in the background when the context reaches", settings.AutoCompact);
+        AutoCompactBox.VerticalAlignment = VerticalAlignment.Center;
         AutoCompactThresholdBox = ShortBox(settings.GetAutoCompact().Threshold.ToString(CultureInfo.InvariantCulture));
         AutoCompactThresholdBox.Margin = new Thickness(8, 0, 4, 0);
         var autoCompact = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
@@ -146,12 +97,8 @@ public sealed partial class SettingsContent
         sleepAfter.Children.Add(new TextBlock { Text = Localizer.Instance["Put an idle session to sleep after"], VerticalAlignment = VerticalAlignment.Center });
         sleepAfter.Children.Add(SleepAfterBox);
         sleepAfter.Children.Add(new TextBlock { Text = Localizer.Instance["min (0 = never)"], VerticalAlignment = VerticalAlignment.Center });
-        SleepSkipsRemoteControlBox = new CheckBox
-        {
-            Content = Localizer.Instance["Never put a session in Remote Control to sleep"],
-            IsChecked = settings.SleepSkipsRemoteControl,
-            Margin = new Thickness(24, 8, 0, 0),
-        };
+        SleepSkipsRemoteControlBox = Check("Never put a session in Remote Control to sleep", settings.SleepSkipsRemoteControl);
+        SleepSkipsRemoteControlBox.Margin = new Thickness(24, 8, 0, 0);
         PrerequisitesButton = new Button
         {
             Content = Localizer.Instance["Prerequisites..."],
@@ -205,21 +152,8 @@ public sealed partial class SettingsContent
     /// <summary>Rubrique "Nouvelles sessions" : mode de permission, modèle et effort par défaut, mêmes choix que la barre de session.</summary>
     private Grid NewSessionsSection()
     {
-        var grid = new Grid { Margin = new Thickness(0, 24, 0, 0) };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var title = new TextBlock { Text = Localizer.Instance["New sessions"], FontWeight = FontWeights.SemiBold };
-        var note = new TextBlock
-        {
-            Text = Localizer.Instance["Applied when the environment has no choice of its own. A choice made in the session bar is kept by the environment."],
-            TextWrapping = TextWrapping.Wrap,
-            MaxWidth = 360,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(0, 4, 0, 4),
-        };
-        note.SetResourceReference(TextBlock.ForegroundProperty, "HaictorMutedTextBrush");
-        AddRow(grid, title);
-        AddRow(grid, note);
+        var grid = SectionGrid("New sessions",
+            "Applied when the environment has no choice of its own. A choice made in the session bar is kept by the environment.");
         AddRow(grid, PermissionModeBox, "Permission mode");
         AddRow(grid, ModelBox, "Model");
         AddRow(grid, EffortBox, "Effort");
@@ -229,23 +163,11 @@ public sealed partial class SettingsContent
     /// <summary>Rubrique "Dictée" : geste du bouton micro, langue de la dictée, raccourci clavier.</summary>
     private Grid DictationSection()
     {
-        var grid = new Grid { Margin = new Thickness(0, 24, 0, 0) };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var grid = SectionGrid("Dictation",
+            "The dictation language also sets the language of the agent's replies. It applies to sessions started afterwards.");
         DictationGestureBox = ChoiceBox(DictationGestures.Choices, _settings.DictationGesture);
         DictationLanguageBox = ChoiceBox(DictationLanguages.Choices, _settings.DictationLanguage);
         DictationShortcutBox = ChoiceBox(DictationKeys.Choices, _settings.DictationShortcut);
-        var note = new TextBlock
-        {
-            Text = Localizer.Instance["The dictation language also sets the language of the agent's replies. It applies to sessions started afterwards."],
-            TextWrapping = TextWrapping.Wrap,
-            MaxWidth = 360,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(0, 4, 0, 4),
-        };
-        note.SetResourceReference(TextBlock.ForegroundProperty, "HaictorMutedTextBrush");
-        AddRow(grid, new TextBlock { Text = Localizer.Instance["Dictation"], FontWeight = FontWeights.SemiBold });
-        AddRow(grid, note);
         AddRow(grid, DictationGestureBox, "Microphone button");
         AddRow(grid, DictationLanguageBox, "Language");
         AddRow(grid, DictationShortcutBox, "Keyboard shortcut");
@@ -266,13 +188,9 @@ public sealed partial class SettingsContent
     private StackPanel SessionRequestsSection()
     {
         var section = new StackPanel { Margin = new Thickness(0, 24, 0, 0) };
-        section.Children.Add(new TextBlock { Text = Localizer.Instance["Sessions requested by other software"], FontWeight = FontWeights.SemiBold });
-        AcceptSessionRequestsBox = new CheckBox
-        {
-            Content = Localizer.Instance["Accept session requests from other software"],
-            IsChecked = _settings.AcceptSessionRequests,
-            Margin = new Thickness(0, 8, 0, 0),
-        };
+        section.Children.Add(SectionTitle("Sessions requested by other software"));
+        AcceptSessionRequestsBox = Check("Accept session requests from other software", _settings.AcceptSessionRequests);
+        AcceptSessionRequestsBox.Margin = new Thickness(0, 8, 0, 0);
         section.Children.Add(AcceptSessionRequestsBox);
         return section;
     }
@@ -283,10 +201,7 @@ public sealed partial class SettingsContent
     /// <summary>Rubrique "Tableau de bord" : modèle du résumé de fin de tour, délai de relance d'une attente.</summary>
     private Grid DashboardSection()
     {
-        var grid = new Grid { Margin = new Thickness(0, 24, 0, 0) };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        AddRow(grid, new TextBlock { Text = Localizer.Instance["Dashboard"], FontWeight = FontWeights.SemiBold });
+        var grid = SectionGrid("Dashboard");
         AddRow(grid, TurnSummaryModelBox, "Turn summary model");
         AddRow(grid, WaitReminderBox, "Remind a wait after (min)");
         AddDashboardVoiceRows(grid);
@@ -297,7 +212,7 @@ public sealed partial class SettingsContent
     private StackPanel ExchangeRateSection()
     {
         var section = new StackPanel { Margin = new Thickness(0, 24, 0, 0) };
-        section.Children.Add(new TextBlock { Text = Localizer.Instance["Statistics"], FontWeight = FontWeights.SemiBold });
+        section.Children.Add(SectionTitle("Statistics"));
         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
         row.Children.Add(new TextBlock { Text = Localizer.Instance["Euros per dollar"], VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) });
         ExchangeRateBox = ShortBox(_settings.EurosPerDollar.ToString("0.0000", CultureInfo.CurrentCulture));
@@ -343,6 +258,40 @@ public sealed partial class SettingsContent
 
     /// <summary>Lecture du taux du jour, absent sans lecteur.</summary>
     public Button? ReadExchangeRateButton { get; private set; }
+
+    /// <summary>Titre de rubrique traduit.</summary>
+    private static TextBlock SectionTitle(string key) => new() { Text = Localizer.Instance[key], FontWeight = FontWeights.SemiBold };
+
+    /// <summary>Rubrique en grille libellé / élément : titre traduit, puis note traduite en gris si elle est donnée.</summary>
+    private static Grid SectionGrid(string title, string? note = null)
+    {
+        var grid = new Grid { Margin = new Thickness(0, 24, 0, 0) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        AddRow(grid, SectionTitle(title));
+        if (note is not null)
+        {
+            var text = new TextBlock
+            {
+                Text = Localizer.Instance[note],
+                TextWrapping = TextWrapping.Wrap,
+                MaxWidth = 360,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Margin = new Thickness(0, 4, 0, 4),
+            };
+            text.SetResourceReference(TextBlock.ForegroundProperty, "HaictorMutedTextBrush");
+            AddRow(grid, text);
+        }
+        return grid;
+    }
+
+    /// <summary>Case des réglages généraux, espacée de la précédente.</summary>
+    private static CheckBox SpacedCheck(string label, bool isChecked)
+    {
+        var box = Check(label, isChecked);
+        box.Margin = new Thickness(0, 12, 0, 0);
+        return box;
+    }
 
     /// <summary>Ajoute une ligne à la grille : élément sur toute la largeur, ou libellé traduit puis élément.</summary>
     private static void AddRow(Grid grid, FrameworkElement element, string? label = null)

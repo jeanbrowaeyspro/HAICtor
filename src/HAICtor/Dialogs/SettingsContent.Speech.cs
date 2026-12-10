@@ -113,9 +113,6 @@ public sealed partial class SettingsContent
     private Grid AnnounceSection(SpeechDownload? download)
     {
         _download = download;
-        var grid = new Grid { Margin = new Thickness(0, 24, 0, 0) };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         AnnounceBox = ChoiceBox(AnnounceChoices, _settings.Announce);
         AnnounceVoiceBox = ChoiceBox([.. SpeechFiles.Voices.Select(voice => new SessionChoice<string>(voice.Name, voice.Label))],
             SpeechFiles.VoiceFor(_settings.AnnounceVoice).Name);
@@ -144,17 +141,8 @@ public sealed partial class SettingsContent
         }
         AnnounceBox.SelectionChanged += (_, _) => DownloadMissing();
         AnnounceVoiceBox.SelectionChanged += (_, _) => DownloadMissing();
-        var note = new TextBlock
-        {
-            Text = Localizer.Instance["Read aloud on this computer by Piper. The voice is downloaded when the announcement is turned on."],
-            TextWrapping = TextWrapping.Wrap,
-            MaxWidth = 360,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(0, 4, 0, 4),
-        };
-        note.SetResourceReference(TextBlock.ForegroundProperty, "HaictorMutedTextBrush");
-        AddRow(grid, new TextBlock { Text = Localizer.Instance["Voice announcement"], FontWeight = FontWeights.SemiBold });
-        AddRow(grid, note);
+        var grid = SectionGrid("Voice announcement",
+            "Read aloud on this computer by Piper. The voice is downloaded when the announcement is turned on.");
         AddRow(grid, AnnounceBox, "Announce");
         AddRow(grid, AnnounceVoiceBox, "Voice");
         AddRow(grid, AnnounceVolumeBox, "Volume");
