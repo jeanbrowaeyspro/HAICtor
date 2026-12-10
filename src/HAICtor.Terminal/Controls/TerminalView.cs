@@ -86,8 +86,8 @@ internal sealed class TerminalView : FrameworkElement
     public (int Columns, int Rows) GridSize(Size size)
         => (Math.Max(1, (int)(size.Width / CellWidth)), Math.Max(1, (int)(size.Height / CellHeight)));
 
-    /// <summary>Index (pour <see cref="TerminalEmulator.GetLine"/>) de la première ligne affichée. À appeler sous verrou.</summary>
-    public int TopLineIndex => Emulator.LineCount - Emulator.Rows - ScrollOffset;
+    /// <summary>Index (pour <see cref="TerminalEmulator.GetLine"/>) de la première ligne affichée, dans l'historique actuel. À appeler sous verrou.</summary>
+    public int TopLineIndex => Emulator.LineCount - Emulator.Rows - Math.Min(ScrollOffset, Emulator.ScrollbackCount);
 
     /// <summary>Cellule sous un point de la vue, bornée à la grille.</summary>
     public CellPosition HitTest(Point point)
