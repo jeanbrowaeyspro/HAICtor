@@ -18,23 +18,10 @@ public static class ModelCatalog
     /// <summary>Niveaux de réflexion du plus faible au plus fort, pour choisir le plus proche chez l'autre fournisseur.</summary>
     private static readonly string[] EffortScale = ["off", "low", "medium", "high", "xhigh", "max"];
 
-    private static readonly Dictionary<string, string> EffortLabels = new()
-    {
-        ["off"] = "Off",
-        ["low"] = "Low",
-        ["medium"] = "Medium",
-        ["high"] = "High",
-        ["xhigh"] = "Extra high",
-        ["max"] = "Max",
-    };
-
     private static IReadOnlyList<AcpChoice> _mistral = [];
 
     /// <summary>Liste des modèles Mistral changée (fil quelconque).</summary>
     public static event EventHandler? Changed;
-
-    /// <summary>Modèles Mistral connus (vide sans Vibe, compte non connecté ou avant la première lecture).</summary>
-    public static IReadOnlyList<AcpChoice> MistralModels => _mistral;
 
     /// <summary>Liste de la barre : Claude puis Mistral, chaque modèle avec son groupe.</summary>
     public static IReadOnlyList<SessionChoice<string>> Models =>
@@ -69,11 +56,15 @@ public static class ModelCatalog
     /// <summary>Niveaux de réflexion proposés pour un modèle : ceux de Claude Code, ou ceux que Vibe annonce pour lui.</summary>
     public static IReadOnlyList<SessionChoice<string>> EffortsFor(string? model)
     {
-        if (ProviderOf(model) == SessionProvider.Claude)
+        // Une seule lecture de la liste : SetMistral peut la remplacer depuis un autre fil.
+        if (string.IsNullOrEmpty(model) || _mistral.FirstOrDefault(choice => choice.Value == model) is not { } mistral)
             return SessionCommands.Efforts;
-        var levels = _mistral.First(choice => choice.Value == model).ThinkingLevels ?? [];
-        return levels.Select(level => new SessionChoice<string>(level, EffortLabels.GetValueOrDefault(level, level))).ToArray();
+        return (mistral.ThinkingLevels ?? []).Select(level => new SessionChoice<string>(level, EffortLabel(level))).ToArray();
     }
+
+    /// <summary>Libellé d'un niveau de Vibe : celui du même niveau de Claude Code, "Off", sinon le niveau lui-même.</summary>
+    private static string EffortLabel(string level) => level == "off" ? "Off"
+        : SessionCommands.Efforts.FirstOrDefault(choice => level.Length > 0 && choice.Value == level)?.Label ?? level;
 
     /// <summary>
     /// Effort accepté par le modèle : le même s'il le propose, sinon le niveau proposé le plus proche (à égalité, le
