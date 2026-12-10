@@ -89,7 +89,7 @@ public sealed class ChatViewRenderTests
                 Assert.Contains("Toujours autoriser", texts);
                 Assert.Contains("Refuser", texts);
                 Assert.Contains("Envoyer", texts);
-                Assert.Contains("Message à Claude", texts);
+                Assert.Contains("Message à l'agent", texts);
                 Assert.DoesNotContain("Claude Code pose une question dans le terminal.", texts);
 
                 // Réponse donnée : la carte quitte le chat.
@@ -99,7 +99,7 @@ public sealed class ChatViewRenderTests
                 UiThread.Render(host, 640, 700, Path.Combine(captures, "chat_question_dark.png"));
                 texts = SubagentsPanelRenderTests.VisibleTexts(host);
                 Assert.DoesNotContain("Autoriser", texts);
-                Assert.DoesNotContain("Message à Claude", texts);
+                Assert.DoesNotContain("Message à l'agent", texts);
                 Assert.Contains("Claude Code pose une question dans le terminal.", texts);
 
                 // Saisie vide à la fin d'un tour : la suggestion de Claude Code remplace l'invitation.
@@ -111,7 +111,7 @@ public sealed class ChatViewRenderTests
                 UiThread.Render(host, 640, 700, Path.Combine(captures, "chat_suggestion_dark.png"));
                 texts = SubagentsPanelRenderTests.VisibleTexts(host);
                 Assert.Contains("Lance les tests", texts);
-                Assert.DoesNotContain("Message à Claude", texts);
+                Assert.DoesNotContain("Message à l'agent", texts);
                 Assert.DoesNotContain("Interrompre", texts); // seulement la croix de la saisie
 
                 // Tour en cours : ligne d'activité sous le fil, avec la tâche en cours, sans second Interrompre.
