@@ -70,7 +70,7 @@ public sealed class ThemeManager : IDisposable
         Set(resources, "HaictorEnvironmentBrush", dark ? "#5CC98A" : "#1E8A4C");
         Set(resources, "HaictorSessionBrush", dark ? "#B79BF0" : "#6E48C0");
         Set(resources, "HaictorStateRunningBrush", dark ? "#4CC2FF" : "#0F6CBD");
-        // Pastille de la barre latérale : Claude travaille (vert), réponse finie pas encore vue (bleu).
+        // Pastille de la barre latérale : l'agent travaille (vert), réponse finie pas encore vue (bleu).
         Set(resources, "HaictorStateWorkingBrush", dark ? "#6CCB5F" : "#0F7B0F");
         Set(resources, "HaictorStateFinishedBrush", dark ? "#4CC2FF" : "#0F6CBD");
         Set(resources, "HaictorStateWaitingBrush", dark ? "#F2A33A" : "#C46A00");

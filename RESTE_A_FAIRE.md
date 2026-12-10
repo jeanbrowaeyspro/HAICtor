@@ -4,6 +4,7 @@
 - À valider par Jean à l'usage : nouvelle session Mistral depuis le menu, bandeau de connexion puis connexion par le navigateur, fil (réponse, réflexion, étapes), cartes d'autorisation en mode Manuel (les quatre boutons), arrêt du tour, images et fichiers joints, menu des commandes et skills, sélecteurs de la barre (modes, modèle, réflexion), jauge "Forfait Vibe", reprise d'une session arrêtée (historique rejoué).
 - Pas encore fait : sessions Vibe créées hors HAICtor dans l'arborescence (`session/list`).
 - Pas encore fait : menus propres à Claude encore proposés sur une session Mistral (Remote Control, Dupliquer, déplacement de projet, Chrome), à masquer.
+- KO constaté par Jean le 2026-12-10 : actions rapides (bouton éclair) sur une session Mistral. Le menu lit les commandes du dossier `.claude` de Claude Code (`Chat.Input.ConfigDirectory`, toujours celui de Claude même en session Mistral), pas les commandes et skills de Vibe annoncés par `available_commands_update`.
 - Pas branché pour Mistral : mise en veille, reprise après une mise à jour (saisie non envoyée), notifications de fin de tour, tableau de bord, relevé de mémoire vive.
 - Session Mistral arrêtée créée avant 2.3.2 (sans copie de son fil) : la sélectionner relance `vibe-acp`, qui rejoue le fil.
 
@@ -16,7 +17,7 @@
 - Résumé prêt puis HAICtor fermé avant le message suivant : le résumé est perdu, il sera refait au lancement suivant.
 
 ## Chat graphique
-- Sélection d'une bulle à l'autre (ThreadSelection, 2026-12-02) : glisser, défilement au bord, Maj+clic, Ctrl+C. Copie du texte affiché des messages et des réponses seulement, une ligne vide entre deux. Sur plusieurs bulles, sélection dessinée sur un calque posé sur le fil (2026-12-03, WPF ne dessine pas la sélection d'une bulle sans focus). À valider à l'usage (la souris ne se teste pas hors écran) : surlignage continu pendant le glisser, couleur identique à la sélection d'une seule bulle, lignes vides non surlignées, clic droit puis "Copier" sans perdre la sélection, retour d'une bulle sortie de l'écran.
+- Sélection d'une bulle à l'autre (ThreadSelection, 2026-12-02) : glisser, défilement au bord, Maj+clic, Ctrl+C. Copie du texte affiché des messages et des réponses seulement, une ligne vide entre deux. Sur plusieurs bulles, sélection dessinée sur un calque posé sur le fil (2026-12-03, WPF ne dessine pas la sélection d'une bulle sans focus). Validé par Jean à l'usage le 2026-12-10 : surlignage continu pendant le glisser, couleur identique à la sélection d'une seule bulle, lignes vides non surlignées, clic droit puis "Copier" sans perdre la sélection, retour d'une bulle sortie de l'écran.
 - Attente d'une réponse dans HAICtor limitée à 59 min (délai du hook PermissionRequest 1 h) : ensuite Claude Code repose la question dans le terminal.
 - Message saisi pendant le démarrage : le premier attend, la suite reste dans la saisie tant qu'il n'est pas parti. Claude Code arrêté avant d'être prêt : le message revient dans la saisie.
 - Session de l'application Claude encore ouverte là-bas : le premier message est refusé par la détection habituelle et reste dans la saisie.
@@ -50,15 +51,15 @@
 - Le workflow ne vérifie pas la branche d'origine de l'étiquette (essai ou main), seulement son accord avec
   `Versions.props` et `CHANGELOG.md`.
 - Ne pas activer `EnableCompressionInSingleFile` : le workflow cherche `HaictorUpdateTokenCode` en clair dans `HAICtor.exe`.
-- Mise à jour pendant la saisie (CDC\CDC_Mise_A_Jour_Saisie.md), à valider par Jean à l'usage : bandeau "attend la fin
-  de votre saisie" pendant la frappe, redémarrage 1 min après la dernière frappe, texte remis dans la saisie avec le
-  curseur à la fin, réponse libre d'une carte "À toi" remise dans la question reposée.
+- Mise à jour pendant la saisie (CDC\CDC_Mise_A_Jour_Saisie.md), validé par Jean à l'usage le 2026-12-10 : bandeau
+  "attend la fin de votre saisie" pendant la frappe, redémarrage 1 min après la dernière frappe, texte remis dans la
+  saisie avec le curseur à la fin, réponse libre d'une carte "À toi" remise dans la question reposée.
 - Fenêtre de mise à jour (2.2.5) : copie de HAICtor.exe dans `%TEMP%\HAICtor-update`, lancée avec `--update-restart`
   (`UpdateRestartRequest`), qui attend la fin de l'ancien HAICtor, lance l'installeur en /VERYSILENT puis relance
   HAICtor et se ferme à l'apparition de sa fenêtre. Repli si la copie échoue : installeur en /SILENT à la sortie.
-  Visible seulement à partir de la mise à jour qui part d'une 2.2.5. À valider par Jean à l'usage : fenêtre présente
-  du clic jusqu'à la nouvelle fenêtre de HAICtor, étapes Fermeture / Installation / Redémarrage, message et bouton
-  "Relancer HAICtor" en cas d'échec.
+  Visible seulement à partir de la mise à jour qui part d'une 2.2.5. Validé par Jean à l'usage le 2026-12-10 : fenêtre
+  présente du clic jusqu'à la nouvelle fenêtre de HAICtor, étapes Fermeture / Installation / Redémarrage, message et
+  bouton "Relancer HAICtor" en cas d'échec.
 
 ## Fichiers .jsonl de Claude Code (état, contexte, sous-agents)
 - Relié : état "en cours" / "en attente de réponse" et jauge de contexte de chaque session active, lus dans `<config>\projects\<dossier encodé>\<id>.jsonl` (`src\HAICtor.Core\Transcripts`). Dossier encodé : tout caractère autre qu'une lettre ASCII ou un chiffre devient `-`. Dossier de config : `CLAUDE_CONFIG_DIR` de l'environnement de la session, sinon `%USERPROFILE%\.claude`.
@@ -102,7 +103,7 @@
 - L'état replié ou déplié de la rubrique "Archivées" n'est pas mémorisé : repliée à chaque démarrage.
 
 ## Barre latérale : recherche dans les conversations
-- À valider par Jean dans l'application : affichage de l'extrait sous la session (italique atténué, une ligne coupée, texte entier en info-bulle).
+- Validé par Jean à l'usage le 2026-12-10 : affichage de l'extrait sous la session (italique atténué, une ligne coupée, texte entier en info-bulle).
 - Recherche par début de mot (FTS5) alors que celle des noms trouve n'importe quelle partie du nom : "voyeur" trouve une session nommée "Convoyeur" mais pas une conversation qui contient "convoyeur".
 - Seules les sessions encore présentes dans les dossiers lus par les statistiques sont trouvées. Un message reste trouvable tant que le .jsonl existe : un fichier supprimé par Claude Code (nettoyage des anciennes sessions) garde ses textes dans la base.
 - Message envoyé il y a moins de 30 s : trouvé au passage suivant de l'indexation (ou dès la fin de la réponse).

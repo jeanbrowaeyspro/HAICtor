@@ -282,7 +282,7 @@ public sealed class SessionControls : ObservableObject
         set => SetField(ref _lastExchangeAt, value);
     }
 
-    /// <summary>Claude travaille (tour en cours, travail de fond).</summary>
+    /// <summary>L'agent travaille (tour en cours, travail de fond).</summary>
     public bool IsWorking
     {
         get => _isWorking;
@@ -309,7 +309,7 @@ public sealed class SessionControls : ObservableObject
     public event EventHandler? LoginRequested;
 
     /// <summary>
-    /// Dossier où la session sera déplacée à la prochaine pause de Claude (projet passé sur un autre dossier), null
+    /// Dossier où la session sera déplacée à la prochaine pause de l'agent (projet passé sur un autre dossier), null
     /// sans déplacement en attente : bandeau avec "Déplacer maintenant".
     /// </summary>
     public string? PendingMoveTo
@@ -330,7 +330,7 @@ public sealed class SessionControls : ObservableObject
 
     public string PendingMoveMessage => _pendingMoveTo is null
         ? ""
-        : Localization.Localizer.Instance.Format("This session will be moved to {0} at Claude's next pause.", _pendingMoveTo);
+        : Localization.Localizer.Instance.Format("This session will be moved to {0} at the agent's next pause.", _pendingMoveTo);
 
     /// <summary>Bouton "Déplacer maintenant" du bandeau.</summary>
     public ICommand MoveNowCommand => _moveNowCommand ??= new RelayCommand(() => MoveNowRequested?.Invoke(this, EventArgs.Empty));

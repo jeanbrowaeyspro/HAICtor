@@ -134,7 +134,7 @@
                                     <Setter Property="Text" Value="{Binding Chat.Work.Message}" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding Chat.Work.Message}" Value="{x:Null}">
-                                            <Setter Property="Text" Value="{l:Tr 'Claude is working…'}" />
+                                            <Setter Property="Text" Value="{l:Tr 'The agent is working…'}" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>

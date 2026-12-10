@@ -87,8 +87,8 @@ internal sealed class SessionRequestService : ISessionRequestTarget, IDisposable
         var session = _sidebar.StartNewSession(project, environment, request.Title, request.Prompt);
         _requested[session.Id] = (request.Origin, request.Folder);
         _notify(session.Id, request.Machine.Length > 0
-            ? Localizer.Instance.Format("Claude started for {0} (requested from {1})", project.Name, request.Machine)
-            : Localizer.Instance.Format("Claude started for {0}", project.Name));
+            ? Localizer.Instance.Format("Agent started for {0} (requested from {1})", project.Name, request.Machine)
+            : Localizer.Instance.Format("Agent started for {0}", project.Name));
         return new OpenedSession(session.Id, session.Name);
     }, DispatcherPriority.Normal, _stopping.Token);
 

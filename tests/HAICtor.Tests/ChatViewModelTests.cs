@@ -326,7 +326,7 @@ public class ChatViewModelTests
 
         // Temps compté par HAICtor, jetons du .jsonl, sous-agents de ce lancement, tâche en cours de la liste.
         chat.ApplyActivity(running);
-        Assert.Equal((true, text["Claude is working…"], "0s · " + text.Format("{0} tokens", "↓ 1.2k") + " · " + text.Format("{0} tasks running", 2), "Lancement des tests"),
+        Assert.Equal((true, text["The agent is working…"], "0s · " + text.Format("{0} tokens", "↓ 1.2k") + " · " + text.Format("{0} tasks running", 2), "Lancement des tests"),
             (chat.Work.IsWorking, chat.Work.Message, chat.Work.Details, chat.Work.TaskText));
         Assert.Equal(1, clock.TimerCount);
         clock.Advance(TimeSpan.FromSeconds(65));
@@ -453,7 +453,7 @@ public class ChatViewModelTests
         chat.Apply(Entries(lines), restarted: true);
         chat.ApplyRelay(new HookSnapshot(SessionState.Running, null, false), []);
 
-        // Message identique à un plus ancien, envoyé pendant que Claude travaille.
+        // Message identique à un plus ancien, envoyé pendant que l'agent travaille.
         chat.Draft = "Continue";
         chat.SendCommand.Execute(null);
         Assert.Equal([("Continue", ChatViewModel.QueuedStatus)], Pending(chat));

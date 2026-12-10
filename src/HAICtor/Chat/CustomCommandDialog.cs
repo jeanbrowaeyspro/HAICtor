@@ -49,7 +49,7 @@ public static class CustomCommandDialog
         Add(panel, tr["Description (shown in the menu)"]);
         panel.Children.Add(Field(nameof(CustomCommandForm.Description)));
 
-        Add(panel, tr["Instructions sent to Claude"]);
+        Add(panel, tr["Instructions sent to the agent"]);
         var instructions = Field(nameof(CustomCommandForm.Instructions));
         instructions.AcceptsReturn = true;
         instructions.TextWrapping = TextWrapping.Wrap;

@@ -48,7 +48,7 @@ public sealed class SideQuestionTests
         var claude = new FakeBackgroundClaude((_, _) => answer.Task);
         var (chat, console) = Create(claude);
 
-        // Claude travaille : la question part quand même, sans rien envoyer au terminal ni au fil.
+        // L'agent travaille : la question part quand même, sans rien envoyer au terminal ni au fil.
         chat.Draft = "/btw Quel fichier as-tu modifié ?";
         await chat.SendAsync();
         Assert.Empty(console.Sent);

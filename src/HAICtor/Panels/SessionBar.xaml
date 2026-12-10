@@ -39,7 +39,7 @@
                        VerticalAlignment="Center" TextWrapping="Wrap" />
         </DockPanel>
 
-        <!-- Projet passé sur un autre dossier : la session y sera déplacée à la prochaine pause de Claude. -->
+        <!-- Projet passé sur un autre dossier : la session y sera déplacée à la prochaine pause de l'agent. -->
         <DockPanel x:Name="PendingMoveBanner" DockPanel.Dock="Top" Margin="0,0,0,4"
                    Visibility="{Binding Current.HasPendingMove, Converter={StaticResource Visible}, FallbackValue=Collapsed}">
             <Button x:Name="MoveNowButton" DockPanel.Dock="Right" Content="{l:Tr 'Move now'}" Padding="12,2"

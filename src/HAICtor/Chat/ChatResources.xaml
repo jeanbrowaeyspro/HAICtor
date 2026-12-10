@@ -417,7 +417,7 @@
                 Background="{DynamicResource HaictorPermissionBrush}" BorderBrush="{DynamicResource HaictorPermissionBorderBrush}">
             <StackPanel>
                 <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorPrimaryBrush}">
-                    <Run Text="{l:Tr 'Claude asks to use'}" />
+                    <Run Text="{l:Tr 'The agent asks to use'}" />
                     <Run FontWeight="SemiBold" Text="{Binding Tool, Mode=OneWay}" />
                 </TextBlock>
                 <Border Style="{StaticResource CodeBlock}" Margin="0,6,0,0">

@@ -260,7 +260,7 @@ public sealed class FolderChangeTests
         Assert.Contains(old, confirmation);
         Assert.Contains(@"C:\Chariot", confirmation);
         Assert.Contains("En cours", confirmation);
-        Assert.Contains("as soon as Claude pauses", confirmation);
+        Assert.Contains("as soon as the agent pauses", confirmation);
         Assert.Equal(new FolderChange(project, @"C:\Chariot"), requested);
     }
 

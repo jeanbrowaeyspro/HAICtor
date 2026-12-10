@@ -123,7 +123,7 @@ public sealed class ChatViewRenderTests
                 });
                 UiThread.Render(host, 640, 700, Path.Combine(captures, "chat_working_dark.png"));
                 texts = SubagentsPanelRenderTests.VisibleTexts(host);
-                Assert.Contains(texts, line => line.StartsWith("Claude travaille…", StringComparison.Ordinal) && line.EndsWith("↓ 1.2k jetons", StringComparison.Ordinal));
+                Assert.Contains(texts, line => line.StartsWith("L'agent travaille…", StringComparison.Ordinal) && line.EndsWith("↓ 1.2k jetons", StringComparison.Ordinal));
                 Assert.Contains("Lancement de la doc", texts);
                 Assert.DoesNotContain("Interrompre", texts); // seulement la croix de la saisie
             }
@@ -320,7 +320,7 @@ public sealed class ChatViewRenderTests
                 UiThread.Render(host, 640, 700, Path.Combine(captures, "chat_plan_card_dark.png"));
                 texts = SubagentsPanelRenderTests.VisibleTexts(host);
                 foreach (var text in new[] { "Plan à valider", "Voulez-vous continuer ?", "Oui, et accepter les modifications d'office",
-                             "Oui, en validant chaque modification", "Dire à Claude quoi changer" })
+                             "Oui, en validant chaque modification", "Dire à l'agent quoi changer" })
                     Assert.Contains(text, texts);
             }
             finally

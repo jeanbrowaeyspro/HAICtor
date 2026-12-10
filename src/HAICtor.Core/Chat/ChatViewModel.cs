@@ -461,7 +461,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// Étape ajoutée aux dernières étapes du fil, sinon à de nouvelles étapes qui reprennent la réflexion juste avant
-    /// (dépliées si Claude travaille). À appeler avant d'ajouter l'appel à <see cref="Commands"/>.
+    /// (dépliées si l'agent travaille). À appeler avant d'ajouter l'appel à <see cref="Commands"/>.
     /// </summary>
     private void AddStep(ChatStepItem step)
     {

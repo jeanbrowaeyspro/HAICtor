@@ -919,7 +919,7 @@ public sealed class SessionManagerTests
             var folder = Directory.CreateDirectory(System.IO.Path.Combine(fixture.ProjectsRoot, "..", "atelier")).FullName;
             var target = TranscriptLocator.Expected(fixture.ProjectsRoot, folder, session.ClaudeSessionId);
 
-            // Claude travaille : l'historique reste, la session est prévenue par son bandeau.
+            // L'agent travaille : l'historique reste, la session est prévenue par son bandeau.
             Wait(fixture.Manager.Moves.ChangeFolderAsync(fixture.Project, folder));
             var active = fixture.Manager.Find(session)!;
             Assert.True(File.Exists(source));

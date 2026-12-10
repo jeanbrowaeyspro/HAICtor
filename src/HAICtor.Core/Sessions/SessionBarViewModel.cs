@@ -64,7 +64,7 @@ public sealed class SessionBarViewModel : ObservableObject, IDisposable
     /// <summary>"Contexte 42 %", vide tant que le remplissage n'est pas connu.</summary>
     public string ContextText => _current?.ContextPercent is { } percent ? SessionNode.ContextText(percent) : "";
 
-    /// <summary>"En cours" pendant que Claude travaille, sinon l'heure du dernier échange ; vide si elle n'est pas connue.</summary>
+    /// <summary>"En cours" pendant que l'agent travaille, sinon l'heure du dernier échange ; vide si elle n'est pas connue.</summary>
     public string ActivityText => _current switch
     {
         { IsWorking: true } => Localizer.Instance["Running"],

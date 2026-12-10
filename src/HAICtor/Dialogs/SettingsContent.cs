@@ -106,7 +106,7 @@ public sealed partial class SettingsContent
         };
         ShowThinkingBox = new CheckBox
         {
-            Content = Localizer.Instance["Show Claude's thinking in the chat"],
+            Content = Localizer.Instance["Show the agent's thinking in the chat"],
             IsChecked = settings.ShowThinking,
             Margin = new Thickness(0, 12, 0, 0),
         };
@@ -237,7 +237,7 @@ public sealed partial class SettingsContent
         DictationShortcutBox = ChoiceBox(DictationKeys.Choices, _settings.DictationShortcut);
         var note = new TextBlock
         {
-            Text = Localizer.Instance["The dictation language also sets the language of Claude's replies. It applies to sessions started afterwards."],
+            Text = Localizer.Instance["The dictation language also sets the language of the agent's replies. It applies to sessions started afterwards."],
             TextWrapping = TextWrapping.Wrap,
             MaxWidth = 360,
             HorizontalAlignment = HorizontalAlignment.Left,

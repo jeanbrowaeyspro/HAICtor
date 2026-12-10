@@ -9,7 +9,7 @@ namespace HAICtor.Core.Chat;
 
 /// <summary>
 /// Ligne d'activité sous le fil d'un chat, tirée du .jsonl et des hooks, jamais de l'écran du terminal : étape en
-/// cours ("Commande Lister le projet"), sinon "Claude travaille…", puis le temps écoulé depuis le début du travail vu
+/// cours ("Commande Lister le projet"), sinon "L'agent travaille…", puis le temps écoulé depuis le début du travail vu
 /// par HAICtor, les jetons de sortie du tour et les sous-agents en cours. Relue chaque seconde pendant le travail. Rien
 /// quand une question ou une autorisation attend. La minuterie s'arrête par <see cref="Dispose"/>.
 /// </summary>
@@ -29,14 +29,14 @@ public sealed class ChatWorkLine(Func<SessionActivity?> activity, Func<ChatStepI
     private DateTimeOffset? _workingSince;
     private ITimer? _workTimer;
 
-    /// <summary>Claude travaille : la ligne d'activité s'affiche sous le fil, avec le bouton d'interruption.</summary>
+    /// <summary>L'agent travaille : la ligne d'activité s'affiche sous le fil, avec le bouton d'interruption.</summary>
     public bool IsWorking
     {
         get => _isWorking;
         private set => SetField(ref _isWorking, value);
     }
 
-    /// <summary>Étape en cours, sinon "Claude travaille…".</summary>
+    /// <summary>Étape en cours, sinon "L'agent travaille…".</summary>
     public string? Message
     {
         get => _message;
@@ -72,7 +72,7 @@ public sealed class ChatWorkLine(Func<SessionActivity?> activity, Func<ChatStepI
             _workTimer = null;
         }
         var text = Localizer.Instance;
-        Message = !working ? null : step() is { } running ? $"{text[running.Label]} {running.Text}".Trim() : text["Claude is working…"];
+        Message = !working ? null : step() is { } running ? $"{text[running.Label]} {running.Text}".Trim() : text["The agent is working…"];
         var tokens = current?.Transcript?.TurnOutputTokens ?? 0;
         var subagents = current?.RunningSubagents ?? 0;
         Details = !working ? null : string.Join(" · ", new[]

@@ -264,7 +264,7 @@ public sealed partial class SessionTranscript
     }
 
     /// <summary>
-    /// Message mis en file (envoyé pendant que Claude travaille), ou fin d'un sous-agent ou d'une commande lancés en
+    /// Message mis en file (envoyé pendant que l'agent travaille), ou fin d'un sous-agent ou d'une commande lancés en
     /// arrière-plan. Cette fin ne relance pas toujours un tour (commande arrêtée) : l'état n'en dépend pas, le tour
     /// qu'elle déclenche s'écrit ensuite comme un message.
     /// </summary>

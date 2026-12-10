@@ -112,7 +112,7 @@ internal sealed class SidebarMoves(SidebarViewModel sidebar, WorkspaceStore stor
         {
             lines.Add(_text["Running sessions:"]);
             lines.AddRange(sidebar.SessionLines(running));
-            lines.Add(_text["Running sessions will be moved as soon as Claude pauses: they will stop, then resume in the new folder."]);
+            lines.Add(_text["Running sessions will be moved as soon as the agent pauses: they will stop, then resume in the new folder."]);
         }
         return string.Join(Environment.NewLine, lines);
     }

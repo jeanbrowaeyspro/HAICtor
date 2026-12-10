@@ -12,7 +12,7 @@ public sealed partial class ChatViewModel
 
     /// <summary>
     /// Envoie une commande comme un message tapé. Saisie vide : elle passe par la saisie (relance d'une session
-    /// arrêtée, attente du démarrage, file si Claude travaille). Saisie en cours : elle part sans y toucher, sauf si
+    /// arrêtée, attente du démarrage, file si l'agent travaille). Saisie en cours : elle part sans y toucher, sauf si
     /// un retour en arrière, une question ou le démarrage l'en empêchent ; elle est alors mise dans la saisie.
     /// </summary>
     public async Task RunCommandAsync(string invocation)

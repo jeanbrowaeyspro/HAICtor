@@ -12,7 +12,7 @@ public sealed partial class ChatViewModel
 {
     /// <summary>Indications de la saisie pendant un retour en arrière (<see cref="RewindNotice"/>).</summary>
     public const string RewindingNotice = "Going back in the conversation...";
-    public const string RewindBusyNotice = "Claude is working: interrupt it before going back.";
+    public const string RewindBusyNotice = "The agent is working: interrupt it before going back.";
 
     /// <summary>Délai entre deux Échap de la saisie vide qui ouvrent le retour en arrière.</summary>
     public static readonly TimeSpan DoubleEscapeDelay = TimeSpan.FromMilliseconds(800);
@@ -85,7 +85,7 @@ public sealed partial class ChatViewModel
     /// <summary>
     /// Revient avant le message de la bulle dans Claude Code (<see cref="MessageRewind"/>) ; <paramref name="edit"/> :
     /// le message revient aussitôt dans la saisie, pour partir modifié (Entrée pendant le retour attend sa fin).
-    /// Rien pendant que Claude travaille : la liste de /rewind ne s'ouvre qu'à l'arrêt.
+    /// Rien pendant que l'agent travaille : la liste de /rewind ne s'ouvre qu'à l'arrêt.
     /// </summary>
     public void Rewind(ChatPromptItem item, RewindMode mode, bool edit = false)
     {

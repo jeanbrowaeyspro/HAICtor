@@ -113,8 +113,8 @@ public static class FrenchCatalog
         ["Sessions without a folder"] = "Sessions sans dossier",
         ["Sessions requested by other software"] = "Sessions demandées par d'autres logiciels",
         ["Accept session requests from other software"] = "Accepter les demandes de session d'autres logiciels",
-        ["Claude started for {0} (requested from {1})"] = "Claude démarré pour {0} (demandé depuis {1})",
-        ["Claude started for {0}"] = "Claude démarré pour {0}",
+        ["Agent started for {0} (requested from {1})"] = "Agent démarré pour {0} (demandé depuis {1})",
+        ["Agent started for {0}"] = "Agent démarré pour {0}",
         ["Unreadable request"] = "Demande illisible",
         ["Unknown action: {0}"] = "Action inconnue : {0}",
         ["No folder in the request"] = "Aucun dossier dans la demande",
@@ -484,16 +484,16 @@ public static class FrenchCatalog
         ["Show the raw terminal of the agent (Ctrl+Shift+T)"] = "Afficher le terminal brut de l'agent (Ctrl+Maj+T)",
         ["Back to the chat (Ctrl+Shift+T)"] = "Revenir au chat (Ctrl+Maj+T)",
         ["Send"] = "Envoyer",
-        ["Send to Claude (Enter)"] = "Envoyer à Claude (Entrée)",
-        ["Enter: send to Claude. Shift+Enter or Alt+Enter: new line."] = "Entrée : envoyer à Claude. Maj+Entrée ou Alt+Entrée : nouvelle ligne.",
+        ["Send to the agent (Enter)"] = "Envoyer à l'agent (Entrée)",
+        ["Enter: send to the agent. Shift+Enter or Alt+Enter: new line."] = "Entrée : envoyer à l'agent. Maj+Entrée ou Alt+Entrée : nouvelle ligne.",
         ["Enter: next question, or send once all are answered. Shift+Enter or Alt+Enter: new line."] =
             "Entrée : question suivante, ou envoi quand toutes ont leur réponse. Maj+Entrée ou Alt+Entrée : nouvelle ligne.",
         ["Interrupt"] = "Interrompre",
-        ["Interrupt Claude (Esc in the terminal)"] = "Interrompre Claude (Échap dans le terminal)",
-        ["Pause: Claude stops as soon as it can, without cutting off the current action (Shift+Esc)"] =
-            "Pause : Claude s'arrête dès qu'il peut, sans couper l'action en cours (Maj+Échap)",
-        ["Pause requested: Claude stops after the current action. Click to cancel."] =
-            "Pause demandée : Claude s'arrête après l'action en cours. Cliquer pour annuler.",
+        ["Interrupt the agent (Esc in the terminal)"] = "Interrompre l'agent (Échap dans le terminal)",
+        ["Pause: the agent stops as soon as it can, without cutting off the current action (Shift+Esc)"] =
+            "Pause : l'agent s'arrête dès qu'il peut, sans couper l'action en cours (Maj+Échap)",
+        ["Pause requested: the agent stops after the current action. Click to cancel."] =
+            "Pause demandée : l'agent s'arrête après l'action en cours. Cliquer pour annuler.",
         ["Resume: restarts a stopped session and sends the resume message set in the settings, if any. The input is kept."] =
             "Reprendre : relance une session arrêtée et envoie le message de reprise des paramètres, s'il y en a un. La saisie est conservée.",
         ["Resume button message"] = "Message du bouton Reprendre",
@@ -519,7 +519,7 @@ public static class FrenchCatalog
         ["Show the previous conversation"] = "Afficher la conversation précédente",
         ["Click to show the whole summary"] = "Cliquer pour afficher tout le résumé",
         ["Click to fold the summary"] = "Cliquer pour replier le résumé",
-        ["Claude asks to use"] = "Claude demande à utiliser",
+        ["The agent asks to use"] = "L'agent demande à utiliser",
         ["Allow"] = "Autoriser",
         ["Allow always"] = "Toujours autoriser",
         ["Allow for this session"] = "Autoriser pour cette session",
@@ -528,7 +528,7 @@ public static class FrenchCatalog
         ["The agent is asking a question in the terminal."] = "L'agent pose une question dans le terminal.",
         ["Recommended"] = "Recommandé",
         ["Type something"] = "Autre réponse",
-        ["Tell Claude what to change"] = "Dire à Claude quoi changer",
+        ["Tell the agent what to change"] = "Dire à l'agent quoi changer",
         ["Plan to validate"] = "Plan à valider",
         ["Edit the plan"] = "Modifier le plan",
         ["Show the plan"] = "Afficher le plan",
@@ -546,7 +546,7 @@ public static class FrenchCatalog
         ["Keep planning"] = "Continuer le plan",
         ["The agent is not running: sending a message starts it."] = "L'agent ne tourne pas : envoyer un message le démarre.",
         ["Starting the agent, the message will be sent as soon as it is ready."] = "Démarrage de l'agent, le message sera envoyé dès qu'il sera prêt.",
-        ["Claude is working…"] = "Claude travaille…",
+        ["The agent is working…"] = "L'agent travaille…",
         ["{0} tokens"] = "{0} jetons",
         ["{0} task running"] = "{0} tâche en cours",
         ["{0} tasks running"] = "{0} tâches en cours",
@@ -638,10 +638,10 @@ public static class FrenchCatalog
         ["Searching the web"] = "Recherche web",
         ["Using skill"] = "Skill",
         ["Click to fold the thinking"] = "Cliquer pour replier la réflexion",
-        ["Show Claude's thinking in the chat"] = "Afficher la réflexion de Claude dans le chat",
+        ["Show the agent's thinking in the chat"] = "Afficher la réflexion de l'agent dans le chat",
         ["Dictation"] = "Dictée",
-        ["The dictation language also sets the language of Claude's replies. It applies to sessions started afterwards."] =
-            "La langue de la dictée règle aussi celle des réponses de Claude. Elle s'applique aux sessions lancées ensuite.",
+        ["The dictation language also sets the language of the agent's replies. It applies to sessions started afterwards."] =
+            "La langue de la dictée règle aussi celle des réponses de l'agent. Elle s'applique aux sessions lancées ensuite.",
         ["Microphone button"] = "Bouton micro",
         ["Language"] = "Langue",
         ["Keyboard shortcut"] = "Raccourci clavier",
@@ -680,7 +680,7 @@ public static class FrenchCatalog
         ["Edit command"] = "Modifier la commande",
         ["Name (lowercase letters, digits and dashes): it is typed as /name"] = "Nom (minuscules, chiffres et tirets) : la commande s'appelle /nom",
         ["Description (shown in the menu)"] = "Description (affichée dans le menu)",
-        ["Instructions sent to Claude"] = "Instructions envoyées à Claude",
+        ["Instructions sent to the agent"] = "Instructions envoyées à l'agent",
         ["This project"] = "Ce projet",
         ["On this computer, for every project. Copied by the synchronization if it is on."] = "Sur cet ordinateur, pour tous les projets. Copiée par la synchronisation si elle est active.",
         ["In the folder of this project, for every session opened in this folder."] = "Dans le dossier de ce projet, pour toutes les sessions ouvertes dans ce dossier.",
@@ -725,11 +725,11 @@ public static class FrenchCatalog
         ["Code only"] = "Code seulement",
         ["Conversation and code"] = "Conversation et code",
         ["Going back in the conversation..."] = "Retour en arrière dans la conversation...",
-        ["Claude is working: interrupt it before going back."] = "Claude travaille : interrompez-le avant de revenir en arrière.",
+        ["The agent is working: interrupt it before going back."] = "L'agent travaille : interrompez-le avant de revenir en arrière.",
         ["Quick question"] = "Question rapide",
         ["Ask the input as a quick question: Claude answers aside, without adding it to the session (/btw)"] =
             "Poser la saisie en question rapide : Claude répond à part, sans l'ajouter à la session (/btw)",
-        ["Claude is thinking..."] = "Claude réfléchit...",
+        ["The agent is thinking..."] = "L'agent réfléchit...",
         ["The conversation of this session cannot be read yet."] = "La conversation de cette session n'est pas encore lisible.",
         ["Claude Code took too long to answer."] = "Claude Code a mis trop de temps à répondre.",
         ["Claude Code did not answer."] = "Claude Code n'a pas répondu.",
@@ -886,11 +886,11 @@ public static class FrenchCatalog
         ["New folder: {0}"] = "Nouveau dossier : {0}",
         ["{0} session(s) will be moved."] = "{0} session(s) déplacée(s).",
         ["Running sessions:"] = "Sessions en cours :",
-        ["Running sessions will be moved as soon as Claude pauses: they will stop, then resume in the new folder."] =
-            "Les sessions en cours seront déplacées dès que Claude fera une pause : elles s'arrêteront puis reprendront dans le nouveau dossier.",
+        ["Running sessions will be moved as soon as the agent pauses: they will stop, then resume in the new folder."] =
+            "Les sessions en cours seront déplacées dès que l'agent fera une pause : elles s'arrêteront puis reprendront dans le nouveau dossier.",
         ["Move now"] = "Déplacer maintenant",
-        ["This session will be moved to {0} at Claude's next pause."] =
-            "Cette session sera déplacée vers {0} à la prochaine pause de Claude.",
+        ["This session will be moved to {0} at the agent's next pause."] =
+            "Cette session sera déplacée vers {0} à la prochaine pause de l'agent.",
         ["Stop \"{0}\" now and move it to {1}? Claude's current work will be interrupted."] =
             "Arrêter \"{0}\" maintenant et la déplacer vers {1} ? Le travail en cours de Claude sera interrompu.",
         ["These files already exist in the new folder, or are in use: they stay in the old folder.\n{0}"] =

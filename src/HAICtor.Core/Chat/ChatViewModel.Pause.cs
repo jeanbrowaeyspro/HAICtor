@@ -6,7 +6,7 @@ using HAICtor.Core.ViewModels;
 namespace HAICtor.Core.Chat;
 
 /// <summary>
-/// Bouton Pause / Reprendre de la saisie. Pause, pendant que Claude travaille : Claude s'arrête dès qu'il peut,
+/// Bouton Pause / Reprendre de la saisie. Pause, pendant que l'agent travaille : l'agent s'arrête dès qu'il peut,
 /// sans rien couper au milieu (<see cref="RelayPause"/>). Reprendre, sinon : la pause est levée et la session arrêtée
 /// relancée, avec le message de reprise des paramètres (<see cref="ChatDisplay.ResumeMessage"/>) s'il n'est pas vide.
 /// La saisie n'est pas touchée.
@@ -30,7 +30,7 @@ public sealed partial class ChatViewModel
         }
     }
 
-    /// <summary>Pause (ou son annulation) si Claude travaille, sinon reprise.</summary>
+    /// <summary>Pause (ou son annulation) si l'agent travaille, sinon reprise.</summary>
     public ICommand PauseCommand => _pauseCommand ??= new RelayCommand(() => PauseOrResumeAsync().Forget());
 
     public async Task PauseOrResumeAsync()

@@ -173,7 +173,7 @@ public sealed class ChatQuestionItem : ChatItem
     public const string OtherHintKey = "Type something";
 
     /// <summary>Aide du champ de réponse libre d'un plan ("No, keep planning" du terminal).</summary>
-    public const string PlanHintKey = "Tell Claude what to change";
+    public const string PlanHintKey = "Tell the agent what to change";
 
     /// <summary>Plan accepté, modifications acceptées d'office (mode acceptEdits).</summary>
     public const string AutoAcceptKey = "Yes, and auto-accept edits";

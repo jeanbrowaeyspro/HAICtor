@@ -382,7 +382,7 @@
                         </DockPanel>
                         <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                             <StackPanel>
-                                <TextBlock FontStyle="Italic" Style="{StaticResource MutedWrapText}" Text="{l:Tr 'Claude is thinking...'}"
+                                <TextBlock FontStyle="Italic" Style="{StaticResource MutedWrapText}" Text="{l:Tr 'The agent is thinking...'}"
                                            Visibility="{Binding IsBusy, Converter={StaticResource Visible}}" />
                                 <TextBlock x:Name="SideQuestionError" Style="{StaticResource CollapsedWhenEmpty}" Text="{Binding Error}"
                                            Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
@@ -393,7 +393,7 @@
                     </DockPanel>
                 </Border>
 
-                <!-- Retour en arrière en cours, ou impossible pendant que Claude travaille. -->
+                <!-- Retour en arrière en cours, ou impossible pendant que l'agent travaille. -->
                 <TextBlock x:Name="RewindHint" DockPanel.Dock="Top" Margin="0,0,0,6" Style="{StaticResource CollapsedWhenEmpty}" FontStyle="Italic" Text="{l:TrData RewindNotice}">
                 </TextBlock>
 
@@ -506,7 +506,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <Button x:Name="SendButton" Style="{DynamicResource AccentButtonStyle}" Content="{l:Tr 'Send'}" MinHeight="36"
-                                ToolTip="{l:Tr 'Send to Claude (Enter)'}" Command="{Binding SendCommand}" />
+                                ToolTip="{l:Tr 'Send to the agent (Enter)'}" Command="{Binding SendCommand}" />
                         <Button x:Name="SendOptionsButton" Grid.Column="1" Style="{DynamicResource AccentButtonStyle}" Padding="8,0" MinHeight="36"
                                 ToolTip="{l:Tr 'Send differently'}" Click="OnSendOptionsClick" ContextMenuOpening="OnSendOptionsMenuOpening">
                             <TextBlock FontFamily="{StaticResource IconFont}" FontSize="10" Text="&#xE70D;" />
@@ -524,7 +524,7 @@
                         <Rectangle Grid.Column="1" HorizontalAlignment="Left" Width="1" Margin="0,8" IsHitTestVisible="False"
                                    Fill="{DynamicResource TextOnAccentFillColorPrimaryBrush}" Opacity="0.4" />
                     </Grid>
-                    <!-- Pause pendant que Claude travaille (atténué une fois demandée, un clic annule), Reprendre sinon. -->
+                    <!-- Pause pendant que l'agent travaille (atténué une fois demandée, un clic annule), Reprendre sinon. -->
                     <Button x:Name="PauseButton" Margin="8,0,0,0" MinHeight="36" Command="{Binding PauseCommand}">
                         <TextBlock x:Name="PauseIcon" FontFamily="{StaticResource IconFont}" FontSize="14"
                                    Text="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}" />
@@ -534,11 +534,11 @@
                                 <Setter Property="Tag" Value="&#xE768;" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsRunning}" Value="True">
-                                        <Setter Property="ToolTip" Value="{l:Tr 'Pause: Claude stops as soon as it can, without cutting off the current action (Shift+Esc)'}" />
+                                        <Setter Property="ToolTip" Value="{l:Tr 'Pause: the agent stops as soon as it can, without cutting off the current action (Shift+Esc)'}" />
                                         <Setter Property="Tag" Value="&#xE769;" />
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding IsPauseRequested}" Value="True">
-                                        <Setter Property="ToolTip" Value="{l:Tr 'Pause requested: Claude stops after the current action. Click to cancel.'}" />
+                                        <Setter Property="ToolTip" Value="{l:Tr 'Pause requested: the agent stops after the current action. Click to cancel.'}" />
                                         <Setter Property="Tag" Value="&#xE769;" />
                                         <Setter Property="Opacity" Value="0.5" />
                                     </DataTrigger>
@@ -547,7 +547,7 @@
                         </Button.Style>
                     </Button>
                     <Button x:Name="InterruptButton" Margin="8,0,0,0" MinHeight="36"
-                            ToolTip="{l:Tr 'Interrupt Claude (Esc in the terminal)'}" Command="{Binding InterruptCommand}">
+                            ToolTip="{l:Tr 'Interrupt the agent (Esc in the terminal)'}" Command="{Binding InterruptCommand}">
                         <TextBlock FontFamily="{StaticResource IconFont}" FontSize="14" Text="&#xE71A;" />
                     </Button>
                 </StackPanel>
@@ -561,7 +561,7 @@
                     <TextBox x:Name="InputBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="36" MaxHeight="220" Padding="10,6,36,6"
                              VerticalScrollBarVisibility="Auto" SpellCheck.IsEnabled="False" FontSize="{x:Static local:ChatText.Size}"
                              IsReadOnly="{Binding Dictation.IsActive, Mode=OneWay}"
-                             ToolTip="{l:Tr 'Enter: send to Claude. Shift+Enter or Alt+Enter: new line.'}"
+                             ToolTip="{l:Tr 'Enter: send to the agent. Shift+Enter or Alt+Enter: new line.'}"
                              Text="{Binding Draft, UpdateSourceTrigger=PropertyChanged}" PreviewKeyDown="OnInputKeyDown"
                              GotKeyboardFocus="OnInputFocused"
                              TextChanged="OnInputChanged" SelectionChanged="OnInputChanged">
@@ -666,8 +666,8 @@
             </DockPanel>
         </Border>
 
-        <!-- Ligne d'activité sous la dernière bulle pendant que Claude travaille : étoile animée, mot de Claude Code
-             (sinon "Claude travaille…"), temps écoulé et jetons, ce qu'il fait dessous. -->
+        <!-- Ligne d'activité sous la dernière bulle pendant que l'agent travaille : étoile animée, mot de Claude Code
+             (sinon "L'agent travaille…"), temps écoulé et jetons, ce qu'il fait dessous. -->
         <Border x:Name="WorkingBar" DockPanel.Dock="Bottom" Padding="16,6,16,0"
                 Visibility="{Binding Work.IsWorking, Converter={StaticResource Visible}}">
             <StackPanel>

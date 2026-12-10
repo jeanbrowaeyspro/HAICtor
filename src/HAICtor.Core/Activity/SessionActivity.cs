@@ -62,7 +62,7 @@ public sealed record SessionActivity(HookSnapshot? Hooks = null, TranscriptSnaps
     public string? Suggestion =>
         Hooks is { State: SessionState.Finished, StateAt: { } finishedAt } && !(PromptSentAt > finishedAt) ? Screen?.Suggestion : null;
 
-    /// <summary>Claude travaille à l'heure donnée : session en cours (<see cref="StateAt"/>) sans question posée dans le terminal.</summary>
+    /// <summary>L'agent travaille à l'heure donnée : session en cours (<see cref="StateAt"/>) sans question posée dans le terminal.</summary>
     public bool IsWorkingAt(DateTimeOffset now) => StateAt(now) == SessionState.Running && !AsksInTerminal;
 
     /// <summary>

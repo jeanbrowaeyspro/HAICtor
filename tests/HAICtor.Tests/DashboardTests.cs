@@ -197,7 +197,7 @@ public sealed class DashboardTests
                 Assert.Contains("Fais le point", texts);
                 Assert.Contains("En cours (1)", texts);
                 Assert.Contains("Clients / Scierie", texts);
-                Assert.Contains("Claude travaille…", texts);
+                Assert.Contains("L'agent travaille…", texts);
                 Assert.Contains("Fait : Axes réglés.", texts);
                 Assert.Contains("Reste : Relire le plan.", texts);
                 Assert.DoesNotContain("Reste : Valider la course.", texts);

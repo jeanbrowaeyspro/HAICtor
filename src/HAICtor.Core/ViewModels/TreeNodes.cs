@@ -259,7 +259,7 @@ public class SessionNode(Session session, TreeNode? parent, Project project, Env
 
     public override string? DotToolTip => HasPendingMove ? Localizer.Instance["Move pending"] : null;
 
-    /// <summary>Session à déplacer vers le nouveau dossier de son projet, à la prochaine pause de Claude : signe sur la pastille.</summary>
+    /// <summary>Session à déplacer vers le nouveau dossier de son projet, à la prochaine pause de l'agent : signe sur la pastille.</summary>
     public override bool HasPendingMove => session.PendingMoveFrom is not null;
 
     /// <summary>Mémoire consommée par les processus de la session, null si elle ne tourne pas.</summary>
@@ -292,7 +292,7 @@ public class SessionNode(Session session, TreeNode? parent, Project project, Env
         _contextPercent is { } percent ? ContextText(percent) : null,
     }.OfType<string>());
 
-    /// <summary>Nom, détail, et dernière activité sauf pendant que Claude travaille (le détail le dit déjà).</summary>
+    /// <summary>Nom, détail, et dernière activité sauf pendant que l'agent travaille (le détail le dit déjà).</summary>
     public override string ToolTip => State != SessionState.Running && session.LastExchangeAt is { } at
         ? $"{Name}\n{Detail}\n{Localizer.Instance.Format("Last activity: {0}", ActivityTimeText.Format(at, DateTimeOffset.Now))}"
         : $"{Name}\n{Detail}";

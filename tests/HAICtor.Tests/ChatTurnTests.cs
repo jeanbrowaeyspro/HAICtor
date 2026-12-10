@@ -66,10 +66,10 @@ public sealed class ChatTurnTests
         Assert.True(steps.IsExpanded);
         Assert.Equal("codesys - lire", ((ChatStepItem)steps.Entries[0]).Label);
 
-        // Étape en cours sur la ligne d'activité, puis "Claude travaille…" une fois son résultat lu.
+        // Étape en cours sur la ligne d'activité, puis "L'agent travaille…" une fois son résultat lu.
         Assert.StartsWith("codesys - lire", chat.Work.Message);
         chat.Apply(Entries(ToolResult("t1", seconds: 3)), restarted: false);
-        Assert.Equal(Localizer.Instance["Claude is working…"], chat.Work.Message);
+        Assert.Equal(Localizer.Instance["The agent is working…"], chat.Work.Message);
 
         // Texte de Claude après les étapes : elles se replient ; fin du tour : les suivantes aussi.
         chat.Apply(Entries(Assistant("tool_use", 100, 4, blocks: [TextBlock("Je lis."), ToolUse("t2", "Grep", new { pattern = "x" })])), restarted: false);

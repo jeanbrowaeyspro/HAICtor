@@ -13,7 +13,7 @@ namespace HAICtor.Core.Chat;
 /// l'ordre d'envoi, jusqu'à ce que Claude Code l'écrive dans le .jsonl. Chaque bulle a son délai d'attente
 /// (<see cref="ReceiptDelay"/>), arrêté par <see cref="Dispose"/>.
 /// </summary>
-/// <param name="isRunning">Claude travaille : un message envoyé part dans sa file d'attente.</param>
+/// <param name="isRunning">L'agent travaille : un message envoyé part dans sa file d'attente.</param>
 internal sealed class ChatSendQueue(ObservableCollection<ChatItem> items, ISessionConsole console, TimeProvider clock,
     Func<bool> isRunning) : IDisposable
 {
@@ -34,7 +34,7 @@ internal sealed class ChatSendQueue(ObservableCollection<ChatItem> items, ISessi
     /// <summary>Messages envoyés que Claude Code n'a pas encore écrits, dans l'ordre d'envoi.</summary>
     public IEnumerable<string> Messages => _pending.Select(pending => pending.Message);
 
-    /// <summary>État d'une bulle qui part : en file d'attente si Claude travaille.</summary>
+    /// <summary>État d'une bulle qui part : en file d'attente si l'agent travaille.</summary>
     public string SendStatus => isRunning() ? QueuedStatus : SendingStatus;
 
     /// <summary>
