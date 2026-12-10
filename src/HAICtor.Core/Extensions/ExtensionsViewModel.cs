@@ -390,10 +390,7 @@ public sealed class ExtensionsViewModel : ObservableObject
 
     private async Task SetEnabledAsync(PluginRow row, bool enabled)
     {
-        var arguments = new List<string> { "plugin", enabled ? "enable" : "disable", row.Plugin.Id };
-        if (row.Plugin.Scope is { Length: > 0 } scope)
-            arguments.AddRange(["--scope", scope]);
-        if (!await RunAsync(arguments))
+        if (!await RunAsync(InstalledPluginArguments(enabled ? "enable" : "disable", row.Plugin)))
             row.ResetEnabled(!enabled);
         else
             await ReloadAsync();
@@ -410,10 +407,16 @@ public sealed class ExtensionsViewModel : ObservableObject
         if (SelectedPlugin is not { IsInstalled: true } row
             || !_dialogs.Confirm(Localizer.Instance["Extensions"], Localizer.Instance.Format("Uninstall the plugin {0}?", row.Name)))
             return;
-        var arguments = new List<string> { "plugin", "uninstall", row.Plugin.Id };
-        if (row.Plugin.Scope is { Length: > 0 } scope)
+        await RunAndReloadAsync(InstalledPluginArguments("uninstall", row.Plugin));
+    }
+
+    /// <summary>Arguments d'une opération sur un plugin installé, avec sa portée s'il en a une.</summary>
+    private static List<string> InstalledPluginArguments(string operation, PluginInfo plugin)
+    {
+        var arguments = new List<string> { "plugin", operation, plugin.Id };
+        if (plugin.Scope is { Length: > 0 } scope)
             arguments.AddRange(["--scope", scope]);
-        await RunAndReloadAsync(arguments);
+        return arguments;
     }
 
     private Task OnSelectedPluginAsync(Func<PluginInfo, IReadOnlyList<string>> arguments) =>

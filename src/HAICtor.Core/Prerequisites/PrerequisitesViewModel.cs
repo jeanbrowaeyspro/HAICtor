@@ -333,17 +333,9 @@ public sealed class PrerequisitesViewModel : ObservableObject
     {
         var id = item.Definition.WingetId;
         if (item.State == PrerequisiteState.UpdateAvailable && item.UpdateMethod == UpdateMethod.OwnCommand)
-        {
-            return _locator.ResolveCommand(item.Definition.UpdateCommand, item.Executable) is var (file, arguments)
-                ? _locator.Request(file, arguments, WingetCommand.InstallTimeout)
-                : null;
-        }
+            return CommandRequest(item.Definition.UpdateCommand, item.Executable);
         if (item.State != PrerequisiteState.UpdateAvailable && !string.IsNullOrWhiteSpace(item.Definition.InstallCommand))
-        {
-            return _locator.ResolveCommand(item.Definition.InstallCommand, null) is var (file, arguments)
-                ? _locator.Request(file, arguments, WingetCommand.InstallTimeout)
-                : null;
-        }
+            return CommandRequest(item.Definition.InstallCommand, null);
         if (winget is null)
             return null;
         var wingetArguments = item.State == PrerequisiteState.UpdateAvailable
@@ -351,6 +343,12 @@ public sealed class PrerequisitesViewModel : ObservableObject
             : WingetCommand.InstallArguments(id);
         return _locator.Request(winget, wingetArguments, WingetCommand.InstallTimeout);
     }
+
+    /// <summary>Commande propre à l'outil, null si son programme est introuvable.</summary>
+    private ProcessRequest? CommandRequest(string? command, string? toolExecutable) =>
+        _locator.ResolveCommand(command, toolExecutable) is var (file, arguments)
+            ? _locator.Request(file, arguments, WingetCommand.InstallTimeout)
+            : null;
 
     /// <summary>Lance l'installation ou la mise à jour d'un élément ; vrai si elle a réussi.</summary>
     private async Task<bool> RunAsync(PrerequisiteItem item, ProcessRequest request)
