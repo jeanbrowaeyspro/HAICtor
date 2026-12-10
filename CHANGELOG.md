@@ -4,6 +4,11 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 (livraison). Le workflow de publication refuse une étiquette sans rubrique et en reprend le texte comme notes de la
 Release.
 
+## [2.3.3] - 2026-12-10
+
+- Textes des sessions neutres vis-à-vis du fournisseur ("l'agent" au lieu de "Claude Code") : démarrage, attente,
+  notifications, question dans le terminal, terminal brut, échec du lancement.
+
 ## [2.3.2] - 2026-12-10
 
 - Une seule liste de modèles, Claude puis Mistral (liste Mistral lue au démarrage) : le fournisseur d'une nouvelle
