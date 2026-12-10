@@ -56,8 +56,6 @@ public sealed class AccountsViewModel : ObservableObject, IDisposable
     /// <summary>GitHub CLI est installé mais pas connecté.</summary>
     public bool NeedsGitHub => Sync is { IsGitHubCliAvailable: true, IsConnected: false };
 
-    public bool IsClaudeAvailable => _claude.IsAvailable;
-
     public bool IsClaudeConnected => _claudeStatus?.LoggedIn == true;
 
     public bool CanConnectClaude => _claude.IsAvailable && !_isBusy && !IsClaudeConnected;

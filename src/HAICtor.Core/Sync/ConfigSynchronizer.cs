@@ -6,14 +6,12 @@ namespace HAICtor.Core.Sync;
 /// <summary>Bilan d'une synchronisation, clés du dépôt ("claude/CLAUDE.md", "haictor/settings.json").</summary>
 public sealed record SyncReport(
     bool Succeeded,
-    IReadOnlyList<string> Pulled,
-    IReadOnlyList<string> Pushed,
     IReadOnlyList<string> Conflicts,
     IReadOnlyList<string> ExcludedSecrets,
     string? BackupDirectory,
     string? Error)
 {
-    public static SyncReport Failed(string error) => new(false, [], [], [], [], null, error);
+    public static SyncReport Failed(string error) => new(false, [], [], null, error);
 }
 
 /// <summary>
@@ -116,8 +114,6 @@ public sealed class ConfigSynchronizer(
 
         var now = _clock();
         string? backup = null;
-        var pulled = new List<string>();
-        var pushed = new List<string>();
         var conflicts = new List<string>();
         foreach (var action in plan)
         {
@@ -148,7 +144,7 @@ public sealed class ConfigSynchronizer(
             state.Base = newBase;
             state.LastSync = now;
         }
-        return new SyncReport(publish.Succeeded, pulled, pushed, conflicts, excluded.Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
+        return new SyncReport(publish.Succeeded, conflicts, excluded.Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
             backup, publish.Error);
 
         void Apply(SyncAction action)
@@ -157,24 +153,19 @@ public sealed class ConfigSynchronizer(
             {
                 case SyncActionKind.Push:
                     WriteFile(RepositoryPath(action.Key), local[action.Key]);
-                    pushed.Add(action.Key);
                     break;
                 case SyncActionKind.DeleteRemote:
                     File.Delete(RepositoryPath(action.Key));
-                    pushed.Add(action.Key);
                     break;
                 case SyncActionKind.Pull:
                     backup = BackUp(action.Key, local, now) ?? backup;
-                    if (WriteLocal(action.Key, remote[action.Key]))
-                        pulled.Add(action.Key);
-                    else
+                    if (!WriteLocal(action.Key, remote[action.Key]))
                         excluded.Add(action.Key);
                     break;
                 case SyncActionKind.DeleteLocal:
                     backup = BackUp(action.Key, local, now) ?? backup;
                     if (ConfigSelection.LocalPath(configDirectory, action.Key) is { } path)
                         File.Delete(path);
-                    pulled.Add(action.Key);
                     break;
                 case SyncActionKind.Conflict:
                     conflicts.Add(action.Key);

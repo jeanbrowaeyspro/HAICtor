@@ -27,8 +27,6 @@ public sealed class DiffFileItem(FileDiff file, DiffCommentStore comments)
         _ => "M",
     };
 
-    public FileChangeKind Change => File.Change;
-
     public string AddedText => File.AddedCount > 0 ? $"+{File.AddedCount}" : "";
 
     public string RemovedText => File.RemovedCount > 0 ? $"-{File.RemovedCount}" : "";

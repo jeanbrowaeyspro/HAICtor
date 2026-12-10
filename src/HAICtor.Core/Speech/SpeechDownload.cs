@@ -1,4 +1,3 @@
-using System.Net.Http;
 using HAICtor.Core.Diagnostics;
 using HAICtor.Core.Localization;
 using HAICtor.Core.Settings;
