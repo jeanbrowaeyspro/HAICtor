@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace HAICtor.Terminal.Emulation;
 
 /// <summary>Actions produites par l'analyseur de séquences VT.</summary>
@@ -12,8 +10,6 @@ internal interface IVtHandler
     void EscDispatch(char final, char intermediate);
 
     void CsiDispatch(char final, char privateMarker, char intermediate, VtParams parameters);
-
-    void OscDispatch(string data);
 }
 
 /// <summary>Paramètres d'une séquence CSI. Valeur absente : -1. Un paramètre précédé de ':' est un sous-paramètre.</summary>
@@ -70,15 +66,12 @@ internal sealed class VtParams
 }
 
 /// <summary>
-/// Analyseur de flux VT / ANSI (machine d'états de type DEC) : texte, caractères de contrôle, ESC, CSI, OSC.
-/// Les chaînes DCS, SOS, PM et APC sont ignorées.
+/// Analyseur de flux VT / ANSI (machine d'états de type DEC) : texte, caractères de contrôle, ESC, CSI.
+/// Les chaînes OSC (fermées par BEL ou ST), DCS, SOS, PM et APC sont ignorées.
 /// </summary>
 internal sealed class VtParser(IVtHandler handler)
 {
-    private const int MaxOscLength = 8192;
-
     private readonly VtParams _params = new();
-    private readonly StringBuilder _osc = new();
     private State _state = State.Ground;
     private char _privateMarker;
     private char _intermediate;
@@ -133,11 +126,6 @@ internal sealed class VtParser(IVtHandler handler)
 
         if (c == 0x1B)
         {
-            if (_state == State.Osc)
-            {
-                DispatchOsc();
-            }
-
             _intermediate = '\0';
             _state = State.Escape;
             return;
@@ -197,12 +185,7 @@ internal sealed class VtParser(IVtHandler handler)
             case State.Osc:
                 if (c == 0x07)
                 {
-                    DispatchOsc();
                     _state = State.Ground;
-                }
-                else if (c >= 0x20 && _osc.Length < MaxOscLength)
-                {
-                    _osc.AppendCodePoint(c);
                 }
 
                 break;
@@ -232,7 +215,6 @@ internal sealed class VtParser(IVtHandler handler)
         }
         else if (c == ']')
         {
-            _osc.Clear();
             _state = State.Osc;
         }
         else if (c is 'P' or 'X' or '^' or '_')
@@ -284,11 +266,5 @@ internal sealed class VtParser(IVtHandler handler)
             handler.CsiDispatch((char)c, _privateMarker, _intermediate, _params);
             _state = State.Ground;
         }
-    }
-
-    private void DispatchOsc()
-    {
-        handler.OscDispatch(_osc.ToString());
-        _osc.Clear();
     }
 }

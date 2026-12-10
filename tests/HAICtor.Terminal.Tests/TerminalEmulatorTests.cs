@@ -81,7 +81,7 @@ public class TerminalEmulatorTests
     }
 
     [Fact]
-    public void ReportsStatusTitleAndModes()
+    public void ReportsStatusAndModes()
     {
         var emulator = new TerminalEmulator(10, 3);
         var responses = new List<string>();
@@ -90,7 +90,6 @@ public class TerminalEmulatorTests
         emulator.Feed("ab\e[6n\e[c\e]0;Titre\a\e[?2004h\e[?1h\e[?25l");
 
         Assert.Equal(["\e[1;3R", "\e[?1;2c"], responses);
-        Assert.Equal("Titre", emulator.Title);
         Assert.True(emulator.BracketedPaste);
         Assert.True(emulator.ApplicationCursorKeys);
         Assert.False(emulator.CursorVisible);

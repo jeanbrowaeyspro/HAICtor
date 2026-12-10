@@ -75,8 +75,6 @@ public sealed class TerminalEmulator : IVtHandler
 
     public bool IsAlternateScreen => _screen == _alternate;
 
-    public string Title { get; private set; } = string.Empty;
-
     /// <summary>Lignes d'historique accessibles (aucune sur l'écran alternatif).</summary>
     public int ScrollbackCount => IsAlternateScreen ? 0 : _scrollback.Count;
 
@@ -89,12 +87,8 @@ public sealed class TerminalEmulator : IVtHandler
     /// <summary>Réponses du terminal à renvoyer au programme (position du curseur, attributs).</summary>
     public event Action<string>? Response;
 
-    public event Action? TitleChanged;
-
     /// <summary>Le programme a activé ou désactivé le collage encadré (<see cref="BracketedPaste"/>), sur le fil de lecture.</summary>
     public event Action? BracketedPasteChanged;
-
-    public event Action? Bell;
 
     /// <summary>Ligne d'index donné : de 0 à <see cref="ScrollbackCount"/> - 1 l'historique, ensuite l'écran.</summary>
     public TerminalLine GetLine(int index)
@@ -279,9 +273,6 @@ public sealed class TerminalEmulator : IVtHandler
     {
         switch (control)
         {
-            case '\a':
-                Notify(() => Bell?.Invoke());
-                break;
             case '\b':
                 _x = Math.Max(0, _x - 1);
                 _wrapPending = false;
@@ -394,16 +385,6 @@ public sealed class TerminalEmulator : IVtHandler
             case 'c':
                 Reset();
                 break;
-        }
-    }
-
-    void IVtHandler.OscDispatch(string data)
-    {
-        var separator = data.IndexOf(';');
-        if (separator > 0 && data[..separator] is "0" or "2")
-        {
-            Title = data[(separator + 1)..];
-            Notify(() => TitleChanged?.Invoke());
         }
     }
 

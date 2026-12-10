@@ -20,7 +20,6 @@ internal static class NativeMethods
 
     internal const uint ProcessQueryLimitedInformation = 0x00001000;
     internal const uint ProcessSetQuota = 0x00000100;
-    internal const uint Infinite = 0xFFFFFFFF;
 
     [StructLayout(LayoutKind.Sequential)]
     internal struct Coord
