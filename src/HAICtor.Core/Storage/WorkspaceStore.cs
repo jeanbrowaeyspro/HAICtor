@@ -459,12 +459,15 @@ public sealed class WorkspaceStore
 
     /// <summary>
     /// Choix de lancement de la session : les siens s'ils sont connus, sinon le dernier choix de son environnement,
-    /// sinon le réglage général des nouvelles sessions.
+    /// sinon le réglage général des nouvelles sessions. Session Claude : sans modèle ni effort inconnus de Claude Code.
     /// </summary>
-    public SessionOptions LaunchOptionsOf(Session session) =>
+    public SessionOptions LaunchOptionsOf(Session session) => ForProvider(session,
         session.LaunchOptions
         ?? Workspace.FindEnvironment(session.EnvironmentId, out _)?.LaunchOptions
-        ?? DefaultLaunchOptions();
+        ?? DefaultLaunchOptions());
+
+    private static SessionOptions ForProvider(Session session, SessionOptions options) =>
+        session.Provider == SessionProvider.Claude ? SessionCommands.ForClaude(options) : options;
 
     /// <summary>Choix d'une nouvelle session de l'environnement : son dernier choix, sinon le réglage général.</summary>
     public SessionOptions LaunchOptionsOf(EnvironmentProfile environment) => environment.LaunchOptions ?? DefaultLaunchOptions();
@@ -794,7 +797,7 @@ public sealed class WorkspaceStore
             session.ClaudeSessionId,
             Resume: !session.NeverStarted,
             session.RemoteControl,
-            session.LaunchOptions ?? LaunchOptionsOf(environment));
+            ForProvider(session, session.LaunchOptions ?? LaunchOptionsOf(environment)));
     }
 
     private IEnumerable<EnvironmentProfile> EnvironmentsInside(WorkspaceItem item) => item is EnvironmentProfile environment

@@ -203,6 +203,29 @@ public sealed class WorkspaceStoreTests
     }
 
     [Fact]
+    public void LaunchOptions_ClaudeSession_DropsModelOfAnotherAgent()
+    {
+        using var temp = new TempDirectory();
+        var store = new WorkspaceStore(new AppPaths(temp.Path));
+        var project = store.AddProject(null, "Machine", @"C:\Travail\Machine");
+        var environment = project.Environments.Single();
+        var mistralOptions = new SessionOptions { PermissionMode = PermissionMode.Auto, Model = "mistral-large-4-0", Effort = "medium" };
+
+        // Session Claude lancée avec le modèle d'un autre agent : modèle par défaut de Claude Code, le reste gardé.
+        var claude = store.AddSession(project, environment, "Claude");
+        store.SetSessionOptions(claude, mistralOptions);
+        var expected = mistralOptions with { Model = "" };
+        Assert.Equal(expected, store.GetLaunchInfo(claude).Options);
+        Assert.Equal(expected, store.LaunchOptionsOf(claude));
+
+        // Session Mistral : ses choix tels quels.
+        var mistral = store.AddSession(project, environment, "Mistral", provider: SessionProvider.Mistral);
+        store.SetSessionOptions(mistral, mistralOptions);
+        Assert.Equal(mistralOptions, store.GetLaunchInfo(mistral).Options);
+        Assert.Null(environment.LaunchOptions);
+    }
+
+    [Fact]
     public void LaunchOptions_DefaultChoicesWrittenByOlderVersions_FollowTheGeneralSetting()
     {
         using var temp = new TempDirectory();

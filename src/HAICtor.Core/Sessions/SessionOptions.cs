@@ -55,6 +55,16 @@ public static class SessionCommands
         new("max", "Max"),
     ];
 
+    /// <summary>
+    /// Choix lisibles par Claude Code : un modèle ou un effort qu'il ne connaît pas (venu d'un autre agent) est remplacé
+    /// par sa valeur par défaut.
+    /// </summary>
+    public static SessionOptions ForClaude(SessionOptions options) => options with
+    {
+        Model = Models.Any(choice => choice.Value == options.Model) ? options.Model : "",
+        Effort = Efforts.Any(choice => choice.Value == options.Effort) ? options.Effort : "",
+    };
+
     /// <summary>Changement de modèle en cours de session ; vide : retour au modèle par défaut.</summary>
     public static string Model(string model) => $"/model {Or(model, "default")}";
 
