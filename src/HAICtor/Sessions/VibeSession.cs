@@ -213,19 +213,19 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
 
     public Task SetModelAsync(string model) => _leaving ? Task.CompletedTask : SetChoiceAsync(VibeAgent.ModelConfigId, model);
 
-    /// <summary>La conversation a un fil à résumer.</summary>
-    public bool HasThread => _thread.Count > 0;
+    /// <summary>La conversation a un fil à résumer, ou un tour en cours.</summary>
+    public bool HasThread => _thread.Count > 0 || Agent.IsRunning;
 
     /// <summary>
     /// Résumé de la conversation par le plus petit modèle Mistral, sans rien montrer dans le fil, avant le passage à
-    /// l'autre fournisseur : la barre ne suit plus les choix de Vibe. Null sur un échec, le modèle d'avant revient.
+    /// l'autre fournisseur : la barre ne suit pas les choix de Vibe pendant ce temps. Null sur un échec. Le modèle
+    /// d'avant revient dans tous les cas.
     /// </summary>
     public async Task<string?> SummarizeAsync(string request)
     {
         if (_disposed || _inTerminal)
             return null;
         _leaving = true;
-        var previous = Current(VibeAgent.ModelConfigId);
         string? summary = null;
         try
         {
@@ -238,12 +238,21 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
         {
             Log.Error($"Session Mistral \"{Session.Name}\" : résumé en échec", exception);
         }
-        if (summary is null)
+        // Modèle d'avant remis, ou le modèle Mistral choisi pendant le résumé (bascule abandonnée).
+        if ((Controls.ModelBeforeSwitch ?? Controls.Model) is { Length: > 0 } back && !_disposed)
         {
-            _leaving = false;
-            if (previous is not null && !_disposed)
-                await SetChoiceAsync(VibeAgent.ModelConfigId, previous).ContinueWith(_ => { }, TaskScheduler.Default);
+            try
+            {
+                await SetChoiceAsync(VibeAgent.ModelConfigId, back);
+            }
+            catch (Exception exception) when (exception is AcpException or IOException)
+            {
+                Log.Info($"Session Mistral \"{Session.Name}\" : modèle d'avant le résumé non remis ({exception.Message})");
+            }
         }
+        _leaving = false;
+        if (!_disposed)
+            OnOptionsChanged();
         return summary;
     }
 
@@ -351,7 +360,8 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
             ModelCatalog.SetMistral(model.Choices);
             Controls.ModelChoices = ModelCatalog.Models;
         }
-        if (Agent.Options.FirstOrDefault(o => o.Id == VibeAgent.ThinkingConfigId) is { } thinking)
+        // Bascule demandée : les niveaux affichés sont ceux du modèle choisi chez l'autre fournisseur.
+        if (Controls.ModelBeforeSwitch is null && Agent.Options.FirstOrDefault(o => o.Id == VibeAgent.ThinkingConfigId) is { } thinking)
             Controls.EffortChoices = thinking.Choices.Select(c => new SessionChoice<string>(c.Value, c.Name)).ToList();
         Controls.SyncApplied(VibeModes.FromVibe(Current(VibeModes.ConfigId)), Current(VibeAgent.ModelConfigId),
             Current(VibeAgent.ThinkingConfigId));

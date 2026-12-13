@@ -54,8 +54,10 @@ internal sealed partial class SessionManager
         running.Controls.ProviderSwitchRequested += (_, _) => PrepareSwitchAsync(running).Forget();
 
     /// <summary>
-    /// Résumé pris dès le choix du modèle, à la fin du tour en cours. Pendant ce temps la pastille du bouton Compacter
-    /// est verte et le message saisi attend ; résumé prêt, il part (ou le suivant) au nouvel agent.
+    /// Session sans échange : le nouvel agent est lancé tout de suite, sans résumé, même pendant le démarrage de
+    /// l'agent en cours. Sinon résumé pris dès le choix du modèle, à la fin du tour en cours. Pendant ce temps la
+    /// pastille du bouton Compacter est verte et le message saisi attend ; résumé prêt, il part (ou le suivant) au
+    /// nouvel agent. Retour à un modèle de l'agent en cours entre-temps : la bascule est abandonnée.
     /// </summary>
     private async Task PrepareSwitchAsync(IRunningSession running)
     {
@@ -63,19 +65,31 @@ internal sealed partial class SessionManager
         if (!_switching.Add(session.Id))
             return;
         var controls = running.Controls;
-        controls.SwitchDot = SessionState.Running;
-        running.Chat.Starting(_heldMessages.Remove(session.Id, out var held) ? held : null);
+        _heldMessages.Remove(session.Id, out var held);
+        bool Abandoned() => ModelCatalog.ProviderOf(controls.Model) == session.Provider;
         try
         {
-            while (FindRunning(session) == running && !IsIdle(running))
+            if (!HasConversation(running))
+            {
+                // Après le choix dans la liste déroulante, pas pendant : la barre change de session.
+                _ = Dispatcher.BeginInvoke(() => CompleteSwitch(running, null, held ?? running.Chat.UnsentMessages));
+                return;
+            }
+            controls.SwitchDot = SessionState.Running;
+            running.Chat.Starting(held);
+            while (FindRunning(session) == running && !IsIdle(running) && !Abandoned())
                 await Task.Delay(500);
             if (FindRunning(session) != running)
                 return;
-            var conversation = HasConversation(running);
-            var summary = conversation ? await SummarizeAsync(running) : null;
+            var summary = Abandoned() ? null : await SummarizeAsync(running);
             if (FindRunning(session) != running)
                 return;
-            if (conversation && summary is null)
+            if (Abandoned())
+            {
+                running.Chat.Ready();
+                return;
+            }
+            if (summary is null)
             {
                 controls.CancelSwitch();
                 running.Chat.Ready();
@@ -87,6 +101,11 @@ internal sealed partial class SessionManager
             var previousSwitch = running.Chat.Switch;
             running.Chat.Switch = text =>
             {
+                if (Abandoned())
+                {
+                    running.Chat.Switch = previousSwitch;
+                    return previousSwitch?.Invoke(text) == true;
+                }
                 var trimmed = text.TrimStart();
                 if (trimmed.StartsWith('/') || trimmed.StartsWith('!'))
                     return previousSwitch?.Invoke(text) == true;
@@ -108,10 +127,15 @@ internal sealed partial class SessionManager
         _ => true,
     };
 
-    /// <summary>La conversation a déjà un échange : sinon rien à résumer.</summary>
+    /// <summary>
+    /// La conversation a déjà un échange : sinon rien à résumer. Session Claude : une réponse dans son .jsonl (pas
+    /// encore lu : supposée), ou un message envoyé depuis le lancement. Un .jsonl qui n'a que le nom de la session ne
+    /// compte pas.
+    /// </summary>
     private static bool HasConversation(IRunningSession running) => running switch
     {
-        ActiveSession active => active.Source() is not null,
+        ActiveSession active => active.Source() is not null
+            && (active.Activity.PromptSentAt is not null || active.Activity.Transcript is not { ContextTokens: null }),
         VibeSession vibe => vibe.HasThread,
         _ => false,
     };
@@ -141,12 +165,12 @@ internal sealed partial class SessionManager
     /// message précédé du résumé. Retour vers Claude : le résumé est écrit dans le .jsonl de la session comme un
     /// compactage et la conversation reprend sous le même identifiant. Vers Mistral : nouvelle session Vibe.
     /// </summary>
-    private void CompleteSwitch(IRunningSession running, string? summary, string message)
+    private void CompleteSwitch(IRunningSession running, string? summary, string? message)
     {
         var session = running.Session;
-        if (FindRunning(session) != running)
-            return;
         var target = ModelCatalog.ProviderOf(running.Controls.Model);
+        if (FindRunning(session) != running || target == session.Provider)
+            return;
         var draft = running.Chat.DraftMessage;
         var part = session.Provider == SessionProvider.Claude
             ? new SessionPart(SessionProvider.Claude, session.ClaudeSessionId.ToString())
@@ -159,7 +183,7 @@ internal sealed partial class SessionManager
         else if (running is VibeSession vibe)
             EndVibe(vibe);
         _store.SetProvider(session, target);
-        var prompt = summary is null ? message : BackgroundCompaction.ResumePrompt(summary, message);
+        var prompt = summary is null || message is null ? message : BackgroundCompaction.ResumePrompt(summary, message);
         if (target == SessionProvider.Mistral)
         {
             session.VibeSessionId = null;

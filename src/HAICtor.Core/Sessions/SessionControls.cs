@@ -152,6 +152,9 @@ public sealed class SessionControls : ObservableObject
                 return;
             if (IsStopped || ModelCatalog.ProviderOf(value) == Provider)
             {
+                // Retour à un modèle de l'agent en cours : la bascule demandée est abandonnée.
+                ModelBeforeSwitch = null;
+                SwitchDot = null;
                 SetOption(ref _model, value, SessionCommands.Model, target => target.SetModelAsync);
                 EffortChoices = ModelCatalog.EffortsFor(_model);
                 return;
@@ -223,11 +226,15 @@ public sealed class SessionControls : ObservableObject
         set => SetField(ref _permissionModeChoices, value);
     }
 
-    /// <summary>Modèles proposés par la barre.</summary>
+    /// <summary>Modèles proposés par la barre. Une liste identique ne remplace rien : la liste déroulante ouverte garde son choix.</summary>
     public IReadOnlyList<SessionChoice<string>> ModelChoices
     {
         get => _modelChoices;
-        set => SetField(ref _modelChoices, value);
+        set
+        {
+            if (!_modelChoices.SequenceEqual(value))
+                SetField(ref _modelChoices, value);
+        }
     }
 
     /// <summary>Niveaux d'effort (de réflexion) proposés par la barre.</summary>
@@ -243,6 +250,8 @@ public sealed class SessionControls : ObservableObject
 
     /// <summary>
     /// Réglages appliqués par l'agent de la session (réponse à un changement, reprise) : adoptés sans rien renvoyer.
+    /// Bascule demandée : le modèle et l'effort choisis pour l'autre fournisseur restent, le modèle de l'agent en
+    /// cours est seulement retenu pour un abandon.
     /// </summary>
     public void SyncApplied(PermissionMode? mode, string? model, string? effort)
     {
@@ -252,10 +261,17 @@ public sealed class SessionControls : ObservableObject
             _sentPermissionMode = applied;
             changed |= SetField(ref _permissionMode, applied, nameof(PermissionMode));
         }
-        if (model is not null)
-            changed |= SetField(ref _model, model, nameof(Model));
-        if (effort is not null)
-            changed |= SetField(ref _effort, effort, nameof(Effort));
+        if (ModelBeforeSwitch is not null)
+        {
+            ModelBeforeSwitch = model ?? ModelBeforeSwitch;
+        }
+        else
+        {
+            if (model is not null)
+                changed |= SetField(ref _model, model, nameof(Model));
+            if (effort is not null)
+                changed |= SetField(ref _effort, effort, nameof(Effort));
+        }
         if (changed)
             OptionsChanged?.Invoke(this, EventArgs.Empty);
     }

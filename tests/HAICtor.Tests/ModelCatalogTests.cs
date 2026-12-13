@@ -81,6 +81,53 @@ public sealed class ModelCatalogTests : IDisposable
     }
 
     [Fact]
+    public void RequestedSwitch_KeepsTheChosenModel_WhenTheAgentReportsItsOwn()
+    {
+        var controls = new SessionControls(new RecordingConsole(), new SessionOptions { Model = "mistral-large-4-0", Effort = "high" })
+        {
+            Provider = SessionProvider.Mistral,
+        };
+
+        controls.Model = "opus";
+        controls.Effort = "max";
+        controls.SyncApplied(PermissionMode.Plan, "zai-glm-5-3-flash", "low");
+
+        Assert.Equal("opus", controls.Model);
+        Assert.Equal("max", controls.Effort);
+        Assert.Equal(PermissionMode.Plan, controls.PermissionMode);
+        Assert.Equal("zai-glm-5-3-flash", controls.ModelBeforeSwitch);
+    }
+
+    [Fact]
+    public async Task ModelOfTheRunningAgent_AbandonsTheRequestedSwitch()
+    {
+        var console = new RecordingConsole();
+        var controls = new SessionControls(console, new SessionOptions { Model = "opus" });
+
+        controls.Model = "mistral-large-4-0";
+        controls.SwitchDot = SessionState.Finished;
+        controls.Model = "sonnet";
+        await controls.Sending;
+
+        Assert.Null(controls.ModelBeforeSwitch);
+        Assert.Null(controls.CompactionDot);
+        Assert.Equal(["/model sonnet"], console.Quiet);
+        controls.SyncApplied(null, "haiku", null);
+        Assert.Equal("haiku", controls.Model);
+    }
+
+    [Fact]
+    public void SameModelList_IsNotReplaced()
+    {
+        var controls = new SessionControls(new RecordingConsole(), new SessionOptions());
+        var list = controls.ModelChoices;
+
+        controls.RefreshModels();
+
+        Assert.Same(list, controls.ModelChoices);
+    }
+
+    [Fact]
     public void StoppedSession_KeepsTheChoiceForItsNextLaunch()
     {
         var controls = SessionControls.Stopped(new SessionOptions { Model = "opus" });
