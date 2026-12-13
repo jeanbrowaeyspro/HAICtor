@@ -4,6 +4,15 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 (livraison). Le workflow de publication refuse une étiquette sans rubrique et en reprend le texte comme notes de la
 Release.
 
+## [2.5.0] - 2026-12-13
+
+- Correction : au début d'une session, le modèle de l'autre fournisseur (Claude / Mistral) devait être choisi plusieurs fois, un seul choix suffit.
+- Session sans échange : le nouvel agent est lancé dès le choix du modèle, sans résumé.
+- Retour à un modèle de l'agent en cours avant la bascule : la bascule est abandonnée.
+- Correction pour Claude Code 2.1.345 et suivants : les menus du terminal (confiance du dossier, /model, /resume, /mcp,
+  question) n'étaient plus reconnus.
+- Correction pour Claude Code 2.1.346 : le retour en arrière depuis le chat restait bloqué sur l'écran de confirmation.
+
 ## [2.4.1] - 2026-12-13
 
 - Correction : au début d'une session, le modèle de l'autre fournisseur (Claude / Mistral) devait être choisi plusieurs fois, un seul choix suffit.
