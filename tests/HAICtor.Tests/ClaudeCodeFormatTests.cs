@@ -54,6 +54,48 @@ public sealed class ClaudeCodeFormatTests
         Assert.Equal(new DictationScreen("", NoSpeech: true), Screen("voice-nospeech.txt").Dictation);
     }
 
+    /// <summary>Écrans relevés sur Claude Code 2.1.346 : aide des menus en minuscules, trait "▔", confirmation du retour en arrière réécrite.</summary>
+    [Fact]
+    public void Terminal_screens_of_2_1_346_are_read()
+    {
+        static TerminalScreen Recent(string name) => Screen(Path.Combine("2.1.346", name));
+
+        var trust = Recent("menu-trust.txt").Choices!;
+        Assert.Equal(["No, exit", "Yes, I trust this folder"], trust.OptionList);
+        Assert.Equal(0, trust.Focused);
+
+        var model = Recent("menu-model.txt").Choices!;
+        Assert.Equal(5, model.OptionList.Count);
+        Assert.StartsWith("Sonnet 5.5 ✔", model.OptionList[model.Focused]);
+        Assert.StartsWith("Select model\n", model.Text);
+
+        Assert.True(Recent("menu-mcp.txt").Menu);
+
+        // Tour en cours : "esc to interrupt" dans la barre du bas n'est pas l'aide d'un menu.
+        var working = Recent("working.txt");
+        Assert.True(working.InputBox);
+        Assert.False(working.Menu);
+
+        var question = Recent("question.txt").Choices!;
+        Assert.Equal(["Rouge", "Bleu", "Type something else"], question.OptionList);
+        Assert.Equal(["Submit answers", "Cancel"], Recent("question-review.txt").Choices!.OptionList);
+
+        var list = Recent("rewind-list.txt").Rewind!;
+        Assert.Equal((false, false, "(current)"), (list.Confirm, list.Empty, list.Focused));
+        Assert.True(Recent("rewind-empty.txt").Rewind!.Empty);
+
+        var confirmation = Recent("rewind-confirm.txt").Rewind!;
+        Assert.True(confirmation.Confirm);
+        Assert.Equal([ClaudeCodeFormat.Rewind.ConversationOption, "Summarize from here", "Summarize up to here", "Never mind"], confirmation.OptionList);
+        Assert.Equal(0, confirmation.FocusedOption);
+
+        var withCode = Recent("rewind-confirm-code.txt").Rewind!;
+        Assert.True(withCode.Confirm);
+        Assert.Equal([ClaudeCodeFormat.Rewind.BothOption, ClaudeCodeFormat.Rewind.ConversationOption, ClaudeCodeFormat.Rewind.CodeOption],
+            withCode.OptionList.Take(3));
+        Assert.Equal(0, withCode.FocusedOption);
+    }
+
     [Fact]
     public void Command_outputs_are_read()
     {

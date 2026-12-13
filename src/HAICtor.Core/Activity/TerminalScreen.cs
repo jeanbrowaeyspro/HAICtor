@@ -96,14 +96,16 @@ public sealed partial record TerminalScreen(string? Suggestion = null, bool Inpu
     private static bool ShowsMenu(IReadOnlyList<ScreenRow> rows) =>
         EndsWithMenuHelp(rows) || (rows.Any(row => row.Text.Trim() == Screen.ReviewTitle) && rows.Any(row => MenuChoice().IsMatch(row.Text)));
 
-    /// <summary>La dernière ligne non vide est l'aide d'un menu ("... Esc to cancel").</summary>
+    /// <summary>La dernière ligne non vide est l'aide d'un menu ("... esc to cancel"), et non celle d'un tour en cours.</summary>
     internal static bool EndsWithMenuHelp(IReadOnlyList<ScreenRow> rows) =>
-        rows.LastOrDefault(row => row.Text.Trim().Length > 0).Text?.Contains(Screen.MenuHelp, StringComparison.Ordinal) == true;
+        rows.LastOrDefault(row => row.Text.Trim().Length > 0).Text is { } help
+        && help.Contains(Screen.MenuHelp, StringComparison.OrdinalIgnoreCase)
+        && !help.Contains(Screen.WorkingHelp, StringComparison.OrdinalIgnoreCase);
 
     [GeneratedRegex("^" + Screen.Pointer + @"\s*\d+\.\s")]
     private static partial Regex MenuChoice();
 
-    internal static bool IsRule(ScreenRow row) => row.Text.TrimStart().StartsWith(Screen.Rule);
+    internal static bool IsRule(ScreenRow row) => row.Text.TrimStart() is { Length: > 0 } text && text[0] is Screen.Rule or Screen.MenuRule;
 
     /// <summary>
     /// Texte atténué d'une saisie vide (rien de tapé avant), sur une ou plusieurs lignes jusqu'au trait du bas,

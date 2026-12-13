@@ -6,7 +6,7 @@ namespace HAICtor.Core.Activity;
 /// <summary>
 /// Écran du retour en arrière de Claude Code (/rewind, Échap Échap) : liste des messages de l'utilisateur, ou
 /// confirmation du message choisi avec ses options (restaurer la conversation, le code, les deux...). La ligne choisie
-/// commence par le pointeur "❯". Lignes comparées par valeur : deux écrans égaux n'en font qu'un.
+/// commence par le pointeur "❯". Seules les lignes sous le dernier trait sont lues. Lignes comparées par valeur : deux écrans égaux n'en font qu'un.
 /// </summary>
 /// <param name="Confirm">Écran de confirmation (options numérotées), et non liste des messages.</param>
 /// <param name="Empty">Rien à quoi revenir ("Nothing to rewind to yet.").</param>
@@ -21,8 +21,12 @@ public sealed partial record RewindMenu(bool Confirm, bool Empty, string? Focuse
     /// <summary>Écran du retour en arrière parmi les lignes visibles du terminal, ou null.</summary>
     public static RewindMenu? Read(IReadOnlyList<ScreenRow> rows)
     {
-        var lines = rows.Select(row => row.Text.Trim()).Where(text => text.Length > 0).ToList();
-        var confirm = lines.Any(line => line.Contains(Rewind.ConfirmText, StringComparison.Ordinal));
+        // Sous le dernier trait : le menu s'affiche sous la conversation, dont les messages commencent aussi par le pointeur.
+        var top = rows.Count - 1;
+        while (top >= 0 && !TerminalScreen.IsRule(rows[top]))
+            top--;
+        var lines = rows.Skip(top + 1).Select(row => row.Text.Trim()).Where(text => text.Length > 0).ToList();
+        var confirm = lines.Any(line => Rewind.ConfirmTexts.Any(text => line.Contains(text, StringComparison.Ordinal)));
         var empty = lines.Any(line => line.Contains(Rewind.EmptyText, StringComparison.Ordinal));
         if (!confirm && !empty && !lines.Any(line => line == Rewind.Title || line.Contains(Rewind.Subtitle, StringComparison.Ordinal)))
             return null;

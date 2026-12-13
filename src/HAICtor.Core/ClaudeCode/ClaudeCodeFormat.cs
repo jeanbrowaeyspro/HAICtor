@@ -24,8 +24,17 @@ public static class ClaudeCodeFormat
         /// <summary>Trait qui encadre la saisie et sépare les blocs d'un menu.</summary>
         public const char Rule = '─';
 
-        /// <summary>Aide en dernière ligne d'un menu ("Enter to confirm · Esc to cancel"...).</summary>
-        public const string MenuHelp = "Esc to ";
+        /// <summary>Trait au-dessus d'un menu ouvert par une commande (/model, /rewind, /mcp...) depuis Claude Code 2.1.346.</summary>
+        public const char MenuRule = '▔';
+
+        /// <summary>
+        /// Aide en dernière ligne d'un menu ("enter to confirm · esc to cancel", "Enter to confirm · Esc to cancel"
+        /// avant Claude Code 2.1.345), cherchée sans tenir compte de la casse.
+        /// </summary>
+        public const string MenuHelp = "esc to ";
+
+        /// <summary>Aide de la barre du bas pendant un tour, qui n'est pas celle d'un menu.</summary>
+        public const string WorkingHelp = "esc to interrupt";
 
         /// <summary>
         /// Débuts des textes d'aide écrits en atténué dans la saisie vide : exemples du premier lancement (Try "..."),
@@ -63,8 +72,11 @@ public static class ClaudeCodeFormat
         /// <summary>Sous-titre de la liste ("Restore the code and/or conversation to the point before…").</summary>
         public const string Subtitle = "to the point before";
 
-        /// <summary>Début de la confirmation ("Confirm you want to restore the conversation to the point before...").</summary>
-        public const string ConfirmText = "Confirm you want to restore";
+        /// <summary>
+        /// Textes de la confirmation : "Restore to the point before you sent this message:", "Confirm you want to
+        /// restore to the point before..." avant Claude Code 2.1.346.
+        /// </summary>
+        public static readonly IReadOnlyList<string> ConfirmTexts = ["Restore to the point before you sent", "Confirm you want to restore"];
 
         /// <summary>Rien à quoi revenir.</summary>
         public const string EmptyText = "Nothing to rewind to yet.";

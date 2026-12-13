@@ -1,0 +1,44 @@
+
+ ▐▛███▛█   Claude Code v2.1.346
+▝▜██████▀  Sonnet 5.5 with low effort · Claude Max
+ ▝▝   ▝▝   C:\Projets\Exemple
+
+
+❯ Utilise tout de suite l'outil AskUserQuestion avec deux questions : "Couleur ?" (choix Rouge, Bleu) et "Taille ?" (choix Petit,
+  Grand). Rien d'autre.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask  Couleur ✔   Taille ✔   Submit
+
+  Couleur:  Rouge
+  Taille:   Petit
+
+  ❯ 1. Submit answers
+    2. Cancel
+
+  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel

@@ -1,0 +1,45 @@
+
+ ▐▛███▛█   Claude Code v2.1.346
+▝▜██████▀  Sonnet 5.5 with low effort · Claude Max
+ ▝▝   ▝▝   C:\Projets\Exemple
+
+
+❯ Utilise tout de suite l'outil AskUserQuestion avec deux questions : "Couleur ?" (choix Rouge, Bleu) et "Taille ?" (choix Petit,
+  Grand). Rien d'autre.
+
+● Answered Claude's questions:
+  ⎿  · Couleur ? → Rouge
+     · Taille ? → Petit
+
+● Rouge, Petit.
+
+✻ Cogitated for 2s · done 16:41
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Rewind
+
+  Restore to the point before you sent this message:
+
+  │ Utilise tout de suite l'outil AskUserQuestion avec deux questions : "Couleur ?" (choix Rouge, Bleu) et "Taille ?" (choix
+  │ Petit, Grand). Rien d'autre.
+  │ (34s ago)
+
+  The conversation goes back to before this message.
+  The code will be unchanged.
+
+  ❯ 1. Restore conversation
+    2. Summarize from here
+    3. Summarize up to here
+    4. Never mind
+
+  enter to confirm · esc to go back
