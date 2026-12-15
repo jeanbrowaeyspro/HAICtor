@@ -14,16 +14,17 @@ public enum StatsPeriod
 
 /// <summary>
 /// Famille de modèles, une couleur fixe chacune (la couleur suit le modèle, jamais son rang) : Opus, Sonnet, Haiku,
-/// Fable, Mythos, puis tous les autres ensemble.
+/// Fable, Mythos, les modèles de Mistral Vibe, puis tous les autres ensemble.
 /// </summary>
 public static class ModelFamily
 {
-    public static readonly IReadOnlyList<string> All = ["Opus", "Sonnet", "Haiku", "Fable", "Mythos", ""];
+    public static readonly IReadOnlyList<string> All =
+        ["Opus", "Sonnet", "Haiku", "Fable", "Mythos", "Mistral Large", "Mistral Medium", "GLM", "DeepSeek", ""];
 
     /// <summary>Indice de la famille du modèle dans <see cref="All"/>, le dernier pour un modèle inconnu.</summary>
     public static int Of(string model)
     {
-        var name = ModelPricing.Find(model)?.DisplayName.Split(' ')[0];
+        var name = ModelPricing.Find(model)?.FamilyName;
         var index = name is null ? -1 : All.ToList().IndexOf(name);
         return index < 0 ? All.Count - 1 : index;
     }

@@ -2,8 +2,11 @@ namespace HAICtor.Core.Stats;
 
 /// <summary>Tarif de l'API d'un modèle, en dollars par million de tokens.</summary>
 /// <param name="CacheRead">Lecture du cache. Écriture : 1,25 fois l'entrée (5 min) ou 2 fois (1 h).</param>
-public sealed record ModelPrice(string DisplayName, double Input, double Output, double CacheRead)
+/// <param name="Family">Famille du graphique des statistiques, par défaut le premier mot du nom ("Opus").</param>
+public sealed record ModelPrice(string DisplayName, double Input, double Output, double CacheRead, string? Family = null)
 {
+    public string FamilyName => Family ?? DisplayName.Split(' ')[0];
+
     public const double CacheWrite5mFactor = 1.25;
     public const double CacheWrite1hFactor = 2;
     public const double FastFactor = 2;
@@ -48,7 +51,16 @@ public static class ModelPricing
         ("claude-sonnet-4-6", new("Sonnet 4.6", 3, 15, 0.30)),
         ("claude-haiku-5-5", new("Haiku 5.5", 0.10, 0.50, 0.01)),
         ("claude-haiku-4-5", new("Haiku 4.5", 1, 5, 0.10)),
+        // Modèles de Mistral Vibe : identifiants et alias du catalogue de Vibe, tarifs de docs.mistral.ai/inference/pricing.
+        .. Same(new("Mistral Large 4", 0.70, 2.10, 0.07, "Mistral Large"), "mistral-large-4-0", "mistral-large-4"),
+        .. Same(new("Mistral Medium 3.5", 1.50, 7.50, 0.15, "Mistral Medium"),
+            "mistral-medium-latest", "mistral-medium-3-5", "mistral-medium-3.5", "mistral-medium", "mistral-vibe-cli-latest"),
+        .. Same(new("GLM 5.3", 1.40, 4.40, 0.14), "zai-glm-5-3", "glm-5-3", "zai-glm-5", "zai-glm-latest"),
+        .. Same(new("GLM 5.3 Flash", 0.15, 0.50, 0.03, "GLM"), "zai-glm-5-3-flash", "zai-glm-5-3-flash-vibe-free"),
+        .. Same(new("DeepSeek V4.1 Flash", 0.30, 1.20, 0.007), "deepseek-v4-1-flash-1017", "deepseek-v4-1-flash"),
     ];
+
+    private static IEnumerable<(string, ModelPrice)> Same(ModelPrice price, params string[] ids) => ids.Select(id => (id, price));
 
     /// <summary>Tarif du modèle, null s'il est inconnu.</summary>
     public static ModelPrice? Find(string? model) =>

@@ -107,8 +107,8 @@ public sealed class ThemeManager : IDisposable
         Set(resources, "HaictorPermissionBorderBrush", dark ? "#F2A33A" : "#C46A00");
         // Séries des graphiques des statistiques (familles de modèles), dans un ordre fixe validé pour les daltoniens.
         string[] series = dark
-            ? ["#3987E5", "#D95926", "#199E70", "#C98500", "#D55181", "#0CA30C"]
-            : ["#2A78D6", "#EB6834", "#1BAF7A", "#EDA100", "#E87BA4", "#008300"];
+            ? ["#3987E5", "#D95926", "#199E70", "#C98500", "#D55181", "#9B6BE0", "#C9A8F5", "#26B3C2", "#B08560", "#0CA30C"]
+            : ["#2A78D6", "#EB6834", "#1BAF7A", "#EDA100", "#E87BA4", "#7A45C9", "#AE86E8", "#0E8FA0", "#8A6244", "#008300"];
         for (var i = 0; i < series.Length; i++)
             Set(resources, $"HaictorSeries{i + 1}Brush", series[i]);
         Set(resources, "HaictorChartGridBrush", dark ? "#383835" : "#E6E6E3");

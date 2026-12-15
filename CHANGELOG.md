@@ -4,6 +4,11 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 (livraison). Le workflow de publication refuse une étiquette sans rubrique et en reprend le texte comme notes de la
 Release.
 
+## [2.5.3] - 2026-12-15
+
+- Statistiques : modèles de Mistral Vibe détaillés (Mistral Large, Mistral Medium, GLM, DeepSeek) au lieu de "Autres
+  modèles", avec leurs tarifs de l'API Mistral (coût et jetons équivalents, historique compris).
+
 ## [2.5.2] - 2026-12-15
 
 - Détail de la mémoire : famille "Vibe hors HAICtor" (Vibe lancé ailleurs), sous-processus comptés avec Claude et Vibe hors HAICtor, zoom renommé "Zoom sur HAICtor, Claude et Vibe".
