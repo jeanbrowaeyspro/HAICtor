@@ -65,6 +65,8 @@ public partial class MainWindow : Window
             SummarySuggestion = () => settings.SummarySuggestion,
             SleepAfter = settings.GetSleepAfter,
             SleepSkipsRemoteControl = () => settings.SleepSkipsRemoteControl,
+            SleepAboveMemory = settings.GetSleepAboveMemory,
+            UsedMemory = () => _ram?.History.Latest?.HaictorGroupBytes ?? 0,
             DictationLanguage = () => settings.DictationLanguage,
             DictationAccounts = new Core.Accounts.DictationAccounts(Accounts.AccountsDialog.CreateClaudeAuth),
         };

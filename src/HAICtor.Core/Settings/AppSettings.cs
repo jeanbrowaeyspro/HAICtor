@@ -140,8 +140,18 @@ public sealed class AppSettings
     /// </summary>
     public bool SleepSkipsRemoteControl { get; set; }
 
+    /// <summary>
+    /// Mémoire (Mo) de HAICtor et de ses sessions (Claude Code, Mistral) au-dessus de laquelle les sessions inactives
+    /// sont mises en veille, les plus anciennes d'abord, jusqu'à repasser dessous ; 0 pour les mettre en veille quelle
+    /// que soit la mémoire.
+    /// </summary>
+    public int SleepAboveMemoryMegabytes { get; set; } = 2048;
+
     /// <summary>Délai de mise en veille des sessions inactives, null pour jamais.</summary>
     public TimeSpan? GetSleepAfter() => SleepIdleSessionsAfterMinutes > 0 ? TimeSpan.FromMinutes(SleepIdleSessionsAfterMinutes) : null;
+
+    /// <summary>Seuil de mémoire (octets) de la mise en veille, null pour aucun seuil.</summary>
+    public long? GetSleepAboveMemory() => SleepAboveMemoryMegabytes > 0 ? SleepAboveMemoryMegabytes * 1048576L : null;
 
     /// <summary>Inscrire les sessions de HAICtor dans l'onglet Code de l'application Claude, pour les y ouvrir.</summary>
     public bool RegisterSessionsInClaudeApp { get; set; } = true;

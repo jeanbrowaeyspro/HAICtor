@@ -919,6 +919,8 @@ public static class FrenchCatalog
         ["Remind a wait after (min)"] = "Relancer une attente après (min)",
         ["Put an idle session to sleep after"] = "Mettre en veille une session inactive après",
         ["min (0 = never)"] = "min (0 = jamais)",
+        ["Only the oldest ones, while HAICtor and its sessions use more than"] = "Seulement les plus anciennes, tant que HAICtor et ses sessions utilisent plus de",
+        ["MB (0 = always)"] = "Mo (0 = toujours)",
         ["Never put a session in Remote Control to sleep"] = "Ne jamais mettre en veille une session en Remote Control",
         ["{0} Waiting for {1}."] = "{0} En attente depuis {1}.",
         ["working for {0}"] = "travaille depuis {0}",

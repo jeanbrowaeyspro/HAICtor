@@ -1198,6 +1198,12 @@ internal sealed partial class SessionManager : IDisposable
     /// <summary>Inactivité après laquelle une session non affichée est mise en veille, null pour jamais.</summary>
     internal Func<TimeSpan?> SleepAfter { get; init; } = () => null;
 
+    /// <summary>Mémoire (octets) au-dessus de laquelle la mise en veille agit, null pour toujours.</summary>
+    internal Func<long?> SleepAboveMemory { get; init; } = () => null;
+
+    /// <summary>Mémoire (octets) utilisée par HAICtor et ses sessions, comparée à <see cref="SleepAboveMemory"/>.</summary>
+    internal Func<long> UsedMemory { get; init; } = () => 0;
+
     /// <summary>Sessions en Remote Control jamais mises en veille : elles restent joignables à distance.</summary>
     internal Func<bool> SleepSkipsRemoteControl { get; init; } = () => false;
 
@@ -1215,16 +1221,24 @@ internal sealed partial class SessionManager : IDisposable
 
     /// <summary>
     /// Mise en veille (minuterie, toutes les minutes) : Claude Code est arrêté dans les sessions inactives depuis
-    /// <see cref="SleepAfter"/> pour rendre leur mémoire. Leur historique reste lisible et le premier message les
-    /// reprend (--resume).
+    /// <see cref="SleepAfter"/> pour rendre leur mémoire. Avec un seuil (<see cref="SleepAboveMemory"/>), seulement
+    /// tant que HAICtor et ses sessions le dépassent, les plus anciennement inactives d'abord. Leur historique reste
+    /// lisible et le premier message les reprend (--resume).
     /// </summary>
     internal void SleepIdleSessions()
     {
         if (SleepAfter() is not { } delay)
             return;
+        var limit = SleepAboveMemory();
+        var used = limit is null ? 0 : UsedMemory();
+        if (used <= limit)
+            return;
         var now = DateTimeOffset.Now;
-        foreach (var active in _active.Values.Where(active => CanSleep(active, now, delay)).ToList())
+        foreach (var active in _active.Values.Where(active => CanSleep(active, now, delay)).OrderBy(active => active.IdleSince).ToList())
         {
+            if (used <= limit)
+                break;
+            used -= active.MemoryBytes;
             Log.Info($"Session \"{active.Session.Name}\" mise en veille après {delay.TotalMinutes:0} min d'inactivité");
             var draft = active.Chat.DraftMessage;
             End(active);

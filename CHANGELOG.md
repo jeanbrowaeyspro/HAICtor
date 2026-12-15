@@ -4,6 +4,12 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 (livraison). Le workflow de publication refuse une étiquette sans rubrique et en reprend le texte comme notes de la
 Release.
 
+## [2.5.1] - 2026-12-15
+
+- Mise en veille des sessions inactives seulement quand HAICtor et ses sessions (Claude Code, Mistral) utilisent plus de
+  2 Go de mémoire (réglable), les plus anciennes d'abord, jusqu'à repasser sous le seuil : les sessions restent
+  joignables en Remote Control.
+
 ## [2.5.0] - 2026-12-13
 
 - Correction : au début d'une session, le modèle de l'autre fournisseur (Claude / Mistral) devait être choisi plusieurs fois, un seul choix suffit.

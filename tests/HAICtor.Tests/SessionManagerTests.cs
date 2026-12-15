@@ -41,7 +41,8 @@ public sealed class SessionManagerTests
         /// <param name="mover">Déplacement des historiques ; par défaut celui de HAICtor.</param>
         public Fixture(Func<SessionLaunchInfo, TerminalLaunchSpec> createSpec, FakeBackgroundClaude? claude = null,
             ExternalSessionDetector? external = null, AutoCompactSettings? autoCompact = null, TranscriptMover? mover = null,
-            TimeSpan? sleepAfter = null, Func<bool>? sleepSkipsRemoteControl = null)
+            TimeSpan? sleepAfter = null, Func<bool>? sleepSkipsRemoteControl = null, Func<long?>? sleepAboveMemory = null,
+            Func<long>? usedMemory = null)
         {
             Store = new WorkspaceStore(new AppPaths(_temp.Path));
             Project = Store.AddProject(null, "Scierie", _temp.Path);
@@ -67,6 +68,8 @@ public sealed class SessionManagerTests
                 Mover = mover ?? new TranscriptMover(),
                 SleepAfter = () => sleepAfter,
                 SleepSkipsRemoteControl = sleepSkipsRemoteControl ?? (() => false),
+                SleepAboveMemory = sleepAboveMemory ?? (() => null),
+                UsedMemory = usedMemory ?? (() => 0),
             };
         }
 
@@ -594,6 +597,35 @@ public sealed class SessionManagerTests
             AssertAllExited(processIds);
             fixture.Sidebar.SelectedNode = first;
             Assert.Equal("à finir", Assert.IsType<SessionView>(fixture.Host.Content).Chat.DraftMessage);
+        });
+    }
+
+    [Fact]
+    public void IdleSessions_UnderMemoryLimit_StayAwake_AboveIt_OldestSleepsFirst()
+    {
+        UiThread.Run(() =>
+        {
+            long used = 0;
+            using var fixture = new Fixture(_ => Command("ping -n 60 127.0.0.1"), sleepAfter: TimeSpan.Zero,
+                sleepAboveMemory: () => 1, usedMemory: () => used);
+            var first = fixture.NewSession();
+            PumpUntil(() => first.State == SessionState.Idle);
+            var second = fixture.NewSession();
+            PumpUntil(() => second.State == SessionState.Idle);
+            var third = fixture.NewSession();
+            PumpUntil(() => third.State == SessionState.Idle);
+
+            // Sous le seuil : aucune session arrêtée.
+            fixture.Manager.SleepIdleSessions();
+            Assert.NotNull(fixture.Manager.Find(first.Session));
+            Assert.NotNull(fixture.Manager.Find(second.Session));
+
+            // Au-dessus : la plus ancienne seulement, jusqu'à repasser sous le seuil.
+            used = 2;
+            fixture.Manager.SleepIdleSessions();
+            Assert.Null(fixture.Manager.Find(first.Session));
+            Assert.NotNull(fixture.Manager.Find(second.Session));
+            Assert.NotNull(fixture.Manager.Find(third.Session));
         });
     }
 

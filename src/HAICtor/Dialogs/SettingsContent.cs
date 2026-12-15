@@ -97,6 +97,12 @@ public sealed partial class SettingsContent
         sleepAfter.Children.Add(new TextBlock { Text = Localizer.Instance["Put an idle session to sleep after"], VerticalAlignment = VerticalAlignment.Center });
         sleepAfter.Children.Add(SleepAfterBox);
         sleepAfter.Children.Add(new TextBlock { Text = Localizer.Instance["min (0 = never)"], VerticalAlignment = VerticalAlignment.Center });
+        SleepAboveMemoryBox = ShortBox(Math.Max(0, settings.SleepAboveMemoryMegabytes).ToString(CultureInfo.InvariantCulture));
+        SleepAboveMemoryBox.Margin = new Thickness(8, 0, 4, 0);
+        var sleepAboveMemory = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(24, 8, 0, 0) };
+        sleepAboveMemory.Children.Add(new TextBlock { Text = Localizer.Instance["Only the oldest ones, while HAICtor and its sessions use more than"], VerticalAlignment = VerticalAlignment.Center });
+        sleepAboveMemory.Children.Add(SleepAboveMemoryBox);
+        sleepAboveMemory.Children.Add(new TextBlock { Text = Localizer.Instance["MB (0 = always)"], VerticalAlignment = VerticalAlignment.Center });
         SleepSkipsRemoteControlBox = Check("Never put a session in Remote Control to sleep", settings.SleepSkipsRemoteControl);
         SleepSkipsRemoteControlBox.Margin = new Thickness(24, 8, 0, 0);
         PrerequisitesButton = new Button
@@ -116,6 +122,7 @@ public sealed partial class SettingsContent
         Panel.Children.Add(ResumeMessageRow());
         Panel.Children.Add(autoCompact);
         Panel.Children.Add(sleepAfter);
+        Panel.Children.Add(sleepAboveMemory);
         Panel.Children.Add(SleepSkipsRemoteControlBox);
         Panel.Children.Add(RegisterSessionsInClaudeAppBox);
         Panel.Children.Add(WarnWhenClaudeCodeChangesBox);
@@ -386,6 +393,9 @@ public sealed partial class SettingsContent
     /// <summary>Inactivité (min) avant la mise en veille d'une session non affichée, 0 pour jamais.</summary>
     public TextBox SleepAfterBox { get; }
 
+    /// <summary>Mémoire (Mo) au-dessus de laquelle la mise en veille agit, 0 pour toujours.</summary>
+    public TextBox SleepAboveMemoryBox { get; }
+
     /// <summary>Sessions en Remote Control exclues de la mise en veille.</summary>
     public CheckBox SleepSkipsRemoteControlBox { get; }
 
@@ -487,6 +497,8 @@ public sealed partial class SettingsContent
             _settings.NotifyAgainAfterMinutes = Math.Max(0, reminder);
         if (int.TryParse(SleepAfterBox.Text.Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture, out var sleepAfter))
             _settings.SleepIdleSessionsAfterMinutes = Math.Max(0, sleepAfter);
+        if (int.TryParse(SleepAboveMemoryBox.Text.Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture, out var sleepAboveMemory))
+            _settings.SleepAboveMemoryMegabytes = Math.Max(0, sleepAboveMemory);
         _settings.SleepSkipsRemoteControl = SleepSkipsRemoteControlBox.IsChecked == true;
         _settings.ShowThinking = ShowThinkingBox.IsChecked == true;
         ChatDisplay.Instance.ShowThinking = _settings.ShowThinking;
