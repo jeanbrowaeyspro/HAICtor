@@ -122,6 +122,8 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
 
     public long MemoryBytes => (_vibe?.MemoryBytes ?? 0) + Shell.MemoryBytes + Console.MemoryBytes;
 
+    public IReadOnlyList<int> ProcessIds => [.. _vibe?.ProcessIds ?? [], .. Shell.ProcessIds, .. Console.ProcessIds];
+
     /// <summary>État pour la barre latérale : autorisation en attente, tour en cours, sinon au repos.</summary>
     public SessionState State => Agent.Permissions.Count > 0 ? SessionState.WaitingForInput
         : Agent.IsRunning ? SessionState.Running

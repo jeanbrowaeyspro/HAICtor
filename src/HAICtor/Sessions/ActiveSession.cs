@@ -226,6 +226,9 @@ internal sealed class ActiveSession : IRunningSession, ISessionConsole, IPermiss
     /// <summary>Mémoire vive utilisée par tous les processus de la session, terminal de commandes compris.</summary>
     public long MemoryBytes => Connection.GetMemoryUsage().WorkingSetBytes + Shell.MemoryBytes;
 
+    /// <summary>Identifiants de tous les processus de la session, terminal de commandes compris.</summary>
+    public IReadOnlyList<int> ProcessIds => [.. Connection.Job.GetProcessIds(), .. Shell.ProcessIds];
+
     /// <summary>Vide la mémoire physique de tous les processus de la session, terminal de commandes compris.</summary>
     public int TrimMemory() => Connection.TrimMemory() + Shell.TrimMemory();
 

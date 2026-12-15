@@ -70,6 +70,9 @@ internal sealed class CommandShell : IDisposable
     /// <summary>Mémoire vive utilisée par les processus du shell.</summary>
     public long MemoryBytes => _connection?.GetMemoryUsage().WorkingSetBytes ?? 0;
 
+    /// <summary>Identifiants des processus du shell.</summary>
+    public IReadOnlyList<int> ProcessIds => _connection?.Job.GetProcessIds() ?? [];
+
     /// <summary>Vide la mémoire physique des processus du shell.</summary>
     public int TrimMemory() => _connection?.TrimMemory() ?? 0;
 

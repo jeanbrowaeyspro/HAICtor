@@ -31,4 +31,7 @@ internal interface IRunningSession : IDisposable
 
     /// <summary>Mémoire vive de tous les processus de la session, terminal de commandes compris.</summary>
     long MemoryBytes { get; }
+
+    /// <summary>Identifiants de tous les processus de la session, terminal de commandes compris.</summary>
+    IReadOnlyList<int> ProcessIds { get; }
 }

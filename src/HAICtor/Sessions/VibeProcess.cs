@@ -54,6 +54,9 @@ internal sealed class VibeProcess : IDisposable
 
     public long MemoryBytes => _job.IsDisposed ? 0 : _job.GetMemoryUsage().WorkingSetBytes;
 
+    /// <summary>Identifiants des processus de vibe-acp.</summary>
+    public IReadOnlyList<int> ProcessIds => _job.GetProcessIds();
+
     /// <summary>
     /// vibe-acp lancé le temps de <paramref name="action"/> (client initialisé), dans le dossier de données de HAICtor,
     /// puis arrêté.

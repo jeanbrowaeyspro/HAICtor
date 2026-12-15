@@ -6,8 +6,8 @@ using HAICtor.Core.ViewModels;
 namespace HAICtor.Sessions;
 
 /// <summary>
-/// Mémoire vive affichée à droite de la barre d'état (toutes les 3 s) : total de HAICtor et de tous les processus de
-/// Claude Code et de Claude, et part de la session affichée.
+/// Mémoire vive affichée à droite de la barre d'état (toutes les 3 s) : total de HAICtor, de ses sessions Claude et
+/// Mistral et de tous les processus de Claude, et part de la session affichée.
 /// </summary>
 internal sealed class RamMonitor : IDisposable
 {
@@ -52,14 +52,14 @@ internal sealed class RamMonitor : IDisposable
         List<RamRow> rows = [];
         long? shownBytes = null;
         HashSet<int> excluded = [];
-        foreach (var active in _sessions.Active.ToList())
+        foreach (var running in _sessions.Running)
         {
-            var bytes = active.MemoryBytes;
-            if (active == shown)
+            var bytes = running.MemoryBytes;
+            if (running == shown)
                 shownBytes = bytes;
-            var ids = active.Connection.Job.GetProcessIds();
+            var ids = running.ProcessIds;
             excluded.UnionWith(ids);
-            rows.Add(new RamRow(RamKind.Session, active.Session.Name, ids.Count, bytes, active == shown));
+            rows.Add(new RamRow(RamKind.Session, running.Session.Name, ids.Count, bytes, running == shown));
         }
 
         using var self = Process.GetCurrentProcess();
