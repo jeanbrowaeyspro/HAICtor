@@ -42,9 +42,14 @@ internal sealed class RamMonitor : IDisposable
         History.Add(report);
     }
 
+    /// <summary>Programmes suivis hors de HAICtor : nom du processus et famille.</summary>
+    private static readonly (string Name, RamKind Kind)[] OutsidePrograms =
+        [("claude", RamKind.Claude), ("vibe", RamKind.Vibe), ("vibe-acp", RamKind.Vibe)];
+
     /// <summary>
     /// Relevé détaillé : sessions de HAICtor (terminaux compris), HAICtor lui-même avec ses sous-processus, puis chaque
-    /// processus claude qui n'en fait pas partie (application Claude, sessions lancées ailleurs).
+    /// processus claude ou vibe qui n'en fait pas partie (application Claude, sessions lancées ailleurs), avec ses
+    /// sous-processus (Python lancé par vibe.exe, serveurs MCP).
     /// </summary>
     public RamReport Snapshot()
     {
@@ -62,30 +67,23 @@ internal sealed class RamMonitor : IDisposable
             rows.Add(new RamRow(RamKind.Session, running.Session.Name, ids.Count, bytes, running == shown));
         }
 
+        var children = ChildrenMap();
         using var self = Process.GetCurrentProcess();
         excluded.Add(self.Id);
-        var haictor = Read(self);
-        var haictorCount = 1;
-        foreach (var id in Descendants(self.Id))
-        {
-            if (!excluded.Add(id))
-                continue;
-            if (ReadById(id) is { } bytes)
-            {
-                haictor += bytes;
-                haictorCount++;
-            }
-        }
+        var (haictor, haictorCount) = AddTree(Read(self), self.Id, children, excluded);
         rows.Add(new RamRow(RamKind.Haictor, "HAICtor", haictorCount, haictor, false));
 
-        foreach (var process in Process.GetProcessesByName("claude"))
-        {
-            using (process)
+        foreach (var (name, kind) in OutsidePrograms)
+            foreach (var process in Process.GetProcessesByName(name))
             {
-                if (excluded.Add(process.Id))
-                    rows.Add(new RamRow(RamKind.Claude, $"{Description(process)} ({process.Id})", 1, Read(process), false));
+                using (process)
+                {
+                    if (!excluded.Add(process.Id))
+                        continue;
+                    var (bytes, count) = AddTree(Read(process), process.Id, children, excluded);
+                    rows.Add(new RamRow(kind, $"{Description(process, name)} ({process.Id})", count, bytes, false));
+                }
             }
-        }
         var (pcTotal, pcUsed) = PhysicalMemory();
         return new RamReport(DateTime.Now, rows.OrderByDescending(row => row.Bytes).ToList(), shownBytes, pcTotal, pcUsed);
     }
@@ -113,26 +111,46 @@ internal sealed class RamMonitor : IDisposable
         }
     }
 
-    /// <summary>Nom affiché par le Gestionnaire des tâches ("Claude", "Claude Code"), "claude" à défaut.</summary>
-    private static string Description(Process process)
+    /// <summary>Nom affiché par le Gestionnaire des tâches ("Claude", "Claude Code"), nom du processus à défaut.</summary>
+    private static string Description(Process process, string fallback)
     {
         try
         {
-            return process.MainModule?.FileVersionInfo.FileDescription is { Length: > 0 } text ? text : "claude";
+            return process.MainModule?.FileVersionInfo.FileDescription is { Length: > 0 } text ? text : fallback;
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
         {
-            return "claude";
+            return fallback;
         }
     }
 
-    /// <summary>Identifiants de tous les descendants d'un processus (instantané des processus Windows).</summary>
-    private static List<int> Descendants(int root)
+    /// <summary>
+    /// Mémoire d'un processus (<paramref name="bytes"/>) et de ses descendants pas encore comptés, qui sont alors
+    /// marqués comptés ; rend la mémoire et le nombre de processus.
+    /// </summary>
+    private static (long Bytes, int Count) AddTree(long bytes, int root, Dictionary<int, List<int>> children, HashSet<int> counted)
+    {
+        var count = 1;
+        foreach (var id in Descendants(root, children))
+        {
+            if (!counted.Add(id))
+                continue;
+            if (ReadById(id) is { } more)
+            {
+                bytes += more;
+                count++;
+            }
+        }
+        return (bytes, count);
+    }
+
+    /// <summary>Enfants de chaque processus (instantané des processus Windows).</summary>
+    private static Dictionary<int, List<int>> ChildrenMap()
     {
         Dictionary<int, List<int>> children = [];
         var snapshot = CreateToolhelp32Snapshot(Th32csSnapProcess, 0);
         if (snapshot == InvalidHandle)
-            return [];
+            return children;
         try
         {
             var entry = new ProcessEntry32 { Size = (uint)Marshal.SizeOf<ProcessEntry32>() };
@@ -147,7 +165,12 @@ internal sealed class RamMonitor : IDisposable
         {
             CloseHandle(snapshot);
         }
+        return children;
+    }
 
+    /// <summary>Identifiants de tous les descendants d'un processus.</summary>
+    private static List<int> Descendants(int root, Dictionary<int, List<int>> children)
+    {
         List<int> result = [];
         Queue<int> pending = new([root]);
         while (pending.Count > 0)
@@ -226,7 +249,7 @@ internal sealed class RamMonitor : IDisposable
 }
 
 /// <summary>Famille d'une ligne du relevé de mémoire.</summary>
-public enum RamKind { Haictor, Session, Claude }
+public enum RamKind { Haictor, Session, Claude, Vibe }
 
 /// <summary>Une ligne du relevé : sa famille, son nom, le nombre de processus et la mémoire (octets).</summary>
 public sealed record RamRow(RamKind Kind, string Name, int Processes, long Bytes, bool IsShown);
@@ -237,18 +260,22 @@ public sealed record RamRow(RamKind Kind, string Name, int Processes, long Bytes
 /// </summary>
 public sealed record RamReport(DateTime Time, IReadOnlyList<RamRow> Rows, long? ShownBytes, long PcTotalBytes, long PcUsedBytes)
 {
-    /// <summary>HAICtor et tous les processus de Claude Code et de Claude.</summary>
+    /// <summary>Familles suivies hors de HAICtor, dans l'ordre du graphique, avec leur libellé (clé de traduction).</summary>
+    public static readonly (RamKind Kind, string Label)[] OutsideFamilies =
+        [(RamKind.Claude, "Claude outside HAICtor"), (RamKind.Vibe, "Vibe outside HAICtor")];
+
+    /// <summary>HAICtor, ses sessions et tous les processus de Claude et de Vibe.</summary>
     public long TotalBytes => Rows.Sum(row => row.Bytes);
 
     /// <summary>HAICtor et ses sessions, vus comme un tout.</summary>
-    public IEnumerable<RamRow> HaictorRows => Rows.Where(row => row.Kind != RamKind.Claude);
-
-    /// <summary>Processus claude lancés hors de HAICtor.</summary>
-    public IEnumerable<RamRow> ClaudeRows => Rows.Where(row => row.Kind == RamKind.Claude);
+    public IEnumerable<RamRow> HaictorRows => Rows.Where(row => row.Kind is RamKind.Haictor or RamKind.Session);
 
     public long HaictorGroupBytes => HaictorRows.Sum(row => row.Bytes);
 
-    public long ClaudeBytes => ClaudeRows.Sum(row => row.Bytes);
+    /// <summary>Processus d'une famille lancés hors de HAICtor.</summary>
+    public IEnumerable<RamRow> RowsOf(RamKind kind) => Rows.Where(row => row.Kind == kind);
+
+    public long BytesOf(RamKind kind) => RowsOf(kind).Sum(row => row.Bytes);
 
     /// <summary>Reste de la mémoire utilisée du PC (jamais négatif : working sets et mémoire utilisée ne se mesurent pas pareil).</summary>
     public long OthersBytes => Math.Max(0, PcUsedBytes - TotalBytes);

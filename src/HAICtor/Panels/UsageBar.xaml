@@ -57,8 +57,11 @@
                 <ContentControl x:Name="FiveHourGauge" Content="{Binding FiveHour}" ContentTemplate="{StaticResource GaugeTemplate}" Focusable="False" />
                 <ContentControl x:Name="SevenDayGauge" Content="{Binding SevenDay}" ContentTemplate="{StaticResource GaugeTemplate}" Focusable="False" />
             </StackPanel>
-            <!-- Forfait Mistral Vibe : lu par la commande /usage à la fin d'un tour d'une session Mistral. -->
-            <ContentControl x:Name="MistralPlanGauge" Content="{Binding MistralPlan}" ContentTemplate="{StaticResource GaugeTemplate}" Focusable="False" />
+            <!-- Forfait Mistral Vibe : lu par la commande /usage (démarrage, quart d'heure, fin d'un tour Mistral). Hors du
+                 panneau des jauges de Claude pour ne pas prendre son info-bulle, mais ouvre aussi les Statistiques. -->
+            <Border Background="Transparent" Cursor="Hand" MouseLeftButtonUp="OnGaugesClick">
+                <ContentControl x:Name="MistralPlanGauge" Content="{Binding MistralPlan}" ContentTemplate="{StaticResource GaugeTemplate}" Focusable="False" />
+            </Border>
         </DockPanel>
     </Border>
 </UserControl>

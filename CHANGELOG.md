@@ -4,6 +4,11 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 (livraison). Le workflow de publication refuse une étiquette sans rubrique et en reprend le texte comme notes de la
 Release.
 
+## [2.5.2] - 2026-12-15
+
+- Détail de la mémoire : famille "Vibe hors HAICtor" (Vibe lancé ailleurs), sous-processus comptés avec Claude et Vibe hors HAICtor, zoom renommé "Zoom sur HAICtor, Claude et Vibe".
+- Un clic sur la jauge du forfait Vibe ouvre les Statistiques, comme les jauges de Claude.
+
 ## [2.5.1] - 2026-12-15
 
 - Mise en veille des sessions inactives seulement quand HAICtor et ses sessions (Claude Code, Mistral) utilisent plus de

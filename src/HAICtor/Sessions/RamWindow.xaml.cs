@@ -49,7 +49,6 @@ public sealed record RamLegendItem(string Name, string Value, Brush Brush);
 public partial class RamWindow : Window
 {
     private const string HaictorGroup = "haictor";
-    private const string ClaudeGroup = "claude";
 
     private readonly RamHistory _history;
     private readonly HashSet<string> _expanded = [];
@@ -98,11 +97,11 @@ public partial class RamWindow : Window
         List<(string Name, string Key, long Bytes)> families =
         [
             (localizer["HAICtor and its sessions"], RamChart.SeriesKeys[0], report.HaictorGroupBytes),
-            (localizer["Claude outside HAICtor"], RamChart.SeriesKeys[1], report.ClaudeBytes),
+            .. RamReport.OutsideFamilies.Select((family, i) => (localizer[family.Label], RamChart.OutsideKey(i), report.BytesOf(family.Kind))),
         ];
         if (known)
         {
-            families.Add((localizer["Other programs"], RamChart.SeriesKeys[2], report.OthersBytes));
+            families.Add((localizer["Other programs"], RamChart.SeriesKeys[^1], report.OthersBytes));
             families.Add((localizer["Free"], "HaictorChartGridBrush", report.PcFreeBytes));
         }
         ShareBar.Visibility = known ? Visibility.Visible : Visibility.Collapsed;
@@ -117,18 +116,21 @@ public partial class RamWindow : Window
         Groups.ItemsSource = GroupLines(report);
     }
 
-    /// <summary>Groupes du tableau : HAICtor et ses sessions (application puis sessions), Claude hors de HAICtor s'il y en a.</summary>
+    /// <summary>
+    /// Groupes du tableau : HAICtor et ses sessions (application puis sessions), puis chaque famille hors de HAICtor
+    /// (Claude, Vibe) s'il y en a.
+    /// </summary>
     private List<RamLine> GroupLines(RamReport report)
     {
         var localizer = Localizer.Instance;
-        var scale = (double)Math.Max(1, Math.Max(report.HaictorGroupBytes, report.ClaudeBytes));
+        var scale = (double)Math.Max(1, RamReport.OutsideFamilies.Select(family => report.BytesOf(family.Kind)).Append(report.HaictorGroupBytes).Max());
         List<RamLine> groups = [];
 
-        void AddGroup(string key, string name, int seriesIndex, IReadOnlyList<RamRow> rows)
+        void AddGroup(string key, string name, string brushKey, IReadOnlyList<RamRow> rows)
         {
             if (rows.Count == 0)
                 return;
-            var brush = BrushOf(RamChart.SeriesKeys[seriesIndex]);
+            var brush = BrushOf(brushKey);
             var children = rows
                 .Select(row => new RamLine(row.Kind == RamKind.Haictor ? localizer["HAICtor application"] : row.Name,
                     row.Processes, row.Bytes, brush, row.Bytes / scale, row.IsShown))
@@ -138,8 +140,12 @@ public partial class RamWindow : Window
                 _expanded.Contains(key), expanded => { if (expanded) _expanded.Add(key); else _expanded.Remove(key); }));
         }
 
-        AddGroup(HaictorGroup, localizer["HAICtor and its sessions"], 0, report.HaictorRows.ToList());
-        AddGroup(ClaudeGroup, localizer["Claude outside HAICtor"], 1, report.ClaudeRows.ToList());
+        AddGroup(HaictorGroup, localizer["HAICtor and its sessions"], RamChart.SeriesKeys[0], report.HaictorRows.ToList());
+        for (var i = 0; i < RamReport.OutsideFamilies.Length; i++)
+        {
+            var (kind, label) = RamReport.OutsideFamilies[i];
+            AddGroup(kind.ToString(), localizer[label], RamChart.OutsideKey(i), report.RowsOf(kind).ToList());
+        }
         return groups;
     }
 }

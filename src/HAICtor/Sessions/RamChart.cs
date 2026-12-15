@@ -8,8 +8,8 @@ using HAICtor.Statistics;
 namespace HAICtor.Sessions;
 
 /// <summary>
-/// Mémoire des 10 dernières minutes en aires empilées : HAICtor et ses sessions en bas, Claude hors de HAICtor, puis les
-/// autres programmes. Échelle : toute la RAM du PC, ou seulement HAICtor et Claude (<see cref="Zoom"/>). Info-bulle et
+/// Mémoire des 10 dernières minutes en aires empilées : HAICtor et ses sessions en bas, Claude et Vibe hors de HAICtor,
+/// puis les autres programmes. Échelle : toute la RAM du PC, ou sans les autres programmes (<see cref="Zoom"/>). Info-bulle et
 /// repère vertical au relevé le plus proche de la souris.
 /// </summary>
 public sealed class RamChart : ChartBase
@@ -18,7 +18,7 @@ public sealed class RamChart : ChartBase
     private bool _zoom;
     private RamReport? _hovered;
 
-    /// <summary>Échelle limitée à HAICtor et Claude, sans les autres programmes.</summary>
+    /// <summary>Échelle limitée aux agents (HAICtor, Claude, Vibe), sans les autres programmes.</summary>
     public bool Zoom
     {
         get => _zoom;
@@ -36,17 +36,22 @@ public sealed class RamChart : ChartBase
         InvalidateVisual();
     }
 
-    /// <summary>Clés des brosses des séries, de bas en haut, dans les ressources du thème.</summary>
-    public static readonly string[] SeriesKeys = [SeriesBrushKey(0), SeriesBrushKey(1), "HaictorStateEndedBrush"];
+    /// <summary>
+    /// Clés des brosses des séries, de bas en haut, dans les ressources du thème : HAICtor et ses sessions, chaque famille
+    /// hors de HAICtor (<see cref="RamReport.OutsideFamilies"/>), autres programmes.
+    /// </summary>
+    public static readonly string[] SeriesKeys =
+        [.. Enumerable.Range(0, RamReport.OutsideFamilies.Length + 1).Select(SeriesBrushKey), "HaictorStateEndedBrush"];
 
-    private int SeriesCount => _zoom ? 2 : 3;
+    /// <summary>Clé de la brosse d'une famille hors de HAICtor.</summary>
+    public static string OutsideKey(int family) => SeriesKeys[family + 1];
 
-    private static long Value(RamReport report, int series) => series switch
-    {
-        0 => report.HaictorGroupBytes,
-        1 => report.ClaudeBytes,
-        _ => report.OthersBytes,
-    };
+    private int SeriesCount => SeriesKeys.Length - (_zoom ? 1 : 0);
+
+    private static long Value(RamReport report, int series) =>
+        series == 0 ? report.HaictorGroupBytes
+        : series <= RamReport.OutsideFamilies.Length ? report.BytesOf(RamReport.OutsideFamilies[series - 1].Kind)
+        : report.OthersBytes;
 
     private static double Gigabytes(long bytes) => (double)bytes / UsageBarViewModel.BytesPerGigabyte;
 
@@ -158,7 +163,8 @@ public sealed class RamChart : ChartBase
         [
             report.Time.ToString("T", CultureInfo.CurrentCulture),
             localizer.Format("{0}: {1}", localizer["HAICtor and its sessions"], UsageBarViewModel.MemoryText(report.HaictorGroupBytes)),
-            localizer.Format("{0}: {1}", localizer["Claude outside HAICtor"], UsageBarViewModel.MemoryText(report.ClaudeBytes)),
+            .. RamReport.OutsideFamilies.Select(family =>
+                localizer.Format("{0}: {1}", localizer[family.Label], UsageBarViewModel.MemoryText(report.BytesOf(family.Kind)))),
             localizer.Format("{0}: {1}", localizer["Other programs"], UsageBarViewModel.MemoryText(report.OthersBytes)),
         ];
         if (report.PcTotalBytes > 0)

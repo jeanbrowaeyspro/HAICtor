@@ -21,6 +21,7 @@ public sealed class RamWindowRenderTests
             new RamRow(RamKind.Haictor, "HAICtor", 2, 600 * Mb, false),
             new RamRow(RamKind.Session, "Domotique", 2, 300 * Mb, false),
             new RamRow(RamKind.Claude, "Claude (1234)", 1, 400 * Mb, false),
+            new RamRow(RamKind.Vibe, "vibe (5678)", 2, 100 * Mb, false),
         ], sessionBytes, 32 * Gb, 18 * Gb);
 
     [Fact]
@@ -28,8 +29,9 @@ public sealed class RamWindowRenderTests
     {
         var report = Report(0, 900 * Mb);
         Assert.Equal(1800 * Mb, report.HaictorGroupBytes);
-        Assert.Equal(400 * Mb, report.ClaudeBytes);
-        Assert.Equal(18 * Gb - 2200 * Mb, report.OthersBytes);
+        Assert.Equal(400 * Mb, report.BytesOf(RamKind.Claude));
+        Assert.Equal(100 * Mb, report.BytesOf(RamKind.Vibe));
+        Assert.Equal(18 * Gb - 2300 * Mb, report.OthersBytes);
         Assert.Equal(14 * Gb, report.PcFreeBytes);
         Assert.Equal(0, (report with { PcUsedBytes = 1 * Gb }).OthersBytes);
     }
@@ -75,6 +77,8 @@ public sealed class RamWindowRenderTests
                 Assert.Contains("PC : 18,0 Go utilisés sur 32,0 Go (56 %)", texts);
                 Assert.Contains("HAICtor et ses sessions", texts);
                 Assert.Contains("Claude hors HAICtor", texts);
+                Assert.Contains("Vibe hors HAICtor", texts);
+                Assert.Contains("Zoom sur HAICtor, Claude et Vibe", texts);
                 Assert.Contains("Libre", texts);
                 Assert.DoesNotContain("Domotique", texts);
 
@@ -86,6 +90,7 @@ public sealed class RamWindowRenderTests
                 Assert.Contains("Application HAICtor", texts);
                 Assert.Contains("Domotique", texts);
                 Assert.Contains("Claude (1234)", texts);
+                Assert.Contains("vibe (5678)", texts);
 
                 // Nom long affiché en entier à 860 px, et dépliage gardé au relevé suivant.
                 var longName = ChatViewRenderTests.Descendants<TextBlock>(root).First(text => text.Text.StartsWith("Projet HAICtor"));
