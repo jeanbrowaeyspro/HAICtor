@@ -285,9 +285,18 @@ public class StatsDatabaseTests : IDisposable
 public class StatsIndexerTests : IDisposable
 {
     private readonly TempDirectory _temp = new();
+    private readonly string? _vibeHome;
+
+    public StatsIndexerTests()
+    {
+        // VIBE_HOME vers un dossier vide : les sessions Vibe réelles du poste ne sont pas lues.
+        _vibeHome = Environment.GetEnvironmentVariable("VIBE_HOME");
+        Environment.SetEnvironmentVariable("VIBE_HOME", Path.Combine(_temp.Path, "vibe"));
+    }
 
     public void Dispose()
     {
+        Environment.SetEnvironmentVariable("VIBE_HOME", _vibeHome);
         SqliteConnection.ClearAllPools();
         _temp.Dispose();
     }
