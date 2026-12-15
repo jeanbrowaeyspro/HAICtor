@@ -543,6 +543,14 @@ public partial class MainWindow : Window
     {
         using var reminders = new RemindersViewModel(Reminders, ReminderFormView.Edit, _dialogs);
         using var accounts = new Core.Accounts.AccountsViewModel(Accounts.AccountsDialog.CreateClaudeAuth(), null, new Accounts.VibeAuth());
+        // Compte Mistral connecté ou déconnecté : jauge du forfait relue tout de suite.
+        if (accounts.Mistral is { } mistral)
+            mistral.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(Core.Accounts.MistralAccountViewModel.IsConnected)
+                    && mistral.IsConnected != (Sessions.MistralPlanUsage is not null))
+                    Sessions.RefreshMistralPlanAsync().Forget();
+            };
         var extensions = Extensions.ExtensionsView.CreateModel();
         extensions.PluginsChanged += (_, _) => Sessions.Plugins.ReloadAll();
         var content = new SettingsContent(_settings, new StartupRegistration(), _sync, reminders, extensions,
@@ -622,6 +630,7 @@ public partial class MainWindow : Window
             OpenRequestedFolders();
             _usagePoller.Start();
             _ram.Start();
+            Sessions.WatchMistralPlan();
             Statistics.Start();
             WakeWord.Restart();
             // Annonce ou mot clé activé sur un autre poste (réglages synchronisés) : fichiers vocaux téléchargés ici aussi.

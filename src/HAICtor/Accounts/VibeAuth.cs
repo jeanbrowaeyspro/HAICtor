@@ -30,6 +30,27 @@ internal sealed class VibeAuth : IMistralAuth
         return true;
     });
 
+    /// <summary>
+    /// Quota du forfait lu sans session de l'utilisateur : session Vibe ouverte dans le dossier de HAICtor le temps de
+    /// la commande /usage, puis supprimée. Null si le compte n'est pas connecté ou si la réponse ne se lit pas.
+    /// </summary>
+    public static Task<VibePlanUsage?> GetPlanUsageAsync() => RunAsync<VibePlanUsage?>(async client =>
+    {
+        if (await client.AuthStatusAsync() != true)
+            return null;
+        var agent = new VibeAgent(client, WorkingDirectory, action => action());
+        await agent.OpenAsync(null, Dialogs.AboutContent.Version);
+        try
+        {
+            return await agent.RefreshPlanUsageAsync();
+        }
+        finally
+        {
+            if (agent.SessionId is { } id)
+                await client.DeleteSessionAsync(id);
+        }
+    });
+
     public async Task DisconnectAsync()
     {
         var tools = ExternalTools.Shared;

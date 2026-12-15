@@ -9,6 +9,8 @@ Release.
 - Mise en veille des sessions inactives seulement quand HAICtor et ses sessions (Claude Code, Mistral) utilisent plus de
   2 Go de mémoire (réglable), les plus anciennes d'abord, jusqu'à repasser sous le seuil : les sessions restent
   joignables en Remote Control.
+- Sessions Mistral dans le relevé de mémoire vive (barre d'état et détail) et dans les statistiques de jetons.
+- Jauge du forfait Mistral Vibe affichée dès le démarrage si le compte Mistral est connecté, sans attendre une session.
 
 ## [2.5.0] - 2026-12-13
 

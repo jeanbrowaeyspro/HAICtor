@@ -148,6 +148,45 @@ public class StatsDatabaseTests : IDisposable
         Assert.Equal(["", "ag"], byAgent.Select(r => r.Key).Order());
     }
 
+    private static string VibeSummary(string id, string? root, long updated, long input, long cached, long output) => $$$"""
+        {"summary_version":1,"entry":{"session":{"id":"{{{id}}}","rootSessionId":"{{{root ?? id}}}","title":"Titre Vibe","updatedAt":{{{updated}}},
+        "tokenUsage":{"inputTokens":{{{input}}},"outputTokens":{{{output}}},"totalTokens":{{{input + output}}},"cachedInputTokens":{{{cached}}}}},
+        "metadata":{"cwd":"C:\\P","active_model":"mistral-large-4-0","reasoning_effort":"medium"} } }
+        """;
+
+    [Fact]
+    public void Vibe_summary_is_recorded_as_the_increase_of_its_running_total()
+    {
+        var path = Path.Combine(_temp.Path, "listing-summary.json");
+        File.WriteAllText(path, VibeSummary("v1", null, 1_797_327_000_000, 100, 60, 5));
+        var first = VibeUsageReader.Read(path)!;
+        Assert.Equal(new TokenCounts(40, 60, 0, 0, 5, 0), first.Total);
+        Assert.False(first.IsSubagent);
+        _database.Save(path, new FileState(0, null, 1, DateTime.UtcNow), [first.Since(_database.TokensWithPrefix(first.RecordPrefix))!]);
+
+        File.WriteAllText(path, VibeSummary("v1", null, 1_797_327_060_000, 250, 160, 12));
+        var second = VibeUsageReader.Read(path)!;
+        var added = second.Since(_database.TokensWithPrefix(second.RecordPrefix))!;
+        Assert.Equal(new TokenCounts(50, 100, 0, 0, 7, 0), added.Tokens);
+        Assert.Equal("v1", added.SessionId);
+        Assert.Equal("mistral-large-4-0", added.Model);
+        _database.Save(path, new FileState(0, null, 2, DateTime.UtcNow), [added]);
+
+        Assert.Null(second.Since(_database.TokensWithPrefix(second.RecordPrefix)));
+        Assert.Equal(new TokenCounts(90, 160, 0, 0, 12, 0), _database.TokensWithPrefix(VibeUsageReader.RecordPrefix("v1")));
+        Assert.Equal(TokenCounts.Zero, _database.TokensWithPrefix(VibeUsageReader.RecordPrefix("v")));
+    }
+
+    [Fact]
+    public void Vibe_subagent_is_counted_in_its_root_session()
+    {
+        var path = Path.Combine(_temp.Path, "listing-summary.json");
+        File.WriteAllText(path, VibeSummary("sub", "root", 1_797_327_000_000, 10, 0, 1));
+        var record = VibeUsageReader.Read(path)!.Since(TokenCounts.Zero)!;
+        Assert.Equal("root", record.SessionId);
+        Assert.Equal("sub", record.AgentId);
+    }
+
     [Fact]
     public void Totals_filter_by_time_and_group_by_working_directory()
     {

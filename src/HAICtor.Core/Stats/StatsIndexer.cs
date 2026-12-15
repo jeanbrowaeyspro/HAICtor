@@ -62,10 +62,51 @@ public sealed class StatsIndexer : IDisposable
                 }
             }
         }
-        return count;
+        return count + ScanVibe(cancellation);
     }
 
     public void Dispose() => _loop.Dispose();
+
+    /// <summary>Sessions Mistral Vibe : le cumul de chaque résumé changé est comparé à ce que la base en a déjà.</summary>
+    private int ScanVibe(CancellationToken cancellation)
+    {
+        var root = VibeUsageReader.SessionsDirectory();
+        if (!Directory.Exists(root))
+            return 0;
+        var count = 0;
+        foreach (var folder in SafeEnumerate(() => Directory.EnumerateDirectories(root)))
+        {
+            cancellation.ThrowIfCancellationRequested();
+            var path = Path.Combine(folder, VibeUsageReader.SummaryFile);
+            try
+            {
+                var info = new FileInfo(path);
+                if (!info.Exists)
+                    continue;
+                var known = _database.GetFile(path);
+                if (known is not null && known.Length == info.Length && known.WriteTimeUtc == info.LastWriteTimeUtc)
+                    continue;
+                var state = new FileState(0, null, info.Length, info.LastWriteTimeUtc);
+                if (VibeUsageReader.Read(path) is not { } usage)
+                {
+                    _database.Save(path, state, []);
+                    continue;
+                }
+                List<UsageRecord> records = usage.Since(_database.TokensWithPrefix(usage.RecordPrefix)) is { } record ? [record] : [];
+                if (usage.IsSubagent)
+                    _database.Save(path, state, records, agent: (usage.SessionId, usage.RootSessionId!, null));
+                else
+                    _database.Save(path, state, records, new SessionRow(usage.SessionId, usage.WorkingDirectory, null, usage.Title));
+                count += records.Count;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
+                or System.Text.Json.JsonException or Microsoft.Data.Sqlite.SqliteException)
+            {
+                // Résumé en cours d'écriture par Vibe : relu au passage suivant.
+            }
+        }
+        return count;
+    }
 
     private int Index(string path, string configDirectory, string sessionId, string? agentId)
     {

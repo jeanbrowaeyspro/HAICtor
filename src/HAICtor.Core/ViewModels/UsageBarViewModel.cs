@@ -96,7 +96,7 @@ public sealed class UsageBarViewModel : ObservableObject, IDisposable
 
     public bool IsVisible => FiveHour.IsVisible || SevenDay.IsVisible || MistralPlan.IsVisible || _totalBytes is not null;
 
-    /// <summary>Forfait Mistral Vibe relu (fin d'un tour d'une session Mistral) ; null : jauge masquée.</summary>
+    /// <summary>Forfait Mistral Vibe relu (démarrage, tous les quarts d'heure, fin d'un tour d'une session Mistral) ; null : jauge masquée.</summary>
     public void UpdateMistralPlan(Providers.Vibe.VibePlanUsage? usage)
     {
         var resets = usage?.ResetsOn is { } day ? new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue)) : (DateTimeOffset?)null;

@@ -20,6 +20,58 @@ internal sealed partial class SessionManager
     /// <summary>Le quota du forfait Mistral Vibe a été relu.</summary>
     public event EventHandler? MistralPlanUsageChanged;
 
+    /// <summary>Relecture du forfait sans session Mistral ouverte.</summary>
+    private static readonly TimeSpan MistralPlanInterval = TimeSpan.FromMinutes(15);
+
+    private System.Windows.Threading.DispatcherTimer? _mistralPlanTimer;
+    private bool _readingMistralPlan;
+
+    /// <summary>
+    /// Jauge du forfait Mistral tenue à jour dès le démarrage, sans attendre une session Mistral : lue tout de suite, puis
+    /// toutes les <see cref="MistralPlanInterval"/> tant qu'aucune session Mistral ne la relit elle-même.
+    /// </summary>
+    public void WatchMistralPlan()
+    {
+        if (_mistralPlanTimer is not null)
+            return;
+        _mistralPlanTimer = new System.Windows.Threading.DispatcherTimer(MistralPlanInterval,
+            System.Windows.Threading.DispatcherPriority.Background, (_, _) => RefreshMistralPlanAsync().Forget(), Dispatcher);
+        _mistralPlanTimer.Start();
+        RefreshMistralPlanAsync().Forget();
+    }
+
+    /// <summary>
+    /// Forfait relu par un vibe-acp lancé pour l'occasion (compte connecté ou déconnecté depuis les Paramètres compris) ;
+    /// rien si Vibe n'est pas installé ou si une session Mistral tourne.
+    /// </summary>
+    public async Task RefreshMistralPlanAsync()
+    {
+        if (ExternalTools.Shared.VibeAcp is null || _vibe.Count > 0 || _readingMistralPlan)
+            return;
+        _readingMistralPlan = true;
+        try
+        {
+            var usage = await Accounts.VibeAuth.GetPlanUsageAsync();
+            if (_vibe.Count > 0)
+                return;
+            MistralPlanUsage = usage;
+            MistralPlanUsageChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception exception) when (exception is Core.Providers.Acp.AcpException or IOException or InvalidOperationException
+                                              or System.ComponentModel.Win32Exception)
+        {
+            // Hors ligne ou Vibe en échec : dernière jauge gardée.
+            Log.Info($"Forfait Mistral non lu ({exception.Message})");
+        }
+        finally
+        {
+            _readingMistralPlan = false;
+        }
+    }
+
+    /// <summary>Toutes les sessions qui tournent, Claude puis Mistral.</summary>
+    public IReadOnlyList<IRunningSession> Running => [.. _active.Values, .. _vibe.Values];
+
     /// <summary>Session qui tourne, quel que soit son agent.</summary>
     public IRunningSession? FindRunning(Session session) =>
         (IRunningSession?)Find(session) ?? FindVibe(session);
@@ -69,6 +121,8 @@ internal sealed partial class SessionManager
         {
             MistralPlanUsage = usage;
             MistralPlanUsageChanged?.Invoke(this, EventArgs.Empty);
+            // Relu à l'ouverture et après chaque tour : les jetons du tour sont à indexer.
+            ResponseFinished?.Invoke(this, EventArgs.Empty);
         };
         vibe.Controls.OptionsChanged += (_, _) => _store.SetLaunchOptions(session, vibe.Controls.Options);
         WatchProviderSwitch(vibe);

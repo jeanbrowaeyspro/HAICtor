@@ -335,6 +335,21 @@ public sealed class StatsDatabase
     public double Cost(DateTimeOffset from, DateTimeOffset to, string? sessionId = null) =>
         Totals(UsageGrouping.None, from, to, sessionId).Sum(row => row.Cost ?? 0);
 
+    /// <summary>Somme des réponses dont l'identifiant commence par <paramref name="prefix"/> (relevés d'une session Mistral).</summary>
+    public TokenCounts TokensWithPrefix(string prefix)
+    {
+        using var connection = Open();
+        // Bornes sur la clé primaire plutôt que LIKE : l'index sert. Le caractère suivant le dernier du préfixe ferme l'intervalle.
+        using var command = Command(connection, """
+            SELECT COALESCE(SUM(input), 0), COALESCE(SUM(cache_read), 0), COALESCE(SUM(cache_write_5m), 0), COALESCE(SUM(cache_write_1h), 0),
+                COALESCE(SUM(output), 0), COALESCE(SUM(thinking), 0)
+            FROM responses WHERE message_id >= $from AND message_id < $to
+            """, ("$from", prefix), ("$to", prefix[..^1] + (char)(prefix[^1] + 1)));
+        using var reader = command.ExecuteReader();
+        reader.Read();
+        return new TokenCounts(reader.GetInt64(0), reader.GetInt64(1), reader.GetInt64(2), reader.GetInt64(3), reader.GetInt64(4), reader.GetInt64(5));
+    }
+
     /// <summary>Sessions connues parmi <paramref name="sessionIds"/>.</summary>
     public IReadOnlyDictionary<string, SessionRow> Sessions(IEnumerable<string> sessionIds)
     {

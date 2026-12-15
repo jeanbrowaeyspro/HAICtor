@@ -1014,6 +1014,7 @@ internal sealed partial class SessionManager : IDisposable
         _store.SessionRenamed -= OnSessionRenamed;
         _memoryTimer.Stop();
         _sleepTimer.Stop();
+        _mistralPlanTimer?.Stop();
         Plugins.Dispose();
         _history?.Dispose();
         _history = null;
