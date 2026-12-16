@@ -194,7 +194,8 @@ public sealed partial class SessionTranscript
     private void ApplyUser(JsonElement root)
     {
         // Rappel du système (isMeta, ex. nom de session après /rename) : pas un message de l'utilisateur, pas de nouveau tour.
-        if (Bool(root, "isMeta"))
+        // Résumé d'un compactage, y compris celui que Claude Code fait seul pendant que la session est au repos : pas un tour.
+        if (Bool(root, "isMeta") || Bool(root, "isCompactSummary"))
             return;
         // Mode de permission en vigueur quand l'utilisateur a écrit (changé aussi par Maj+Tab dans le terminal).
         if (Text(root, "permissionMode") is { } permissionMode)

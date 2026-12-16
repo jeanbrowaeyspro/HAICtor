@@ -4,6 +4,10 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 (livraison). Le workflow de publication refuse une étiquette sans rubrique et en reprend le texte comme notes de la
 Release.
 
+## [2.6.1] - 2026-12-16
+
+- Une session au repos que Claude Code compacte de lui-même (compactage avant expiration du cache) ne s'affiche plus comme "L'agent travaille" ni avec la pastille verte clignotante.
+
 ## [2.6.0] - 2026-12-15
 
 - Reprend les versions d'essai 2.5.1 à 2.5.3 : mise en veille des sessions inactives au-dessus de 2 Go de mémoire, sessions Mistral dans le relevé de mémoire et les statistiques, jauge du forfait Vibe dès le démarrage, détail de la mémoire avec Vibe hors HAICtor, modèles de Mistral Vibe détaillés dans les Statistiques.

@@ -27,6 +27,15 @@ public sealed class TranscriptTests
     }
 
     [Fact]
+    public void IdleCompactionAfterTurnEnd_DoesNotRestartTheTurn()
+    {
+        // Compactage fait par Claude Code pendant que la session est au repos : son résumé n'est pas un nouveau tour.
+        var transcript = Read(Prompt("Publie", seconds: 0), Assistant("end_turn", 100, seconds: 10), TurnDuration,
+            FakeBackgroundClaude.SummaryLine("Résumé"));
+        Assert.Equal(SessionState.Finished, transcript.Snapshot().State);
+    }
+
+    [Fact]
     public void LocalCommandAfterTurnEnd_KeepsTheFinishedReply()
     {
         // Rechargement des plugins envoyé par HAICtor après la fin du tour : la réponse reste finie, à son heure.
