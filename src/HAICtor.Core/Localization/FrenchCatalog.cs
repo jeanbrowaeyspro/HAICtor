@@ -489,7 +489,7 @@ public static class FrenchCatalog
         ["Enter: next question, or send once all are answered. Shift+Enter or Alt+Enter: new line."] =
             "Entrée : question suivante, ou envoi quand toutes ont leur réponse. Maj+Entrée ou Alt+Entrée : nouvelle ligne.",
         ["Interrupt"] = "Interrompre",
-        ["Interrupt the agent (Esc in the terminal)"] = "Interrompre l'agent (Échap dans le terminal)",
+        ["Stop the session: the agent is closed, sending a message restarts it"] = "Arrêter la session : l'agent est fermé, l'envoi d'un message la relance",
         ["Pause: the agent stops as soon as it can, without cutting off the current action (Shift+Esc)"] =
             "Pause : l'agent s'arrête dès qu'il peut, sans couper l'action en cours (Maj+Échap)",
         ["Pause requested: the agent stops after the current action. Click to cancel."] =

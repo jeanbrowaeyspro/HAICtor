@@ -101,6 +101,19 @@ public class ChatViewModelTests
     }
 
     [Fact]
+    public void StopButtonRequestsSessionStopWithoutSendingKeys()
+    {
+        var (chat, console, _) = Create();
+        var requests = 0;
+        chat.StopRequested += (_, _) => requests++;
+
+        chat.StopCommand.Execute(null);
+
+        Assert.Equal(1, requests);
+        Assert.Empty(console.Sent);
+    }
+
+    [Fact]
     public void Ended_chat_relaunches_with_the_draft()
     {
         var (chat, console, _) = Create();

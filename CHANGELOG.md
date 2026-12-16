@@ -4,6 +4,10 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 (livraison). Le workflow de publication refuse une étiquette sans rubrique et en reprend le texte comme notes de la
 Release.
 
+## [2.6.2] - 2026-12-16
+
+- Le bouton carré sous la saisie arrête la session, comme "Arrêter" dans le menu de l'arborescence (il envoyait seulement Échap, sans effet quand un menu ou une question avait la main dans le terminal). Seule la pause interrompt l'agent sans arrêter la session. La touche Échap de la saisie envoie toujours Échap.
+
 ## [2.6.1] - 2026-12-16
 
 - Une session au repos que Claude Code compacte de lui-même (compactage avant expiration du cache) ne s'affiche plus comme "L'agent travaille" ni avec la pastille verte clignotante.

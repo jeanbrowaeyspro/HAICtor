@@ -317,6 +317,7 @@ internal sealed partial class SessionManager : IDisposable
         };
         _active.Add(session.Id, active);
         ShowEarlier(session, info, active.Chat);
+        active.Chat.StopRequested += (_, _) => Stop(session);
         active.Chat.Starting(prompt);
         // Message saisi pendant le démarrage, ou parti : la pastille suit.
         active.Chat.PropertyChanged += (_, e) =>

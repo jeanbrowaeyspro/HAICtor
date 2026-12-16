@@ -130,6 +130,7 @@ internal sealed partial class SessionManager
         // Titre donné par Vibe : nom de la session s'il n'a pas été choisi, comme pour Claude.
         vibe.Agent.Transcript.TitleChanged += (_, _) => Dispatcher.BeginInvoke(() => _store.ApplyTitle(session, vibe.Agent.Transcript.Title));
         ShowEarlier(session, info, vibe.Chat);
+        vibe.Chat.StopRequested += (_, _) => Stop(session);
         vibe.Chat.Starting(prompt);
         Show(session, vibe.View);
         _memoryTimer.Start();

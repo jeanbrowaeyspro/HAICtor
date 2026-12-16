@@ -98,6 +98,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         PastedImages = pastedImages;
         SendCommand = new RelayCommand(() => SendAsync().Forget());
         InterruptCommand = new RelayCommand(() => _console.SendTextAsync(Escape, submit: false).Forget());
+        StopCommand = new RelayCommand(() => StopRequested?.Invoke(this, EventArgs.Empty));
         ShowTerminalCommand = new RelayCommand(() => IsTerminalShown = true);
         ToggleViewCommand = new RelayCommand(() => IsTerminalShown = !IsTerminalShown);
         Input = new ChatInput(this);
@@ -378,7 +379,14 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
 
     public ICommand SendCommand { get; }
 
+    /// <summary>Échap envoyé à l'agent (touche Échap de la saisie) : le tour est abandonné, la session reste lancée.</summary>
     public ICommand InterruptCommand { get; }
+
+    /// <summary>Bouton Arrêter : la session est arrêtée comme par le menu de l'arborescence (<see cref="StopRequested"/>).</summary>
+    public ICommand StopCommand { get; }
+
+    /// <summary>L'utilisateur demande l'arrêt de la session (processus de l'agent tués, la saisie la relance).</summary>
+    public event EventHandler? StopRequested;
 
     public ICommand ShowTerminalCommand { get; }
 

@@ -546,8 +546,8 @@
                             </Style>
                         </Button.Style>
                     </Button>
-                    <Button x:Name="InterruptButton" Margin="8,0,0,0" MinHeight="36"
-                            ToolTip="{l:Tr 'Interrupt the agent (Esc in the terminal)'}" Command="{Binding InterruptCommand}">
+                    <Button x:Name="StopButton" Margin="8,0,0,0" MinHeight="36"
+                            ToolTip="{l:Tr 'Stop the session: the agent is closed, sending a message restarts it'}" Command="{Binding StopCommand}">
                         <TextBlock FontFamily="{StaticResource IconFont}" FontSize="14" Text="&#xE71A;" />
                     </Button>
                 </StackPanel>
