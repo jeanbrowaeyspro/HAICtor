@@ -53,6 +53,7 @@
 - Règle enregistrée depuis une carte : la demande reçoit Autoriser ou Refuser d'après les listes, rien si la règle est seulement "demandée" ou retirée.
 
 ## Installeur, publication et mise à jour
+- Menu Fichier > Redémarrer (2.7.1) : à valider par Jean à l'usage. Fermeture puis relance seule, confirmation si des sessions travaillent (Annuler laisse HAICtor ouvert), questions reposées et texte non envoyé remis comme après une mise à jour.
 - Le workflow ne vérifie pas la branche d'origine de l'étiquette (essai ou main), seulement son accord avec
   `Versions.props` et `CHANGELOG.md`.
 - Ne pas activer `EnableCompressionInSingleFile` : le workflow cherche `HaictorUpdateTokenCode` en clair dans `HAICtor.exe`.
@@ -106,6 +107,7 @@
 ## Barre latérale : archivage des sessions
 - Une session restaurée dans HAICtor reste archivée dans l'application Claude (ses fichiers ne sont jamais modifiés).
 - L'état replié ou déplié de la rubrique "Archivées" n'est pas mémorisé : repliée à chaque démarrage.
+- Sessions archivées supprimées par l'action rapide revue-sessions-archivees (fichiers .jsonl et vibe-threads à la corbeille) : retirées de l'arborescence au démarrage suivant, Mistral compris depuis 2.7.1. À valider par Jean à l'usage.
 
 ## Barre latérale : recherche dans les conversations
 - Validé par Jean à l'usage le 2026-12-10 : affichage de l'extrait sous la session (italique atténué, une ligne coupée, texte entier en info-bulle).

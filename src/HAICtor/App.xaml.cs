@@ -105,6 +105,7 @@ public partial class App : Application
         _themeManager?.Dispose();
         _instance?.Dispose();
         UpdateService.LaunchPendingInstaller();
+        AppRestart.LaunchIfRequested();
         base.OnExit(e);
         Log.Info("Fermeture");
         Log.Current?.Dispose();

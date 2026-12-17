@@ -7,6 +7,7 @@ public static class FrenchCatalog
     {
         ["_File"] = "_Fichier",
         ["E_xit"] = "_Quitter",
+        ["_Restart"] = "_Redémarrer",
         ["_View"] = "_Affichage",
         ["_Theme"] = "_Thème",
         ["System"] = "Système",

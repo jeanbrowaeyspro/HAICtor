@@ -4,6 +4,11 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 (livraison). Le workflow de publication refuse une étiquette sans rubrique et en reprend le texte comme notes de la
 Release.
 
+## [2.7.1] - 2026-12-17
+
+- Menu Fichier > Redémarrer : HAICtor se ferme et se relance, en gardant les questions en attente et le texte non envoyé comme pour une mise à jour (confirmation si des sessions travaillent).
+- Au démarrage, une session Mistral archivée dont le fil a été supprimé est retirée de l'arborescence, comme une session Claude sans transcription.
+
 ## [2.7.0] - 2026-12-16
 
 - Reprend les versions d'essai 2.6.1 et 2.6.2 : le compactage au repos de Claude Code ne fait plus passer la session en cours, le bouton carré sous la saisie arrête la session.

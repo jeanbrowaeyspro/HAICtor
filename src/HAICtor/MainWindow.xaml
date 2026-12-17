@@ -65,6 +65,7 @@
         <DockPanel>
             <Menu DockPanel.Dock="Top">
                 <MenuItem Header="{l:Tr '_File'}">
+                    <MenuItem Header="{l:Tr '_Restart'}" Icon="{theming:Glyph E72C}" Click="OnRestartClick" />
                     <MenuItem Header="{l:Tr 'E_xit'}" Icon="{theming:Glyph E7E8}" Click="OnExitClick" />
                 </MenuItem>
                 <MenuItem Header="{l:Tr '_View'}">

@@ -46,6 +46,15 @@ internal static class WorkingSessionsDialog
         return Show("Close HAICtor", text, buttons) == 0;
     }
 
+    /// <summary>Redémarrage par le menu Fichier pendant que des sessions travaillent : vrai pour redémarrer quand même.</summary>
+    public static bool ConfirmRestart(IReadOnlyList<Session> working)
+    {
+        var text = Describe(working)
+            + Environment.NewLine + Environment.NewLine + Localizer.Instance["Restarting now will cut them off abruptly."];
+        DialogButton[] buttons = [new("Restart now"), new("Cancel", IsDefault: true, IsCancel: true)];
+        return Show("Restart HAICtor", text, buttons) == 0;
+    }
+
     /// <summary>Nombre de sessions au travail et leurs noms, un par ligne.</summary>
     internal static string Describe(IReadOnlyList<Session> working) =>
         (working.Count == 1

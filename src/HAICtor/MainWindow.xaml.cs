@@ -430,8 +430,9 @@ public partial class MainWindow : Window
         // Fermeture par l'utilisateur : les sessions au travail ne sont pas coupées sans son accord. Une mise à jour
         // l'a déjà eu (UpdateService.PendingInstaller).
         if (UpdateService.PendingInstaller is null && Sessions.WorkingSessions() is { Count: > 0 } working
-            && !WorkingSessionsDialog.ConfirmClose(working))
+            && !(AppRestart.Requested ? WorkingSessionsDialog.ConfirmRestart(working) : WorkingSessionsDialog.ConfirmClose(working)))
         {
+            AppRestart.Requested = false;
             e.Cancel = true;
             return;
         }
@@ -459,8 +460,8 @@ public partial class MainWindow : Window
         SessionRequests.Dispose();
         Notifications.Dispose();
         ClaudeApp.Dispose();
-        // Redémarrage d'une mise à jour : les questions en attente seront reposées et le texte non envoyé remis au démarrage suivant.
-        if (UpdateService.PendingInstaller is not null)
+        // Redémarrage (mise à jour ou menu Fichier) : les questions en attente seront reposées et le texte non envoyé remis au démarrage suivant.
+        if (UpdateService.PendingInstaller is not null || AppRestart.Requested)
             Sessions.KeepForRestart();
         Sessions.Dispose();
         SidebarModel.Dispose();
@@ -705,6 +706,12 @@ public partial class MainWindow : Window
     private void OnPrerequisitesClick(object sender, RoutedEventArgs e) => Prerequisites.Show();
 
     private void OnPrerequisiteUpdatesClick(object sender, RoutedEventArgs e) => Prerequisites.ShowStartupUpdates();
+
+    private void OnRestartClick(object sender, RoutedEventArgs e)
+    {
+        AppRestart.Requested = true;
+        Close();
+    }
 
     private void OnExitClick(object sender, RoutedEventArgs e) => Close();
 }
