@@ -1,4 +1,5 @@
 using HAICtor.Core.Model;
+using HAICtor.Core.Providers.Vibe;
 using HAICtor.Core.Relay;
 using HAICtor.Core.Sessions;
 using HAICtor.Core.Transcripts;
@@ -558,12 +559,16 @@ public sealed class WorkspaceStore
     /// Retire les sessions déjà lancées dont Claude Code a supprimé le fichier .jsonl (conversations de plus de
     /// 30 jours effacées à son démarrage, session fermée sans aucun message) : il n'y a plus rien à reprendre. Une
     /// session dont le dossier projects est introuvable (disque absent) est gardée. À appeler au démarrage, avant
-    /// tout lancement. Renvoie le nombre de sessions retirées.
+    /// tout lancement. Une session Mistral archivée sans copie de son fil (supprimée avec les sessions archivées) est
+    /// retirée de même. Renvoie le nombre de sessions retirées.
     /// </summary>
     /// <param name="projectsRootOf">Dossier projects de Claude Code selon les variables de l'environnement.</param>
     public int RemoveSessionsWithoutTranscript(Func<IReadOnlyDictionary<string, string>, string> projectsRootOf)
     {
-        var lost = new HashSet<Session>();
+        var threads = new VibeThreads(_paths.VibeThreadsDirectory);
+        var lost = Sessions
+            .Where(s => !s.NeverStarted && s.Provider == SessionProvider.Mistral && s.IsArchived && !threads.Exists(s.VibeSessionId))
+            .ToHashSet();
         foreach (var session in Sessions.Where(s => !s.NeverStarted && s.Provider == SessionProvider.Claude))
         {
             if (Workspace.FindEnvironment(session.EnvironmentId, out var project) is not { } environment)

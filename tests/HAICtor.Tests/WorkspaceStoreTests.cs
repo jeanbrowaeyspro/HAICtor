@@ -302,6 +302,37 @@ public sealed class WorkspaceStoreTests
     }
 
     [Fact]
+    public void RemoveSessionsWithoutTranscript_RemovesArchivedMistralSessionsWithoutThread()
+    {
+        using var temp = new TempDirectory();
+        var paths = new AppPaths(temp.Path);
+        var store = new WorkspaceStore(paths);
+        var project = store.AddProject(null, "P", @"C:\P");
+        var environment = project.Environments.Single();
+        Session Mistral(string name, string vibeId, bool archived)
+        {
+            var session = store.AddSession(project, environment, name);
+            session.Provider = SessionProvider.Mistral;
+            session.VibeSessionId = vibeId;
+            store.SetState(session, SessionState.Running);
+            store.SetState(session, SessionState.Ended);
+            store.SetArchived(session, archived);
+            return session;
+        }
+        var withThread = Mistral("Fil gardé", "a", archived: true);
+        var deleted = Mistral("Fil supprimé", "b", archived: true);
+        var shown = Mistral("Non archivée", "c", archived: false);
+        Directory.CreateDirectory(paths.VibeThreadsDirectory);
+        File.WriteAllText(Path.Combine(paths.VibeThreadsDirectory, "a.json"), "[]");
+
+        var removed = store.RemoveSessionsWithoutTranscript(_ => Path.Combine(temp.Path, "projects"));
+
+        Assert.Equal(1, removed);
+        Assert.Equal([withThread.Id, shown.Id], new WorkspaceStore(paths).Sessions.Select(s => s.Id));
+        Assert.DoesNotContain(deleted.Id, store.Sessions.Select(s => s.Id));
+    }
+
+    [Fact]
     public void LaunchInfo_ResumesOnlyAfterFirstStart()
     {
         using var temp = new TempDirectory();
