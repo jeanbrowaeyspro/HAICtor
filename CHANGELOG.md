@@ -43,16 +43,24 @@ rubrique et en reprend le texte comme notes de la Release.
 
 ## [2.9] - 2026-12-21
 
+- Reprend les versions d'essai 2.8.1 et 2.8.2 : flèche droite pour accepter une suggestion, suggestion de réponse des
+  sessions Mistral, jauge "Forfait Vibe" gardée quand une lecture échoue, publication au mode commun, recherche de mise
+  à jour en une seule requête, `model` et `effort` dans `OpenSession` et action `ArchiveSession`.
+- Sessions demandées par d'autres logiciels : `model` accepte aussi les modèles Mistral du catalogue (fournisseur de la
+  session suivant son modèle, effort contrôlé sur les niveaux de ce modèle), et l'archivage par le canal reconstruit
+  l'arbre.
+
+## [2.8.2] - 2026-12-21
+
 - Publication passée au mode commun (skill publication-versions) : `publier.cmd` et `publication.json` à la racine,
   construction sur le poste par `build\Construire.ps1` pour les essais comme pour les livraisons, relais en .NET
   normal, plus de workflow GitHub sur étiquette. Ancien `publier-essai.ps1` retiré.
 - Recherche de mise à jour : une seule Release lue à chaque recherche, sans cache, comparée indice par indice à
   la version qui tourne. Dernière version normale, ou dernière publication préversions comprises quand la case
   "Inclure les versions d'essai" est cochée.
-- Sessions demandées par d'autres logiciels : `OpenSession` accepte `model` et `effort` facultatifs (modèles Claude
-  et Mistral du catalogue, choix de la session seule, sans toucher au dernier choix de l'environnement, refus
-  explicite d'une valeur inconnue), nouvelle action `ArchiveSession` (`sessionId` ou `sessionIds`, réponse `archived`),
-  dont l'archivage reconstruit l'arbre.
+- Sessions demandées par d'autres logiciels : `OpenSession` accepte `model` et `effort` facultatifs (choix de la
+  session seule, sans toucher au dernier choix de l'environnement, refus explicite d'une valeur inconnue), nouvelle
+  action `ArchiveSession` (`sessionId` ou `sessionIds`, réponse `archived`).
 
 ## [2.8.1] - 2026-12-21
 

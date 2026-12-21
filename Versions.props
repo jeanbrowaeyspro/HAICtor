@@ -2,7 +2,8 @@
   <!--
     Numéro de version de HAICtor, source unique : exe, relais, installeur et étiquette GitHub.
     - Version d'essai : X.Y.n (n > 0), étiquette vX.Y.n poussée depuis la branche essai, Release en préversion.
-    - Livraison : X.Y.0, étiquette vX.Y, main avancé sur essai, Release normale.
+    - Livraison : X.Y ou X.Y.0, étiquette au même format (vX.Y ou vX.Y.0, le script garde le format saisi), main avancé
+      sur essai, Release normale. Choisir le format avant de publier, jamais les deux pour un même numéro.
     Publication : publier.cmd à la racine (script commun du skill publication-versions, configuré par
     publication.json), qui vérifie ce numéro contre l'étiquette et la rubrique du CHANGELOG.md.
     Le numéro monte dès la première modification après une publication, une seule fois.

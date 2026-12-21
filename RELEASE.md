@@ -5,8 +5,9 @@ La publication suit le mode commun des applications de Jean (skill `publication-
 `publier.cmd` à la racine, configuré par `publication.json`. Seules les particularités de HAICtor sont données
 ici.
 
-- Numéro source unique : `HaictorVersion` dans `Versions.props` (`X.Y.n` pour un essai, `X.Y.0` pour une
-  livraison), repris par HAICtor.exe, HAICtor.Relay.exe et l'installeur.
+- Numéro source unique : `HaictorVersion` dans `Versions.props` (`X.Y.n` pour un essai, `X.Y` ou `X.Y.0` pour une
+  livraison, étiquette au même format, la 2.9 a été étiquetée `v2.9`), repris par HAICtor.exe, HAICtor.Relay.exe et
+  l'installeur.
 - Construction sur le poste : `build\Construire.ps1` (appelé par `publication.json`) publie HAICtor et le relais
   en .NET normal (pas d'AOT : le linker C++ n'est pas installé sur le poste), injecte le dépôt de mise à jour
   (`HAICTOR_UPDATE_REPOSITORY`, lu sur le remote) et compile l'installeur Inno Setup dans `build\publication`.
