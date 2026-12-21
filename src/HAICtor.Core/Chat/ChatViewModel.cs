@@ -57,6 +57,9 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
     private bool _acceptsInput = true;
     private string? _pendingPrompt;
     private Func<string, bool>? _relaunch;
+
+    /// <summary>Commande "/" de la saisie en cours de développement (<see cref="ExpandCommandAsync"/>).</summary>
+    private bool _expanding;
     private SessionActivity? _activity;
     /// <summary>Dernière étape ajoutée au fil : celle de la ligne d'activité tant que son appel n'a pas de résultat.</summary>
     private ChatStepItem? _lastStep;
@@ -214,12 +217,13 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// Message non envoyé remis dans la saisie : son texte, et ses mentions @"chemin" en pièces jointes ; sa bulle
-    /// provisoire quitte le fil.
+    /// provisoire quitte le fil. <paramref name="typed"/> : texte tapé, remis à la place du message quand celui-ci est
+    /// le prompt développé d'une commande "/".
     /// </summary>
-    public void RestoreDraft(string message)
+    public void RestoreDraft(string message, string? typed = null)
     {
         _queue.Remove(message);
-        SetDraft(message);
+        SetDraft(typed ?? message);
     }
 
     /// <summary>Saisie en cours, pièces jointes comprises, telle que <see cref="SetDraft"/> la remet ; null si elle est vide.</summary>
@@ -406,10 +410,20 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         if (Dictation.IsActive)
             return;
         var text = ChatMessage.Compose(Draft.Trim().Length == 0 ? "" : Draft.TrimEnd(), Attachments.Select(attachment => attachment.Path));
-        if (text.Length == 0 || AskTypedSideQuestion(text))
+        if (text.Length == 0 || AskTypedSideQuestion(text) || _expanding)
             return;
-        // Session Mistral : une commande "/" connue part comme son prompt, Vibe ne l'interprète pas.
-        text = await ExpandCommandAsync(text);
+        var typed = text;
+        // Session Mistral : une commande "/" connue part comme son prompt, Vibe ne l'interprète pas. Entrée pendant la
+        // lecture des commandes : ignorée, le message partirait deux fois.
+        _expanding = true;
+        try
+        {
+            text = await ExpandCommandAsync(text);
+        }
+        finally
+        {
+            _expanding = false;
+        }
         if (_rewind is not null)
         {
             _sendAfterRewind = true;
@@ -429,7 +443,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
             // brouillon de la session arrêtée et le remettrait dans la saisie au retour de la session.
             ClearDraft();
             if (!_relaunch.Invoke(text))
-                RestoreDraft(text);
+                RestoreDraft(text, typed);
             return;
         }
         if (!_acceptsInput)

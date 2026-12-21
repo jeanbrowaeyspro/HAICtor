@@ -49,7 +49,7 @@ public sealed partial class ChatViewModel
     /// </summary>
     public async Task<string> ExpandCommandAsync(string text)
     {
-        if (Input.Controls is not { Provider: SessionProvider.Mistral })
+        if (!SendsToMistral)
             return text;
         var trimmed = text.TrimStart();
         if (trimmed.Length == 0 || trimmed[0] != '/')
@@ -65,4 +65,10 @@ public sealed partial class ChatViewModel
         var instructions = CustomCommands.Instructions(command);
         return arguments.Length == 0 ? instructions : instructions + "\n" + arguments;
     }
+
+    /// <summary>Texte envoyé pour une commande cliquée : son prompt si le message part à Vibe, sinon son appel "/nom".</summary>
+    public string CommandText(CustomCommand command) => SendsToMistral ? CustomCommands.Instructions(command) : command.Invocation;
+
+    /// <summary>Le prochain message part à Vibe, qui n'a pas les commandes "/" de Claude Code.</summary>
+    private bool SendsToMistral => Input.Controls is { NextProvider: SessionProvider.Mistral };
 }

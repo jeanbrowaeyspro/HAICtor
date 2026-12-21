@@ -4,6 +4,11 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 `## [X.Y.0]` (livraison). La publication (publier.cmd, script commun du skill publication-versions) vérifie la
 rubrique et en reprend le texte comme notes de la Release.
 
+## [2.9.6] - 2026-12-21
+
+- Commandes de pilotage et demandes de session : messages de refus traduits, session désignée par son titre cherchée parmi les sessions de l'arbre (archivées exclues), `SendPrompt` refusé sur une session archivée et sans toucher à la saisie affichée, dernier message lu sans figer l'interface. `OpenSession` sans `model` contrôle `effort` sur le modèle retenu pour la session. Catalogue des modèles réécrit s'il a disparu.
+- Saisie : Entrée appuyée pendant le développement d'une commande "/" ne l'envoie plus deux fois, une relance en échec remet la commande tapée et non son prompt, une commande "/" d'une session arrêtée passée à un modèle Mistral part comme son prompt. Le menu éclair envoie le prompt de la commande cliquée, même si une autre porte le même nom.
+
 ## [2.9.5] - 2026-12-21
 
 - Demandes de session d'autres logiciels : le catalogue des modèles est publié dans `haictor.catalogue.json` à côté du signe de vie, avec pour chaque modèle son fournisseur et ses niveaux d'effort, plus le modèle et l'effort par défaut des nouvelles sessions. Réécrit seulement quand le catalogue change, le signe de vie `haictor.vivant` reste inchangé.

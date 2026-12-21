@@ -204,6 +204,13 @@ public sealed class SessionControls : ObservableObject
     /// <summary>Fournisseur de l'agent en cours : un modèle de l'autre fournisseur demande une bascule.</summary>
     public SessionProvider Provider { get; init; } = SessionProvider.Claude;
 
+    /// <summary>
+    /// Agent qui reçoit le prochain message : celui de la session, ou sur une session arrêtée celui du modèle choisi
+    /// pour la relance quand il est d'un autre fournisseur (la relance bascule alors d'agent).
+    /// </summary>
+    public SessionProvider NextProvider =>
+        IsStopped && _model.Length > 0 && ModelCatalog.Models.Any(choice => choice.Value == _model) ? ModelCatalog.ProviderOf(_model) : Provider;
+
     /// <summary>Modèle de l'autre fournisseur choisi sur la session en cours : résumé puis bascule (SessionManager).</summary>
     public event EventHandler<string>? ProviderSwitchRequested;
 

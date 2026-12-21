@@ -48,7 +48,7 @@ public sealed partial class ChatViewModel
         var message = ChatDisplay.Instance.ResumeMessage.Trim();
         if (IsEnded)
         {
-            // Relance refusée : la saisie, que la relance remplace par le message, revient telle quelle.
+            // Relance refusée : la saisie revient telle qu'avant la relance (vue de la session réaffichée).
             var draft = DraftMessage ?? "";
             if (_relaunch?.Invoke(message) != true)
                 SetDraft(draft);

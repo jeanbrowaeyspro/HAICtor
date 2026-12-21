@@ -128,6 +128,13 @@ public static class FrenchCatalog
         ["Unknown model: {0} (expected: {1})"] = "Modèle inconnu : {0} (attendu : {1})",
         ["Unknown effort: {0} (expected: {1})"] = "Effort inconnu : {0} (attendu : {1})",
         ["No session in the request"] = "Aucune session dans la demande",
+        ["Session not found: {0}"] = "Session introuvable : {0}",
+        ["Several sessions named: {0}"] = "Plusieurs sessions portent ce nom : {0}",
+        ["No message in session: {0}"] = "Aucun message dans la session : {0}",
+        ["Session could not be started: {0}"] = "Impossible de lancer la session : {0}",
+        ["Archived session: {0}"] = "Session archivée : {0}",
+        ["Suggest the next message in Mistral sessions (one more prompt on the plan)"] =
+            "Suggérer le prochain message des sessions Mistral (un prompt de plus sur le forfait)",
         ["Invalid session id: {0}"] = "Identifiant de session invalide : {0}",
         ["Sessions archived: {0}"] = "Sessions archivées : {0}",
         ["Session shown"] = "Session affichée",

@@ -157,4 +157,19 @@ public sealed class ModelCatalogTests : IDisposable
         Assert.False(switched);
         Assert.Equal("mistral-large-4-0", controls.Options.Model);
     }
+
+    [Fact]
+    public void Next_message_of_a_stopped_session_goes_to_the_agent_of_the_model_chosen_for_its_relaunch()
+    {
+        var claude = SessionControls.Stopped(new SessionOptions());
+        Assert.Equal(SessionProvider.Claude, claude.NextProvider);
+        claude.Model = "mistral-large-4-0";
+        Assert.Equal(SessionProvider.Mistral, claude.NextProvider);
+
+        // Modèle par défaut ou inconnu : l'agent de la session.
+        var mistral = SessionControls.Stopped(new SessionOptions(), SessionProvider.Mistral);
+        Assert.Equal(SessionProvider.Mistral, mistral.NextProvider);
+        mistral.Model = "sonnet";
+        Assert.Equal(SessionProvider.Claude, mistral.NextProvider);
+    }
 }

@@ -170,7 +170,7 @@ public sealed class SessionRequestTests : IDisposable
         var project = Project();
         object request = field == "model"
             ? new { action = "OpenSession", folder = project, origin = "TwinCATPlus", model = value }
-            : new { action = "OpenSession", folder = project, origin = "TwinCATPlus", effort = value };
+            : new { action = "OpenSession", folder = project, origin = "TwinCATPlus", model = "Sonnet", effort = value };
         var id = WriteRequest(request);
 
         _channel.Step(true);
@@ -179,6 +179,25 @@ public sealed class SessionRequestTests : IDisposable
         Assert.False(answer.GetProperty("ok").GetBoolean());
         Assert.Contains(value, answer.GetProperty("message").GetString());
         Assert.Empty(_target.Opened);
+    }
+
+    [Fact]
+    public void Effort_without_model_is_left_to_the_target_which_knows_the_model_kept()
+    {
+        var project = Project();
+        WriteRequest(new { action = "OpenSession", folder = project, origin = "TwinCATPlus", effort = "impossible" });
+
+        _channel.Step(true);
+
+        Assert.Equal("impossible", Assert.Single(_target.Opened).Effort);
+    }
+
+    [Fact]
+    public void Effort_is_checked_against_the_efforts_of_its_model()
+    {
+        Assert.Equal("high", SessionRequestChannel.KnownEffort("sonnet", "HIGH"));
+        var refused = Assert.Throws<InvalidOperationException>(() => SessionRequestChannel.KnownEffort(null, "impossible"));
+        Assert.Contains("high", refused.Message);
     }
 
     [Fact]

@@ -13,10 +13,10 @@ Piloter HAICtor depuis la ligne de commande ou un autre logiciel (une session Cl
 
 ## Actions du canal
 
-- `ShowSession` : `sessionId` (identifiant HAICtor) ou `title` (titre exact, casse ignorée). Session sélectionnée et affichée comme par un clic dans l'arbre, parents dépliés, fenêtre restaurée et mise au premier plan. Session introuvable, ou titre partagé par plusieurs sessions : refus explicite. Réponse : `sessionId`, `title`.
+- `ShowSession` : `sessionId` (identifiant HAICtor) ou `title` (titre exact, casse ignorée, parmi les sessions de l'arbre, archivées exclues comme dans `ListSessions`). Session sélectionnée et affichée comme par un clic dans l'arbre, parents dépliés, fenêtre restaurée et mise au premier plan. Session introuvable, ou titre partagé par plusieurs sessions : refus explicite. Réponse : `sessionId`, `title`.
 - `ListSessions` : aucun paramètre. Réponse `sessions` : liste de `id`, `title`, `project`, `state` (état montré dans l'arbre). Sessions de l'arbre, archivées exclues, arrêtées comprises. Liste vide : `ok` avec le message "Aucune session".
-- `LastMessage` : `sessionId` ou `title`. Dernier texte de l'agent dans le .jsonl de la session (copie du fil pour une session Mistral), réponse `text`. Session sans message : refus explicite.
-- `SendPrompt` : `sessionId` ou `title`, et `prompt` obligatoire. Message envoyé dans le terminal si la session tourne, sinon session relancée (reprise si elle a un historique) avec le message, comme une saisie dans le chat. Réponse : `sessionId`, `title`.
+- `LastMessage` : `sessionId` ou `title`. Dernier texte de l'agent dans le .jsonl de la session (copie du fil pour une session Mistral), lu hors du fil de l'interface, réponse `text`. Session sans message : refus explicite.
+- `SendPrompt` : `sessionId` ou `title`, et `prompt` obligatoire. Message envoyé dans le terminal si la session tourne, sinon session relancée (reprise si elle a un historique) avec le message, comme une saisie dans le chat, sans toucher à la saisie affichée. Session archivée : refus explicite. Réponse : `sessionId`, `title`.
 - `ShowDashboard` : tableau de bord affiché dans la zone centrale, fenêtre mise au premier plan.
 
 ## Ligne de commande
@@ -48,5 +48,6 @@ Piloter HAICtor depuis la ligne de commande ou un autre logiciel (une session Cl
 - Réutilisation du canal des demandes de session et de son réglage, réponse `.reponse.json` étendue plutôt qu'un fichier de résultat séparé (Jean, 2026-12-21).
 - Fenêtre au premier plan pour l'affichage d'une session et du tableau de bord (Jean, 2026-12-21).
 - Session désignée par identifiant ou titre exact, liste des sessions de l'arbre archivées exclues, dernier message = dernier texte de l'agent.
+- Recherche par titre limitée aux sessions de l'arbre (archivées exclues), `SendPrompt` refusé sur une session archivée, messages de refus traduits (revue de code, 2026-12-21).
 
 Questions ouvertes : aucune

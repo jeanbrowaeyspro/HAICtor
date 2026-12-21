@@ -3,7 +3,6 @@ using HAICtor.Core.ClaudeApp;
 using HAICtor.Core.Diagnostics;
 using HAICtor.Core.Localization;
 using HAICtor.Core.Model;
-using HAICtor.Core.Providers.Vibe;
 using HAICtor.Core.Requests;
 using HAICtor.Core.Sessions;
 using HAICtor.Core.Settings;
@@ -31,7 +30,6 @@ internal sealed class SessionRequestService : ISessionRequestTarget, IDisposable
     private readonly Dispatcher _dispatcher;
     private readonly Action<Guid, string> _notify;
     private readonly Action _bringToFront;
-    private readonly VibeThreads _vibe;
     private readonly SessionRequestChannel _channel;
     private readonly WakeableLoop _loop;
     private readonly CancellationTokenSource _stopping = new();
@@ -53,7 +51,6 @@ internal sealed class SessionRequestService : ISessionRequestTarget, IDisposable
         _dispatcher = dispatcher;
         _notify = notify;
         _bringToFront = bringToFront;
-        _vibe = new VibeThreads(paths.VibeThreadsDirectory);
         _channel = new SessionRequestChannel(paths.SessionRequestsDirectory, version, this,
             defaultOptions: () => _store.DefaultLaunchOptions());
         _loop = new WakeableLoop(_ => Task.FromResult(Step()), TimeSpan.FromSeconds(2));
@@ -100,10 +97,12 @@ internal sealed class SessionRequestService : ISessionRequestTarget, IDisposable
         if (request.Model.Length > 0 || request.Effort.Length > 0)
         {
             var chosen = _store.LaunchOptionsOf(environment);
+            var model = request.Model.Length > 0 ? request.Model : chosen.Model;
             options = chosen with
             {
-                Model = request.Model.Length > 0 ? request.Model : chosen.Model,
-                Effort = request.Effort.Length > 0 ? request.Effort : chosen.Effort,
+                Model = model,
+                // Effort contrôlé sur le modèle retenu, qui peut être le dernier choix de l'environnement.
+                Effort = request.Effort.Length > 0 ? SessionRequestChannel.KnownEffort(model, request.Effort) : chosen.Effort,
             };
         }
         var session = _sidebar.StartNewSession(project, environment, request.Title, request.Prompt, options: options);
@@ -146,7 +145,7 @@ internal sealed class SessionRequestService : ISessionRequestTarget, IDisposable
         foreach (var id in sessionIds)
         {
             var session = _store.Sessions.FirstOrDefault(s => s.Id == id)
-                ?? throw new InvalidOperationException($"Session not found: {id}");
+                ?? throw NotFound(id.ToString());
             sessions.Add(session);
         }
         foreach (var session in sessions)
@@ -154,19 +153,23 @@ internal sealed class SessionRequestService : ISessionRequestTarget, IDisposable
         return _sidebar.ArchiveSessions(sessions);
     }, DispatcherPriority.Normal, _stopping.Token);
 
-    /// <summary>Session désignée par identifiant, ou par titre exact (casse ignorée) ; lève si introuvable ou ambiguë.</summary>
+    /// <summary>
+    /// Session désignée par identifiant, ou par titre exact (casse ignorée) parmi les sessions de l'arbre, archivées
+    /// exclues comme dans <see cref="List"/> ; lève si introuvable ou ambiguë.
+    /// </summary>
     private Session FindCore(SessionRef reff)
     {
         if (reff.Id is { } id)
-            return _store.Sessions.FirstOrDefault(s => s.Id == id)
-                ?? throw new InvalidOperationException($"Session not found: {id}");
-        var matches = _store.Sessions.Where(s => string.Equals(s.Name, reff.Title, StringComparison.OrdinalIgnoreCase)).ToList();
+            return _store.Sessions.FirstOrDefault(s => s.Id == id) ?? throw NotFound(id.ToString());
+        var matches = _store.Sessions
+            .Where(s => !s.IsArchived && string.Equals(s.Name, reff.Title, StringComparison.OrdinalIgnoreCase)).ToList();
         if (matches.Count > 1)
-            throw new InvalidOperationException($"Several sessions named: {reff.Title}");
-        return matches.Count == 1
-            ? matches[0]
-            : throw new InvalidOperationException($"Session not found: {reff.Title}");
+            throw new InvalidOperationException(Localizer.Instance.Format("Several sessions named: {0}", reff.Title));
+        return matches.Count == 1 ? matches[0] : throw NotFound(reff.Title);
     }
+
+    private static InvalidOperationException NotFound(string session) =>
+        new(Localizer.Instance.Format("Session not found: {0}", session));
 
     public OpenedSession Show(SessionRef reff) => _dispatcher.Invoke(() =>
     {
@@ -183,33 +186,25 @@ internal sealed class SessionRequestService : ISessionRequestTarget, IDisposable
                 s.ShownState().ToString()))
             .ToList(), DispatcherPriority.Normal, _stopping.Token);
 
-    public string LastMessage(SessionRef reff) => _dispatcher.Invoke(() =>
+    /// <summary>Dernier texte de l'agent : la session est cherchée sur le fil de l'interface, son fil lu hors de ce fil.</summary>
+    public string LastMessage(SessionRef reff)
     {
-        var session = FindCore(reff);
-        var entries = session.Provider == SessionProvider.Mistral
-            ? VibeEntries(session)
-            : TranscriptEntries.ReadFile(TranscriptPath(session));
-        return entries.LastOrDefault(entry => entry.Kind == TranscriptEntryKind.Text)?.Text
-            ?? throw new InvalidOperationException($"No message in session: {session.Name}");
-    }, DispatcherPriority.Normal, _stopping.Token);
-
-    /// <summary>Copie du fil d'une session Mistral ; vide sans copie (session créée hors de HAICtor).</summary>
-    private IReadOnlyList<TranscriptEntry> VibeEntries(Session session) =>
-        session.VibeSessionId is { Length: > 0 } vibeId ? _vibe.Read(vibeId) : [];
-
-    /// <summary>Fichier .jsonl d'une session Claude, dans le dossier projects de son environnement.</summary>
-    private string TranscriptPath(Session session)
-    {
-        var environment = _store.Workspace.FindEnvironment(session.EnvironmentId, out var project);
-        return TranscriptLocator.Locate(TranscriptLocator.ProjectsRoot(environment?.Variables),
-            project is null ? "" : WorkspaceStore.WorkingFolderOf(session, project), session.ClaudeSessionId);
+        var (name, read) = _dispatcher.Invoke(() =>
+        {
+            var session = FindCore(reff);
+            return (session.Name, _sessions.CurrentEntries(session));
+        }, DispatcherPriority.Normal, _stopping.Token);
+        return read().LastOrDefault(entry => entry.Kind == TranscriptEntryKind.Text)?.Text
+            ?? throw new InvalidOperationException(Localizer.Instance.Format("No message in session: {0}", name));
     }
 
     public OpenedSession SendPrompt(SessionRef reff, string prompt) => _dispatcher.Invoke(() =>
     {
         var session = FindCore(reff);
+        if (session.IsArchived)
+            throw new InvalidOperationException(Localizer.Instance.Format("Archived session: {0}", session.Name));
         if (!_sessions.Relaunch(session, prompt))
-            throw new InvalidOperationException($"Session could not be started: {session.Name}");
+            throw new InvalidOperationException(Localizer.Instance.Format("Session could not be started: {0}", session.Name));
         return new OpenedSession(session.Id, session.Name);
     }, DispatcherPriority.Normal, _stopping.Token);
 

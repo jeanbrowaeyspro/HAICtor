@@ -188,7 +188,8 @@ public sealed class SessionRequestChannel
         _catalogSignature = null;
         if (File.Exists(HeartbeatFile))
             SafeFile.TryDelete(HeartbeatFile);
-        SafeFile.TryDelete(CatalogFile);
+        if (File.Exists(CatalogFile))
+            SafeFile.TryDelete(CatalogFile);
     }
 
     private void WriteHeartbeatIfDue()
@@ -201,9 +202,8 @@ public sealed class SessionRequestChannel
     }
 
     /// <summary>
-    /// Catalogue récrit seulement quand son contenu change (modèles, efforts ou défaut des nouvelles sessions) : la
-    /// signature gardée évite une réécriture à chaque passe. Oubliée avec le signe de vie, le fichier supprimé est
-    /// récrit à la passe suivante.
+    /// Catalogue récrit seulement quand son contenu change (modèles, efforts ou défaut des nouvelles sessions) ou quand
+    /// le fichier a disparu : la signature, recalculée à chaque passe, évite une réécriture à l'identique.
     /// </summary>
     private void WriteCatalogIfChanged()
     {
@@ -211,7 +211,7 @@ public sealed class SessionRequestChannel
         var models = ModelCatalog.Models.Select(model => new CatalogModel(model.Value, model.Label, model.Group ?? "",
             ModelCatalog.EffortsFor(model.Value).Select(effort => new CatalogEffort(effort.Value, effort.Label)).ToArray())).ToArray();
         var signature = JsonSerializer.Serialize(new { options.Model, options.Effort, models }, AnswerOptions);
-        if (signature == _catalogSignature)
+        if (signature == _catalogSignature && File.Exists(CatalogFile))
             return;
         var content = new CatalogContent(_clock.GetUtcNow().ToLocalTime().ToString("o"), _version,
             options.Model, options.Effort, models);
@@ -299,12 +299,10 @@ public sealed class SessionRequestChannel
         var knownModel = model.Length > 0 ? Known(ModelCatalog.Models, model) : null;
         if (model.Length > 0 && knownModel is null)
             return Refuse(Localizer.Instance.Format("Unknown model: {0} (expected: {1})", model, List(ModelCatalog.Models)));
-        var efforts = ModelCatalog.EffortsFor(knownModel?.Value);
-        var knownEffort = effort.Length > 0 ? Known(efforts, effort) : null;
-        if (effort.Length > 0 && knownEffort is null)
-            return Refuse(Localizer.Instance.Format("Unknown effort: {0} (expected: {1})", effort, List(efforts)));
+        // Sans modèle, l'effort se contrôle sur le modèle retenu pour la session, connu seulement de la cible.
+        var knownEffort = knownModel is not null && effort.Length > 0 ? KnownEffort(knownModel.Value, effort) : effort;
         var session = _target.Open(new SessionOpenRequest(folder, title, origin, machine, prompt,
-            knownModel?.Value ?? "", knownEffort?.Value ?? ""));
+            knownModel?.Value ?? "", knownEffort));
         Log.Info($"Session {session.Id} ouverte à la demande de {Named(origin)} : {folder}");
         return new SessionRequestAnswer(true, Localizer.Instance["Session started"], session.Id.ToString(), session.Title);
     }
@@ -412,6 +410,17 @@ public sealed class SessionRequestChannel
     /// <summary>Entrée de la liste dont la valeur est <paramref name="value"/>, casse ignorée, nulle si absente.</summary>
     private static SessionChoice<string>? Known(IReadOnlyList<SessionChoice<string>> choices, string value) =>
         choices.FirstOrDefault(choice => string.Equals(choice.Value, value, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Effort de la liste de <paramref name="model"/> (casse ignorée), avec la casse du catalogue ; lève
+    /// <see cref="InvalidOperationException"/> avec les valeurs attendues s'il n'y figure pas.
+    /// </summary>
+    public static string KnownEffort(string? model, string effort)
+    {
+        var efforts = ModelCatalog.EffortsFor(model);
+        return Known(efforts, effort)?.Value
+            ?? throw new InvalidOperationException(Localizer.Instance.Format("Unknown effort: {0} (expected: {1})", effort, List(efforts)));
+    }
 
     /// <summary>Valeurs acceptées, pour le message de refus (Claude puis Mistral pour les modèles).</summary>
     private static string List(IReadOnlyList<SessionChoice<string>> choices) =>

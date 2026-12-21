@@ -98,7 +98,7 @@ public sealed class QuickActionsMenu(ChatViewModel chat) : ObservableObject
     {
         Close();
         // Vibe n'a pas les commandes "/" de Claude Code : il reçoit le prompt de la commande.
-        var text = await chat.ExpandCommandAsync(command.Invocation);
+        var text = chat.CommandText(command);
         if (insertOnly)
         {
             chat.InsertCommand(text);

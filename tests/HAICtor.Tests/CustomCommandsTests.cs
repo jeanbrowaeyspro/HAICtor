@@ -228,4 +228,31 @@ public sealed class CustomCommandsTests
         Assert.True(sent.Submit);
         Assert.Equal("", chat.Draft);
     }
+
+    [Fact]
+    public async Task Failed_relaunch_gives_back_the_typed_command_not_its_prompt()
+    {
+        using var temp = new TempDirectory();
+        var config = Path.Combine(temp.Path, "config");
+        var project = Path.Combine(temp.Path, "projet");
+        CustomCommands.Write(CustomCommands.FolderOf(CustomCommandOrigin.Personal, config, project)!, "publier", "Publie",
+            "Vérifie les branches.", null, null);
+
+        var console = new RecordingConsole();
+        var chat = new ChatViewModel(console, new RecordingResponder());
+        chat.Input.SetProject(project, config);
+        chat.Input.Controls = SessionControls.Stopped(new SessionOptions(), SessionProvider.Mistral);
+        string? relaunched = null;
+        chat.End(text =>
+        {
+            relaunched = text;
+            return false;
+        });
+        chat.Draft = "/publier sur main";
+
+        await chat.SendAsync();
+
+        Assert.Equal("Vérifie les branches.\nsur main", relaunched);
+        Assert.Equal("/publier sur main", chat.Draft);
+    }
 }

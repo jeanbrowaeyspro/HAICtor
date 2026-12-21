@@ -530,6 +530,22 @@ internal sealed partial class SessionManager : IDisposable
         TranscriptLocator.Locate(ProjectsRootOf(info), info.WorkingDirectory, info.ClaudeSessionId);
 
     /// <summary>
+    /// Lecture du fil de la conversation en cours (copie Mistral, ou .jsonl Claude), à lancer hors du fil de
+    /// l'interface : fil vide si la session n'a pas de copie Mistral ou si son environnement est introuvable.
+    /// </summary>
+    internal Func<IReadOnlyList<TranscriptEntry>> CurrentEntries(Session session)
+    {
+        if (session.Provider == SessionProvider.Mistral)
+        {
+            var threads = VibeThreads;
+            return session.VibeSessionId is { Length: > 0 } id ? () => threads.Read(id) : () => [];
+        }
+        return TryGetLaunchInfo(session) is { } info && TranscriptPath(info) is var path
+            ? () => TranscriptEntries.ReadFile(path)
+            : () => [];
+    }
+
+    /// <summary>
     /// Affiche l'historique d'une session qui ne tourne pas, lu dans son fichier .jsonl : chat vide s'il n'existe
     /// pas encore. Le message saisi relance la session (<see cref="Relaunch"/>).
     /// </summary>
@@ -581,7 +597,8 @@ internal sealed partial class SessionManager : IDisposable
     /// <summary>
     /// Message envoyé à une session : dans son terminal si elle tourne, sinon la session est lancée (reprise si elle a
     /// un historique) et le message lui est envoyé dès qu'elle accepte la saisie ; message vide (bouton Reprendre sans
-    /// message de reprise) : lancée seule. Faux si elle n'a pas pu démarrer.
+    /// message de reprise) : lancée seule. Faux si elle n'a pas pu démarrer : la saisie affichée n'est pas touchée,
+    /// l'appelant remet le message où il faut.
     /// </summary>
     internal bool Relaunch(Session session, string text)
     {
@@ -592,12 +609,7 @@ internal sealed partial class SessionManager : IDisposable
             return true;
         }
         Start(session, text.Length > 0 ? text : null);
-        if (FindRunning(session) is not null)
-            return true;
-        // Démarrage refusé ou en échec : le message reste dans la saisie affichée ; sans message, elle n'est pas touchée.
-        if (text.Length > 0 && _shown == session && _host.Content is SessionView view)
-            view.Chat.RestoreDraft(text);
-        return false;
+        return FindRunning(session) is not null;
     }
 
     private string ProjectsRootOf(SessionLaunchInfo info) => ProjectsRootOf(info.EnvironmentVariables);
@@ -619,6 +631,9 @@ internal sealed partial class SessionManager : IDisposable
     internal Func<bool> SummaryRisk { get; init; } = () => false;
 
     internal Func<bool> SummarySuggestion { get; init; } = () => false;
+
+    /// <summary>Réglage "Suggérer le prochain message des sessions Mistral" (un prompt de plus sur le forfait).</summary>
+    internal Func<bool> MistralSuggestion { get; init; } = () => false;
 
     private TurnSummarizer Summarizer => _summarizer ??= new TurnSummarizer(BackgroundClaude, SummaryModel, SummaryRisk, SummarySuggestion);
 
