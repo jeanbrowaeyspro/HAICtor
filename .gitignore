@@ -1,7 +1,8 @@
 [Bb]in/
 [Oo]bj/
 dist/
-build/
+build/*
+!build/Construire.ps1
 publish/
 .vs/
 *.exe

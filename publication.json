@@ -1,0 +1,16 @@
+{
+  "nom": "HAICtor",
+  "version": { "fichier": "Versions.props", "xml": "HaictorVersion" },
+  "changelog": "CHANGELOG.md",
+  "controles": [
+    "dotnet test HAICtor.sln -c Release --nologo -v q"
+  ],
+  "construction": [
+    "powershell -NoProfile -ExecutionPolicy Bypass -File build\\Construire.ps1 -Version {version}"
+  ],
+  "fichiers": [
+    "build\\publication\\installer\\HAICtor-Setup-{version}.exe"
+  ],
+  "empreintes": true,
+  "titre": "HAICtor {numero}"
+}
