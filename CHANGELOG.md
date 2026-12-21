@@ -4,6 +4,10 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 `## [X.Y.0]` (livraison). La publication (publier.cmd, script commun du skill publication-versions) vérifie la
 rubrique et en reprend le texte comme notes de la Release.
 
+## [2.9.3] - 2026-12-21
+
+- Sessions Mistral : l'identifiant de session Vibe est enregistré dès l'ouverture, le fil de la conversation n'est plus perdu au redémarrage de HAICtor.
+
 ## [2.9.2] - 2026-12-21
 
 - Statistiques : barres en jetons bruts par modèle utilisé, une ligne et une couleur stable par modèle (mémorisée en base, nom dérivé de l'identifiant, sans tarif). Liste figée des familles de modèles, colonnes Équivalent / Valeur API et montant du total supprimés.
