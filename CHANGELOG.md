@@ -6,6 +6,7 @@ rubrique et en reprend le texte comme notes de la Release.
 
 ## [2.9.1] - 2026-12-21
 
+- Commandes "/" d'une session Mistral : une commande personnalisée connue, tapée dans la saisie ou choisie dans la complétion, part comme son prompt suivi de ses arguments sur une nouvelle ligne, comme par le menu éclair, session lancée ou arrêtée. Une commande inconnue part telle quelle.
 - Commandes de pilotage de HAICtor depuis la ligne de commande ou un autre logiciel, par le canal des demandes de
   session et son réglage d'acceptation : nouvelles actions `ShowSession` (afficher une session par identifiant ou
   titre, fenêtre au premier plan), `ListSessions` (titre, identifiant, projet, état), `LastMessage` (dernier message

@@ -2,6 +2,7 @@ using HAICtor.Core.Activity;
 using HAICtor.Core.Chat;
 using HAICtor.Core.Chat.QuickActions;
 using HAICtor.Core.Model;
+using HAICtor.Core.Sessions;
 using HAICtor.Core.Sync;
 
 namespace HAICtor.Tests;
@@ -120,5 +121,57 @@ public sealed class CustomCommandsTests
         chat.Draft = "sur la branche main";
         chat.InsertCommand("/publier");
         Assert.Equal("/publier sur la branche main", chat.Draft);
+    }
+
+    [Fact]
+    public async Task Typed_command_is_expanded_in_a_Mistral_session_only()
+    {
+        using var temp = new TempDirectory();
+        var config = Path.Combine(temp.Path, "config");
+        var project = Path.Combine(temp.Path, "projet");
+        CustomCommands.Write(CustomCommands.FolderOf(CustomCommandOrigin.Personal, config, project)!, "publier", "Publie",
+            "Vérifie les branches.\nPuis publie.", null, null);
+        CustomCommands.Write(CustomCommands.FolderOf(CustomCommandOrigin.Project, config, project)!, "tests", "Lance les tests",
+            "dotnet test", null, null);
+
+        var console = new RecordingConsole();
+        var chat = new ChatViewModel(console, new RecordingResponder());
+        chat.Input.SetProject(project, config);
+        chat.Input.Controls = new SessionControls(console, new SessionOptions()) { Provider = SessionProvider.Mistral };
+
+        Assert.Equal("Vérifie les branches.\nPuis publie.", await chat.ExpandCommandAsync("/publier"));
+        Assert.Equal("Vérifie les branches.\nPuis publie.\nsur main", await chat.ExpandCommandAsync("/publier sur main"));
+        Assert.Equal("dotnet test", await chat.ExpandCommandAsync("/tests"));
+        // Commande inconnue ou texte ordinaire : rien ne change.
+        Assert.Equal("/inconnue args", await chat.ExpandCommandAsync("/inconnue args"));
+        Assert.Equal("texte simple", await chat.ExpandCommandAsync("texte simple"));
+
+        // Session Claude : la commande part telle quelle, c'est Claude Code qui l'interprète.
+        chat.Input.Controls = new SessionControls(console, new SessionOptions()) { Provider = SessionProvider.Claude };
+        Assert.Equal("/publier sur main", await chat.ExpandCommandAsync("/publier sur main"));
+    }
+
+    [Fact]
+    public async Task Typed_command_is_sent_expanded_in_a_Mistral_session()
+    {
+        using var temp = new TempDirectory();
+        var config = Path.Combine(temp.Path, "config");
+        var project = Path.Combine(temp.Path, "projet");
+        CustomCommands.Write(CustomCommands.FolderOf(CustomCommandOrigin.Personal, config, project)!, "publier", "Publie",
+            "Vérifie les branches.\nPuis publie.", null, null);
+
+        var console = new RecordingConsole();
+        var chat = new ChatViewModel(console, new RecordingResponder());
+        chat.ApplyRelay(new HookSnapshot(SessionState.Idle, null, false), []);
+        chat.Input.SetProject(project, config);
+        chat.Input.Controls = new SessionControls(console, new SessionOptions()) { Provider = SessionProvider.Mistral };
+        chat.Draft = "/publier sur main";
+
+        await chat.SendAsync();
+
+        var sent = Assert.Single(console.Sent);
+        Assert.Equal("Vérifie les branches.\nPuis publie.\nsur main", sent.Text);
+        Assert.True(sent.Submit);
+        Assert.Equal("", chat.Draft);
     }
 }

@@ -1,4 +1,5 @@
 using HAICtor.Core.Chat.QuickActions;
+using HAICtor.Core.Model;
 
 namespace HAICtor.Core.Chat;
 
@@ -34,4 +35,28 @@ public sealed partial class ChatViewModel
     /// <summary>Commande mise en tête de la saisie, sans partir, pour y ajouter des arguments.</summary>
     public void InsertCommand(string invocation) =>
         Draft = Draft.Trim().Length == 0 ? invocation + " " : invocation + " " + Draft.TrimStart();
+
+    /// <summary>
+    /// Commande "/nom args" d'une session Mistral remplacée par les instructions de la commande connue, suivies de ses
+    /// arguments sur une nouvelle ligne : Vibe n'a pas les commandes "/" de Claude Code. Tout autre texte (session
+    /// Claude, texte qui ne commence pas par "/", commande inconnue) est rendu tel quel.
+    /// </summary>
+    public async Task<string> ExpandCommandAsync(string text)
+    {
+        if (Input.Controls is not { Provider: SessionProvider.Mistral })
+            return text;
+        var trimmed = text.TrimStart();
+        if (trimmed.Length == 0 || trimmed[0] != '/')
+            return text;
+        var end = trimmed.IndexOfAny([' ', '\t', '\r', '\n']);
+        var invocation = end < 0 ? trimmed : trimmed[..end];
+        var arguments = end < 0 ? "" : trimmed[(end + 1)..].TrimStart();
+        var commands = await Task.Run(() => CustomCommands.Read(Input.ConfigDirectory, Input.ProjectDirectory));
+        var command = commands.FirstOrDefault(candidate =>
+            string.Equals(candidate.Invocation, invocation, StringComparison.OrdinalIgnoreCase));
+        if (command is null)
+            return text;
+        var instructions = CustomCommands.Instructions(command);
+        return arguments.Length == 0 ? instructions : instructions + "\n" + arguments;
+    }
 }

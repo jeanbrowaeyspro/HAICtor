@@ -147,7 +147,7 @@ public sealed class ChatInput
                     : InputKeyResult.Ignored;
             case InputKey.Down when History.IsBrowsing && !text[Math.Min(caret, text.Length)..].Contains('\n'):
                 return History.Next() is { } next ? InputKeyResult.Done(Recall(next, atEnd: true)) : InputKeyResult.Ignored;
-            case InputKey.ShiftTab when Controls is { } controls:
+            case InputKey.ShiftTab when Controls is { IsStopped: false } controls:
                 controls.CyclePermissionMode();
                 return InputKeyResult.Done();
             case InputKey.Search when _searching && open:

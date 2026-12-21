@@ -66,7 +66,8 @@ public sealed class SessionControls : ObservableObject
     /// Choix d'une session arrêtée, montrés dans la barre de session : rien n'est envoyé, un choix changé vaut pour
     /// son prochain lancement (<see cref="OptionsChanged"/>), le bouton Compacter est grisé.
     /// </summary>
-    public static SessionControls Stopped(SessionOptions options) => new(StoppedConsole.Instance, options) { IsStopped = true };
+    public static SessionControls Stopped(SessionOptions options, SessionProvider provider = SessionProvider.Claude) =>
+        new(StoppedConsole.Instance, options) { IsStopped = true, Provider = provider };
 
     /// <summary>Session arrêtée (<see cref="Stopped"/>).</summary>
     public bool IsStopped { get; private init; }

@@ -408,6 +408,8 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         var text = ChatMessage.Compose(Draft.Trim().Length == 0 ? "" : Draft.TrimEnd(), Attachments.Select(attachment => attachment.Path));
         if (text.Length == 0 || AskTypedSideQuestion(text))
             return;
+        // Session Mistral : une commande "/" connue part comme son prompt, Vibe ne l'interprète pas.
+        text = await ExpandCommandAsync(text);
         if (_rewind is not null)
         {
             _sendAfterRewind = true;

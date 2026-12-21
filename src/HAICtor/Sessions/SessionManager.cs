@@ -542,6 +542,7 @@ internal sealed partial class SessionManager : IDisposable
             // Fil Mistral : la copie gardée par HAICtor, sans relancer Vibe.
             if (session.VibeSessionId is { } id)
                 history.Chat.Apply(VibeThreads.Read(id), restarted: false);
+            history.Chat.Input.SetProject(vibeInfo.WorkingDirectory, TranscriptLocator.ConfigDirectory());
             ShowEarlier(session, vibeInfo, history.Chat);
         }
         else if (!Moves.IsMoving(session) && TryGetLaunchInfo(session) is { } info)
@@ -571,7 +572,7 @@ internal sealed partial class SessionManager : IDisposable
     /// </summary>
     private SessionControls StoppedControls(Session session)
     {
-        var controls = SessionControls.Stopped(_store.ChosenOptionsOf(session));
+        var controls = SessionControls.Stopped(_store.ChosenOptionsOf(session), session.Provider);
         controls.LastExchangeAt = session.LastExchangeAt;
         controls.OptionsChanged += (_, _) => _store.SetLaunchOptions(session, controls.Options);
         return controls;
@@ -1170,10 +1171,15 @@ internal sealed partial class SessionManager : IDisposable
     {
         var active = DisplayedSession;
         var vibe = DisplayedVibe;
-        if (active is not null || vibe is not null || _host.Content is not SessionView)
+        if (active is not null || vibe is not null || _host.Content is not SessionView view)
             _stopped = null;
         else
+        {
             _stopped ??= StoppedControls(_shown!);
+            // Le chat d'une session arrêtée connaît son fournisseur par ces contrôles (commandes "/" d'une session Mistral).
+            if (view.Chat.Input.Controls is null)
+                view.Chat.Input.Controls = _stopped;
+        }
         Bar.Current = active?.Controls ?? vibe?.Controls ?? _stopped;
         Bar.Chat = active?.Chat ?? vibe?.Chat;
     }

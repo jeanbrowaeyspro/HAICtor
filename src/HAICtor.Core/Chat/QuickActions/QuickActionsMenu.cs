@@ -1,4 +1,3 @@
-using HAICtor.Core.Model;
 using HAICtor.Core.ViewModels;
 
 namespace HAICtor.Core.Chat.QuickActions;
@@ -95,19 +94,17 @@ public sealed class QuickActionsMenu(ChatViewModel chat) : ObservableObject
     public void Close() => IsOpen = false;
 
     /// <summary>Clic sur une commande : elle part ; <paramref name="insertOnly"/> (Maj+clic) la met dans la saisie.</summary>
-    public Task RunAsync(CustomCommand command, bool insertOnly)
+    public async Task RunAsync(CustomCommand command, bool insertOnly)
     {
         Close();
         // Vibe n'a pas les commandes "/" de Claude Code : il reçoit le prompt de la commande.
-        var text = chat.Input.Controls is { Provider: SessionProvider.Mistral }
-            ? CustomCommands.Instructions(command)
-            : command.Invocation;
+        var text = await chat.ExpandCommandAsync(command.Invocation);
         if (insertOnly)
         {
             chat.InsertCommand(text);
-            return Task.CompletedTask;
+            return;
         }
-        return chat.RunCommandAsync(text);
+        await chat.RunCommandAsync(text);
     }
 
     private void Filter()
