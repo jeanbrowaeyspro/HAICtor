@@ -1,8 +1,17 @@
 # Modifications de HAICtor
 
-Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (version d'essai) ou `## [X.Y.0]`
-(livraison). Le workflow de publication refuse une étiquette sans rubrique et en reprend le texte comme notes de la
-Release.
+Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (version d'essai) ou `## [X.Y]` /
+`## [X.Y.0]` (livraison). La publication (publier.cmd, script commun du skill publication-versions) vérifie la
+rubrique et en reprend le texte comme notes de la Release.
+
+## [2.8.2] - 2026-12-21
+
+- Publication passée au mode commun (skill publication-versions) : `publier.cmd` et `publication.json` à la racine,
+  construction sur le poste par `build\Construire.ps1` pour les essais comme pour les livraisons, relais en .NET
+  normal, plus de workflow GitHub sur étiquette. Ancien `publier-essai.ps1` retiré.
+- Recherche de mise à jour : une seule Release lue à chaque recherche, sans cache, comparée indice par indice à
+  la version qui tourne. Dernière version normale, ou dernière publication préversions comprises quand la case
+  "Inclure les versions d'essai" est cochée.
 
 ## [2.8.1] - 2026-12-21
 
