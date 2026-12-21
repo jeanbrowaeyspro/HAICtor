@@ -331,6 +331,80 @@ public class AcpTests
     }
 
     [Fact]
+    public async Task Model_chosen_during_a_turn_is_kept_and_sent_at_the_next_pause()
+    {
+        using var agent = new FakeAgent();
+        agent.Answer("initialize", _ => new JsonObject());
+        agent.Answer("session/new", _ => SessionWithModels("addced4d", "mistral-large", "mistral-small"));
+        using var vibe = new VibeAgent(agent.Client(), "C:\\Projet", action => { lock (agent) action(); });
+        var sent = new List<string>();
+        agent.Answer("session/set_config_option", parameters =>
+        {
+            sent.Add(parameters!["value"]!.GetValue<string>());
+            return SessionWithModels(parameters["sessionId"]!.GetValue<string>(), "mistral-small", "mistral-large");
+        });
+        // Agent occupé : sa réponse au message ne part qu'à l'ouverture de la porte.
+        using var gate = new ManualResetEventSlim();
+        agent.Answer("session/prompt", _ =>
+        {
+            gate.Wait(TimeSpan.FromSeconds(30));
+            return new JsonObject { ["stopReason"] = "end_turn" };
+        });
+        await vibe.OpenAsync(null, "2.9.5").WaitAsync(Timeout);
+
+        // Tour en cours : le choix est gardé, l'appel rend sans rien envoyer (sinon il attendrait la réponse
+        // que l'agent occupé ne donne pas).
+        var turn = vibe.PromptAsync("Salut");
+        Assert.True(vibe.IsRunning);
+        await vibe.SetOptionAsync(VibeAgent.ModelConfigId, "mistral-small").WaitAsync(Timeout);
+        Assert.Empty(sent);
+
+        // Pause : le choix part, et la réponse de Vibe fait foi.
+        gate.Set();
+        await turn.WaitAsync(Timeout);
+        for (var waited = 0; sent.Count == 0 && waited < 100; waited++)
+            await Task.Delay(50);
+        Assert.Equal(["mistral-small"], sent);
+        for (var waited = 0; vibe.Options.FirstOrDefault(option => option.Id == VibeAgent.ModelConfigId)?.Current != "mistral-small" && waited < 100; waited++)
+            await Task.Delay(50);
+        Assert.Equal("mistral-small", vibe.Options.Single(option => option.Id == VibeAgent.ModelConfigId).Current);
+    }
+
+    [Fact]
+    public async Task Model_chosen_back_to_the_current_one_during_a_turn_sends_nothing_at_the_pause()
+    {
+        using var agent = new FakeAgent();
+        agent.Answer("initialize", _ => new JsonObject());
+        agent.Answer("session/new", _ => SessionWithModels("addced4d", "mistral-large", "mistral-small"));
+        using var vibe = new VibeAgent(agent.Client(), "C:\\Projet", action => { lock (agent) action(); });
+        var sent = new List<string>();
+        agent.Answer("session/set_config_option", parameters =>
+        {
+            sent.Add(parameters!["value"]!.GetValue<string>());
+            return SessionWithModels(parameters["sessionId"]!.GetValue<string>(), "mistral-large", "mistral-small");
+        });
+        using var gate = new ManualResetEventSlim();
+        agent.Answer("session/prompt", _ =>
+        {
+            gate.Wait(TimeSpan.FromSeconds(30));
+            return new JsonObject { ["stopReason"] = "end_turn" };
+        });
+        await vibe.OpenAsync(null, "2.9.5").WaitAsync(Timeout);
+
+        var turn = vibe.PromptAsync("Salut");
+        Assert.True(vibe.IsRunning);
+        await vibe.SetOptionAsync(VibeAgent.ModelConfigId, "mistral-small").WaitAsync(Timeout);
+        // Retour au modèle en vigueur pendant le tour : le choix en attente est annulé.
+        await vibe.SetOptionAsync(VibeAgent.ModelConfigId, "mistral-large").WaitAsync(Timeout);
+
+        gate.Set();
+        await turn.WaitAsync(Timeout);
+        await Task.Delay(300);
+        Assert.Empty(sent);
+        Assert.Equal("mistral-large", vibe.Options.Single(option => option.Id == VibeAgent.ModelConfigId).Current);
+    }
+
+    [Fact]
     public async Task Vibe_agent_knows_its_session_id_when_open_returns_even_with_a_deferred_post()
     {
         using var agent = new FakeAgent();

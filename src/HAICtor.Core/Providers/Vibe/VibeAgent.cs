@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using HAICtor.Core.Chat;
+using HAICtor.Core.Diagnostics;
 using HAICtor.Core.Json;
 using HAICtor.Core.Providers.Acp;
 using HAICtor.Core.Relay;
@@ -34,6 +35,8 @@ public sealed class VibeAgent : IDisposable
     private readonly Dictionary<string, (string Tool, string Input)> _toolCalls = [];
     private readonly Dictionary<string, PendingPermission> _permissions = [];
     private StringBuilder? _quietReply;
+    /// <summary>Modèle choisi pendant un tour : gardé, envoyé à la pause suivante (fin du tour).</summary>
+    private string? _modelAtNextPause;
     private bool _disposed;
 
     /// <param name="post">Exécute l'action sur le fil de l'interface ; directe dans les tests.</param>
@@ -231,13 +234,36 @@ public sealed class VibeAgent : IDisposable
         Publish();
     }
 
-    /// <summary>Change un réglage ; seule la réponse de Vibe fait foi (une notification contraire peut la précéder).</summary>
+    /// <summary>
+    /// Change un réglage ; seule la réponse de Vibe fait foi (une notification contraire peut la précéder).
+    /// Modèle choisi pendant un tour : rien n'est envoyé pendant le travail, le choix est gardé (le dernier l'emporte,
+    /// un retour au modèle en vigueur annule un choix en attente) et part à la pause suivante, en fin de tour.
+    /// </summary>
     public async Task SetOptionAsync(string configId, string value)
     {
         if (SessionId is not { } id)
             return;
+        if (configId == ModelConfigId && IsRunning)
+        {
+            _modelAtNextPause = value;
+            return;
+        }
         var options = await _client.SetOptionAsync(id, configId, value);
         _post(() => SetOptions(options));
+    }
+
+    /// <summary>Modèle gardé pendant le tour, envoyé à la pause ; un échec (agent arrêté entre-temps) ne remonte pas.</summary>
+    private async Task ApplyModelAtNextPauseAsync(string model)
+    {
+        try
+        {
+            await SetOptionAsync(ModelConfigId, model);
+        }
+        catch (Exception exception) when (exception is AcpException or IOException or ObjectDisposedException
+                                              or InvalidOperationException)
+        {
+            Log.Info($"Modèle choisi pendant le tour non appliqué ({exception.Message})");
+        }
     }
 
     private async Task<string?> RunTurnAsync(IEnumerable<AcpPromptPart> parts, bool quiet, StringBuilder? reply = null)
@@ -270,6 +296,13 @@ public sealed class VibeAgent : IDisposable
                         IsRunning = false;
                         Transcript.Flush();
                         Publish();
+                        // Pause : le modèle choisi pendant le tour part, s'il diffère de celui en vigueur.
+                        if (!_disposed && _modelAtNextPause is { } model)
+                        {
+                            _modelAtNextPause = null;
+                            if (Options.FirstOrDefault(option => option.Id == ModelConfigId)?.Current != model)
+                                ApplyModelAtNextPauseAsync(model).Forget();
+                        }
                     }
                 });
             }

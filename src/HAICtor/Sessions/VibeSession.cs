@@ -219,7 +219,16 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
         return VibeModes.Choose(mode, available) is { } value ? SetAsync(VibeModes.ConfigId, value) : Task.CompletedTask;
     }
 
-    public Task SetModelAsync(string model) => _leaving ? Task.CompletedTask : SetChoiceAsync(VibeAgent.ModelConfigId, model);
+    public Task SetModelAsync(string model)
+    {
+        if (_leaving)
+            return Task.CompletedTask;
+        // Tour en cours : chaque choix est transmis à l'agent, qui le garde et l'envoie à la pause suivante
+        // (VibeAgent.SetOptionAsync), y compris un retour au modèle en vigueur, qui annule un choix en attente.
+        if (Agent.IsRunning)
+            return SetAsync(VibeAgent.ModelConfigId, model);
+        return SetChoiceAsync(VibeAgent.ModelConfigId, model);
+    }
 
     /// <summary>La conversation a un fil à résumer, ou un tour en cours.</summary>
     public bool HasThread => _thread.Count > 0 || Agent.IsRunning;
