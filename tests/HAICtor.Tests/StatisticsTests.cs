@@ -84,12 +84,28 @@ public sealed class StatisticsTests : IDisposable
     [Fact]
     public void ModelColor_is_stable_and_distinct_per_model()
     {
-        var opus = _database.ModelColor("Opus 5.5");
-        var sonnet = _database.ModelColor("Sonnet 5.5");
-        Assert.Equal(opus, _database.ModelColor("Opus 5.5"));
+        var first = _database.ModelColors(["Opus 5.5", "Sonnet 5.5"]);
+        var opus = first["Opus 5.5"];
+        var sonnet = first["Sonnet 5.5"];
+        Assert.Equal(opus, _database.ModelColors(["Opus 5.5"])["Opus 5.5"]);
+        Assert.Equal(sonnet, _database.ModelColors(["Sonnet 5.5", "Opus 5.5"])["Sonnet 5.5"]);
         Assert.NotEqual(opus, sonnet);
         Assert.InRange(opus, 0, StatsDatabase.ModelColorCount - 1);
         Assert.InRange(sonnet, 0, StatsDatabase.ModelColorCount - 1);
+    }
+
+    [Fact]
+    public void Models_of_one_chart_get_distinct_colors_even_after_more_models_than_the_palette()
+    {
+        // Plus de modèles rencontrés que de couleurs : un modèle ancien peut partager sa couleur avec un autre.
+        var old = Enumerable.Range(1, StatsDatabase.ModelColorCount + 2).Select(i => $"Ancien {i}").ToList();
+        foreach (var name in old)
+            _database.ModelColors([name]);
+
+        var chart = _database.ModelColors(["Ancien 1", "Ancien 11", "Ancien 12"]);
+
+        Assert.Equal(3, chart.Values.Distinct().Count());
+        Assert.Equal(_database.ModelColors(["Ancien 1"])["Ancien 1"], chart["Ancien 1"]);
     }
 
     [Fact]

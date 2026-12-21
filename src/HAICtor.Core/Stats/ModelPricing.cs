@@ -16,12 +16,6 @@ public sealed record ModelPrice(string DisplayName, double Input, double Output,
          + tokens.CacheWrite1h * Input * CacheWrite1hFactor
          + tokens.Output * Output) / 1_000_000 * (fast ? FastFactor : 1);
 
-    /// <summary>
-    /// Tokens équivalents : coût rapporté au prix de l'entrée du modèle. Un token de sortie compte autant que les tokens
-    /// d'entrée qui coûtent le même prix.
-    /// </summary>
-    public double Weighted(TokenCounts tokens, bool fast = false) => Cost(tokens, fast) * 1_000_000 / Input;
-
     /// <summary>Tokens équivalents de ce modèle pour un montant en dollars.</summary>
     public double TokensFor(double dollars) => dollars * 1_000_000 / Input;
 }

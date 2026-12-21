@@ -184,8 +184,9 @@ public sealed record StatisticsReport(
                 byBucket[index] = bucket = new Dictionary<string, long>();
             bucket[name] = bucket.GetValueOrDefault(name) + row.Tokens.Total;
         }
-        var models = totals.OrderByDescending(pair => pair.Value).ThenBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
-            .Select(pair => new StatsModel(pair.Key, database.ModelColor(pair.Key), pair.Value)).ToList();
+        var ranked = totals.OrderByDescending(pair => pair.Value).ThenBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase).ToList();
+        var colors = database.ModelColors([.. ranked.Select(pair => pair.Key)]);
+        var models = ranked.Select(pair => new StatsModel(pair.Key, colors[pair.Key], pair.Value)).ToList();
         var bars = buckets.Select((start, i) =>
         {
             var bucket = byBucket.GetValueOrDefault(i);

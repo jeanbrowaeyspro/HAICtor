@@ -105,7 +105,8 @@ public sealed class ThemeManager : IDisposable
         Set(resources, "HaictorLinkBrush",dark ? "#5AA9F0" : "#0F6CBD");
         Set(resources, "HaictorPermissionBrush", dark ? "#3A2E1A" : "#FFF4E0");
         Set(resources, "HaictorPermissionBorderBrush", dark ? "#F2A33A" : "#C46A00");
-        // Séries des graphiques des statistiques (familles de modèles), dans un ordre fixe validé pour les daltoniens.
+        // Séries des graphiques des statistiques (une couleur par modèle, StatsDatabase.ModelColorCount), dans un ordre
+        // fixe validé pour les daltoniens.
         string[] series = dark
             ? ["#3987E5", "#D95926", "#199E70", "#C98500", "#D55181", "#9B6BE0", "#C9A8F5", "#26B3C2", "#B08560", "#0CA30C"]
             : ["#2A78D6", "#EB6834", "#1BAF7A", "#EDA100", "#E87BA4", "#7A45C9", "#AE86E8", "#0E8FA0", "#8A6244", "#008300"];

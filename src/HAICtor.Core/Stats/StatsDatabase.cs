@@ -355,27 +355,35 @@ public sealed class StatsDatabase
     }
 
     /// <summary>
-    /// Couleur du modèle dans le graphique des statistiques, attribuée à sa première rencontre puis mémorisée :
-    /// la plus petite libre, stable d'une lecture à l'autre et propre à chaque modèle tant que la palette suffit.
+    /// Couleurs des modèles d'un graphique des statistiques, rangés du plus important au moins important : chacun garde
+    /// sa couleur mémorisée tant qu'aucun modèle placé avant lui dans ce graphique ne l'a. Sinon (modèle nouveau, ou
+    /// couleur déjà prise ici), la plus petite libre dans le graphique, de préférence une qu'aucun modèle n'a encore,
+    /// puis mémorisée. Deux modèles d'un même graphique n'ont la même couleur que s'il en compte plus que la palette.
     /// </summary>
-    public int ModelColor(string name)
+    public IReadOnlyDictionary<string, int> ModelColors(IReadOnlyList<string> names)
     {
         lock (ColorLock)
         {
             using var connection = Open();
-            using (var command = Command(connection, "SELECT color FROM model_colors WHERE name = $name", ("$name", name)))
-            {
-                if (command.ExecuteScalar() is { } existing)
-                    return Convert.ToInt32(existing);
-            }
-            var used = new HashSet<int>();
-            using (var command = Command(connection, "SELECT color FROM model_colors"))
+            var stored = new Dictionary<string, int>();
+            using (var command = Command(connection, "SELECT name, color FROM model_colors"))
             using (var reader = command.ExecuteReader())
                 while (reader.Read())
-                    used.Add(reader.GetInt32(0));
-            var color = Enumerable.Range(0, ModelColorCount).FirstOrDefault(c => !used.Contains(c), used.Count % ModelColorCount);
-            Execute(connection, "INSERT INTO model_colors VALUES($name, $color)", ("$name", name), ("$color", color));
-            return color;
+                    stored[reader.GetString(0)] = reader.GetInt32(1);
+            var colors = new Dictionary<string, int>();
+            foreach (var name in names.Distinct())
+            {
+                if (stored.TryGetValue(name, out var kept) && !colors.ContainsValue(kept))
+                {
+                    colors[name] = kept;
+                    continue;
+                }
+                var free = Enumerable.Range(0, ModelColorCount).Where(color => !colors.ContainsValue(color)).ToList();
+                var chosen = free.Count == 0 ? colors.Count % ModelColorCount : free.FirstOrDefault(color => !stored.ContainsValue(color), free[0]);
+                colors[name] = stored[name] = chosen;
+                Execute(connection, "INSERT OR REPLACE INTO model_colors VALUES($name, $color)", ("$name", name), ("$color", chosen));
+            }
+            return colors;
         }
     }
 

@@ -36,7 +36,6 @@ public class ModelPricingTests
         // 4 + 0,20 + 5 + 8 + 20
         Assert.Equal(37.2, price.Cost(tokens), 6);
         Assert.Equal(74.4, price.Cost(tokens, fast: true), 6);
-        Assert.Equal(37.2 / 4 * 1_000_000, price.Weighted(tokens), 3);
     }
 }
 

@@ -59,7 +59,7 @@ Panneau en bas du volet droit (onglet Sous-agents), à la place de la rubrique "
 
 Ouverte par un clic sur les jauges en bas de la fenêtre et depuis le menu.
 
-- Dans le temps : 30 jours, 12 semaines ou 12 mois, barres empilées en tokens équivalents par famille de modèles (Opus, Sonnet, Haiku, Fable, Mythos, autres), une couleur fixe par famille
+- Dans le temps : 30 jours, 12 semaines ou 12 mois, barres empilées en jetons bruts par modèle utilisé (nom affiché dérivé de l'identifiant, tarif connu ou non), rangés du plus consommé au moins consommé. Couleur mémorisée par modèle dans la base (`model_colors`) et gardée d'un affichage à l'autre, sauf si un modèle plus consommé de la même période l'a déjà : deux modèles d'un même graphique n'ont la même couleur que s'il en compte plus que les 10 de la palette
 - Courbe de la jauge 5 h sur 1, 3 ou 7 jours (boutons propres), courbe de la jauge semaine à part sur la période du haut (4 semaines glissantes au moins, 12 semaines, 12 mois), remises à zéro marquées d'un trait pointillé (voir ci-dessous)
 - Rubrique "Détail", repliée par défaut :
   - Par groupe / projet / environnement, selon l'arborescence de HAICtor
@@ -123,6 +123,7 @@ Ouverte par un clic sur les jauges en bas de la fenêtre et depuis le menu.
 - Relevés des jauges détaillés 30 jours puis un par heure, tokens gardés sans limite
 - Bouton de repli au bout des onglets du volet droit, bande fine pour déplier
 - Taux dollar / euro lu sur le taux de référence quotidien de la BCE (gratuit, sans clé)
+- Graphique dans le temps en jetons bruts par modèle utilisé, une couleur mémorisée par modèle, plus de liste figée de familles ni de colonnes Équivalent / Valeur API dans le graphique (2.9.2, 2026-12-21). Couleurs distinctes dans un même graphique au-delà de 10 modèles rencontrés (revue de code, 2026-12-21)
 
 ### Questions ouvertes
 
