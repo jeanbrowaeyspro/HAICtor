@@ -4,6 +4,10 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 `## [X.Y.0]` (livraison). La publication (publier.cmd, script commun du skill publication-versions) vérifie la
 rubrique et en reprend le texte comme notes de la Release.
 
+## [2.9.5] - 2026-12-21
+
+- Sessions Mistral : une image rejouée à la reprise ou après un changement de modèle redevient une pièce jointe affichée dans sa bulle, au lieu du texte "[image]".
+
 ## [2.9.4] - 2026-12-21
 
 - Session arrêtée : la saisie est vidée avant la relance, le message parti ne revient plus dans la saisie.

@@ -37,12 +37,13 @@ public sealed class VibeAgent : IDisposable
     private bool _disposed;
 
     /// <param name="post">Exécute l'action sur le fil de l'interface ; directe dans les tests.</param>
-    public VibeAgent(AcpClient client, string workingDirectory, Action<Action> post, TimeProvider? clock = null)
+    /// <param name="imageDirectory">Dossier où enregistrer les images reçues pour les afficher dans le fil.</param>
+    public VibeAgent(AcpClient client, string workingDirectory, Action<Action> post, TimeProvider? clock = null, string? imageDirectory = null)
     {
         _workingDirectory = workingDirectory;
         _post = post;
         _clock = clock ?? TimeProvider.System;
-        Transcript = new AcpTranscript(_clock);
+        Transcript = new AcpTranscript(_clock, imageDirectory);
         _client = Attach(client);
     }
 

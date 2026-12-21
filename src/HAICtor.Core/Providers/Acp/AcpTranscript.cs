@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using HAICtor.Core.Chat;
 using HAICtor.Core.Json;
 using HAICtor.Core.Transcripts;
 
@@ -23,12 +24,14 @@ public sealed record AcpCommand(string Name, string Description);
 /// du tour (<see cref="Flush"/>). Les appels d'outils prennent les noms et paramètres de Claude Code (Bash,
 /// Write, file_path...) pour avoir les mêmes étapes dans le fil.
 /// </summary>
-public sealed class AcpTranscript(TimeProvider? clock = null)
+public sealed class AcpTranscript(TimeProvider? clock = null, string? imageDirectory = null)
 {
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
+    private readonly string? _imageDirectory = imageDirectory;
     private readonly List<TranscriptEntry> _ready = [];
     private readonly HashSet<string> _endedTools = [];
     private readonly StringBuilder _text = new();
+    private readonly List<string> _openAttachments = [];
     private TranscriptEntryKind? _openKind;
     private string? _openMessage;
     private DateTimeOffset _openTime;
@@ -107,6 +110,7 @@ public sealed class AcpTranscript(TimeProvider? clock = null)
         _ready.Clear();
         _endedTools.Clear();
         _text.Clear();
+        _openAttachments.Clear();
         _openKind = null;
         _openMessage = null;
     }
@@ -114,18 +118,21 @@ public sealed class AcpTranscript(TimeProvider? clock = null)
     /// <summary>Termine le message en cours (fin de tour).</summary>
     public void Flush()
     {
-        if (_openKind == TranscriptEntryKind.Prompt && _text.Length > 0)
-            AddUserText(_openTime, _text.ToString());
+        if (_openKind == TranscriptEntryKind.Prompt && (_text.Length > 0 || _openAttachments.Count > 0))
+            AddUserText(_openTime, _text.ToString(), _openAttachments);
         else if (_openKind is { } kind && _text.Length > 0)
             _ready.Add(new TranscriptEntry(kind, _openTime, null, kind == TranscriptEntryKind.Thinking ? _text.ToString().Trim() : _text.ToString()));
         _openKind = null;
         _openMessage = null;
         _text.Clear();
+        _openAttachments.Clear();
     }
 
     /// <summary>Message de l'utilisateur ; un texte de reprise (changement d'agent) devient le résumé puis le message.</summary>
-    private void AddUserText(DateTimeOffset time, string text)
+    private void AddUserText(DateTimeOffset time, string text, IReadOnlyList<string>? attachments = null)
     {
+        if (attachments is { Count: > 0 })
+            text = ChatMessage.Compose(text.TrimEnd(), attachments);
         if (TranscriptEntries.ResumeEntries(time, text) is { } resumed)
             _ready.AddRange(resumed);
         else
@@ -145,7 +152,6 @@ public sealed class AcpTranscript(TimeProvider? clock = null)
     private void AddChunk(TranscriptEntryKind kind, JsonElement update)
     {
         var message = JsonText.Text(update, "messageId");
-        var text = update.TryGetProperty("content", out var content) ? ContentText(content) : null;
         if (_openKind != kind || message is null || message != _openMessage)
         {
             Flush();
@@ -153,19 +159,36 @@ public sealed class AcpTranscript(TimeProvider? clock = null)
             _openMessage = message;
             _openTime = _clock.GetUtcNow();
         }
-        if (text is not null)
+        if (update.TryGetProperty("content", out var content) && ContentText(content, kind) is { } text)
             _text.Append(text);
     }
 
-    /// <summary>Texte d'un bloc de contenu ; image et fichier joint d'un message de l'utilisateur en une ligne.</summary>
-    private static string? ContentText(JsonElement content) => JsonText.Text(content, "type") switch
+    /// <summary>Texte d'un bloc de contenu ; une image d'un message utilisateur reçue en base64 devient sa pièce jointe.</summary>
+    private string? ContentText(JsonElement content, TranscriptEntryKind kind) => JsonText.Text(content, "type") switch
     {
         "text" => JsonText.Text(content, "text"),
-        "image" => "\n[image]",
+        "image" => kind == TranscriptEntryKind.Prompt ? ImageText(content) : "\n[image]",
         "resource" when content.TryGetProperty("resource", out var resource) => $"\n[{JsonText.Text(resource, "uri") ?? "file"}]",
         "resource_link" => $"\n[{JsonText.Text(content, "uri") ?? "file"}]",
         _ => null,
     };
+
+    private string? ImageText(JsonElement content)
+    {
+        if (_imageDirectory is { } directory && JsonText.Text(content, "data") is { Length: > 0 } data)
+        {
+            try
+            {
+                var image = new ToolImage(JsonText.Text(content, "mimeType") ?? "image/png", data);
+                _openAttachments.Add(image.SaveIn(directory));
+                return null;
+            }
+            catch (Exception exception) when (exception is FormatException or IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+        return "\n[image]";
+    }
 
     private void AddToolCall(JsonElement update)
     {

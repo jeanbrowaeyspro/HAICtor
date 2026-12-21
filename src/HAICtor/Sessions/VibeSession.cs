@@ -57,7 +57,8 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
         _variables = variables;
         _dispatcher = dispatcher;
         _vibe = StartVibe();
-        Agent = new VibeAgent(_vibe.Client, workingDirectory, action => dispatcher.BeginInvoke(action));
+        Agent = new VibeAgent(_vibe.Client, workingDirectory, action => dispatcher.BeginInvoke(action),
+            imageDirectory: pastedImages?.Directory);
 
         Shell = new CommandShell(createShellSpec, palette);
         Console = new CommandShell(ConsoleSpec, palette);

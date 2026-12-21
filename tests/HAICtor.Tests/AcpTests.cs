@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
+using HAICtor.Core.Chat;
 using HAICtor.Core.Compaction;
 using HAICtor.Core.Providers.Acp;
 using HAICtor.Core.Providers.Vibe;
@@ -223,15 +224,25 @@ public class AcpTests
     [Fact]
     public void Replayed_prompt_shows_attachments()
     {
-        var transcript = new AcpTranscript();
+        using var temp = new TempDirectory();
+        var transcript = new AcpTranscript(imageDirectory: Path.Combine(temp.Path, "images"));
         transcript.Apply(Update("""{"sessionUpdate":"user_message_chunk","messageId":"u1","content":{"type":"text","text":"Quelle couleur ?"}}"""));
-        transcript.Apply(Update("""{"sessionUpdate":"user_message_chunk","messageId":"u1","content":{"type":"image","mimeType":"image/png","data":"AQID"}}"""));
+        transcript.Apply(Update("""{"sessionUpdate":"user_message_chunk","messageId":"u1","content":{"type":"image","mimeType":"image/png","data":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="}}"""));
         transcript.Flush();
 
         var prompt = Assert.Single(transcript.TakeReady());
+        var bubble = new ChatPromptItem(DateTimeOffset.Now, prompt.Text);
 
         Assert.Equal(TranscriptEntryKind.Prompt, prompt.Kind);
-        Assert.Equal("Quelle couleur ?\n[image]", prompt.Text);
+        Assert.Equal("Quelle couleur ?", bubble.Text);
+        Assert.True(Assert.Single(bubble.Attachments).HasPreview);
+
+        transcript.Apply(Update("""{"sessionUpdate":"user_message_chunk","messageId":"u2","content":{"type":"image","mimeType":"image/png","data":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="}}"""));
+        transcript.Flush();
+
+        var imageOnly = new ChatPromptItem(DateTimeOffset.Now, Assert.Single(transcript.TakeReady()).Text);
+        Assert.False(imageOnly.HasText);
+        Assert.True(Assert.Single(imageOnly.Attachments).HasPreview);
     }
 
     [Fact]
