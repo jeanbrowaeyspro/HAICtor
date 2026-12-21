@@ -14,9 +14,11 @@ public sealed partial class ChatViewModel
     /// <summary>
     /// Envoie une commande comme un message tapé. Saisie vide : elle passe par la saisie (relance d'une session
     /// arrêtée, attente du démarrage, file si l'agent travaille). Saisie en cours : elle part sans y toucher, sauf si
-    /// un retour en arrière, une question ou le démarrage l'en empêchent ; elle est alors mise dans la saisie.
+    /// elle ne contient que la commande cliquée, alors vidée après l'envoi comme après un envoi normal.
+    /// <paramref name="typedCommand"/> est l'appel tapé quand <paramref name="invocation"/> est son prompt développé.
+    /// Sans envoi possible, la commande est mise dans la saisie.
     /// </summary>
-    public async Task RunCommandAsync(string invocation)
+    public async Task RunCommandAsync(string invocation, string? typedCommand = null)
     {
         if (Draft.Trim().Length == 0 && Attachments.Count == 0)
         {
@@ -26,7 +28,11 @@ public sealed partial class ChatViewModel
         }
         if (CanSend)
         {
+            var draft = Draft;
             await SendNowAsync(invocation);
+            if (Draft == draft && Attachments.Count == 0
+                && string.Equals(draft.Trim(), (typedCommand ?? invocation).Trim(), StringComparison.OrdinalIgnoreCase))
+                ClearDraft();
             return;
         }
         InsertCommand(invocation);

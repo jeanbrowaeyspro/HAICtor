@@ -104,7 +104,8 @@ public sealed class QuickActionsMenu(ChatViewModel chat) : ObservableObject
             chat.InsertCommand(text);
             return;
         }
-        await chat.RunCommandAsync(text);
+        // L'appel tapé est passé à part : développé en prompt, il ne ressemble plus à la saisie sur une session Mistral.
+        await chat.RunCommandAsync(text, command.Invocation);
     }
 
     private void Filter()

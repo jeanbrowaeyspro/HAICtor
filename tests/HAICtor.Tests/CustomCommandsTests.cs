@@ -124,6 +124,60 @@ public sealed class CustomCommandsTests
     }
 
     [Fact]
+    public async Task Clicked_command_empties_an_input_that_contained_only_it()
+    {
+        var command = new CustomCommand("publier", "Publie", "publier.md", CustomCommandOrigin.Personal);
+        var console = new RecordingConsole();
+        var chat = new ChatViewModel(console, new RecordingResponder());
+        chat.ApplyRelay(new HookSnapshot(SessionState.Idle, null, false), []);
+        var menu = new QuickActionsMenu(chat);
+
+        // La saisie ne contient que la commande cliquée : elle part et la saisie est vidée, casse et espaces ignorés.
+        chat.Draft = "  /Publier ";
+        await menu.RunAsync(command, insertOnly: false);
+        Assert.Contains(console.Sent, sent => sent.Text.Contains("/publier"));
+        Assert.Equal("", chat.Draft);
+
+        // Un autre brouillon est préservé, la commande part sans y toucher.
+        chat.Draft = "sur la branche main";
+        await menu.RunAsync(command, insertOnly: false);
+        Assert.Equal("sur la branche main", chat.Draft);
+        Assert.Equal(2, console.Sent.Count);
+
+        // Maj+clic : la commande reste dans la saisie, rien ne part.
+        chat.Draft = "";
+        await menu.RunAsync(command, insertOnly: true);
+        Assert.Equal("/publier ", chat.Draft);
+        Assert.Equal(2, console.Sent.Count);
+    }
+
+    [Fact]
+    public async Task Clicked_command_empties_the_typed_invocation_in_a_Mistral_session()
+    {
+        using var temp = new TempDirectory();
+        var config = Path.Combine(temp.Path, "config");
+        var project = Path.Combine(temp.Path, "projet");
+        CustomCommands.Write(CustomCommands.FolderOf(CustomCommandOrigin.Personal, config, project)!, "publier", "Publie",
+            "Vérifie les branches.\nPuis publie.", null, null);
+
+        var console = new RecordingConsole();
+        var chat = new ChatViewModel(console, new RecordingResponder());
+        chat.ApplyRelay(new HookSnapshot(SessionState.Idle, null, false), []);
+        chat.Input.SetProject(project, config);
+        chat.Input.Controls = new SessionControls(console, new SessionOptions()) { Provider = SessionProvider.Mistral };
+        var command = Assert.Single(CustomCommands.Read(config, project));
+        var menu = new QuickActionsMenu(chat);
+
+        // L'appel tapé dans la saisie part comme le prompt de la commande, et la saisie est vidée.
+        chat.Draft = "/publier";
+        await menu.RunAsync(command, insertOnly: false);
+
+        var sent = Assert.Single(console.Sent);
+        Assert.Equal("Vérifie les branches.\nPuis publie.", sent.Text);
+        Assert.Equal("", chat.Draft);
+    }
+
+    [Fact]
     public async Task Typed_command_is_expanded_in_a_Mistral_session_only()
     {
         using var temp = new TempDirectory();
