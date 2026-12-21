@@ -142,6 +142,27 @@ public class ChatViewModelTests
     }
 
     [Fact]
+    public void Ended_chat_draft_is_cleared_before_the_relaunch_switches_the_view()
+    {
+        var (chat, console, _) = Create();
+        string? draftDuringRelaunch = null;
+        chat.End(text =>
+        {
+            draftDuringRelaunch = chat.Draft;
+            return true;
+        });
+        chat.Draft = "Bonjour";
+
+        chat.SendCommand.Execute(null);
+
+        // Pendant la relance, la saisie est déjà vidée : le message parti n'est pas gardé comme brouillon
+        // par le basculement d'affichage, qui le remettrait dans la saisie au retour de la session.
+        Assert.Equal("", draftDuringRelaunch);
+        Assert.Equal("", chat.Draft);
+        Assert.Empty(console.Sent);
+    }
+
+    [Fact]
     public void Pause_is_requested_while_running_and_resume_sends_continue()
     {
         var (chat, console, responder) = Create();

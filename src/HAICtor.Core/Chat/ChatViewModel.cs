@@ -423,8 +423,13 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         }
         if (IsEnded)
         {
-            if (_relaunch?.Invoke(text) == true)
-                ClearDraft();
+            if (_relaunch is null)
+                return;
+            // Vidée avant la relance : elle bascule l'affichage, qui garderait sinon ce message parti comme
+            // brouillon de la session arrêtée et le remettrait dans la saisie au retour de la session.
+            ClearDraft();
+            if (!_relaunch.Invoke(text))
+                RestoreDraft(text);
             return;
         }
         if (!_acceptsInput)
