@@ -1,5 +1,9 @@
 # HAICtor - reste à faire
 
+## Commandes de pilotage (CDC\CDC_Commandes_Pilotage.md, 2.9.1)
+- À valider par Jean à l'usage : les six commandes depuis la ligne de commande (sortie console, fenêtre au premier plan pour --afficher et --tableau-de-bord, message envoyé dans une session ouverte ou arrêtée).
+- Choix faits : la liste rend toutes les sessions de l'arbre (archivées exclues, arrêtées comprises) avec leur état montré, le titre est cherché exact (casse ignorée) et refusé s'il désigne plusieurs sessions, le dernier message est le dernier texte de l'agent (.jsonl, copie du fil pour une session Mistral, absente pour une session Mistral créée hors de HAICtor).
+
 ## Sessions Mistral Vibe (CDC\CDC_Mistral_Vibe.md, 2.3.1)
 - À valider par Jean à l'usage : nouvelle session Mistral depuis le menu, bandeau de connexion puis connexion par le navigateur, fil (réponse, réflexion, étapes), cartes d'autorisation en mode Manuel (les quatre boutons), arrêt du tour, images et fichiers joints, menu des commandes et skills, sélecteurs de la barre (modes, modèle, réflexion), jauge "Forfait Vibe", reprise d'une session arrêtée (historique rejoué).
 - Pas encore fait : sessions Vibe créées hors HAICtor dans l'arborescence (`session/list`).

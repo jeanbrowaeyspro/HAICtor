@@ -20,7 +20,20 @@ public sealed record SessionOpenRequest(string Folder, string Title, string Orig
 /// <summary>Session ouverte sur demande : identifiant HAICtor et nom donné.</summary>
 public sealed record OpenedSession(Guid Id, string Title);
 
-/// <summary>Ce que HAICtor fait des demandes : ouvrir une session, fermer ou archiver des sessions.</summary>
+/// <summary>Session désignée par une demande : son identifiant HAICtor, ou son titre exact quand il est absent.</summary>
+public sealed record SessionRef(Guid? Id, string Title);
+
+/// <summary>Une session de la liste rendue par <see cref="ISessionRequestTarget.List"/>.</summary>
+public sealed record SessionInfo(
+    [property: JsonPropertyName("id")] Guid Id,
+    [property: JsonPropertyName("title")] string Title,
+    [property: JsonPropertyName("project")] string Project,
+    [property: JsonPropertyName("state")] string State);
+
+/// <summary>
+/// Ce que HAICtor fait des demandes : ouvrir une session, l'afficher, lister les sessions, lire le dernier message,
+/// envoyer un message, afficher le tableau de bord, fermer ou archiver des sessions.
+/// </summary>
 public interface ISessionRequestTarget
 {
     OpenedSession Open(SessionOpenRequest request);
@@ -36,6 +49,30 @@ public interface ISessionRequestTarget
     /// sessions archivées. Lève <see cref="InvalidOperationException"/> si une session est introuvable.
     /// </summary>
     int Archive(IReadOnlyList<Guid> sessionIds);
+
+    /// <summary>
+    /// Sélectionne et affiche la session, fenêtre mise au premier plan. Lève <see cref="InvalidOperationException"/>
+    /// si la session est introuvable ou si son titre en désigne plusieurs.
+    /// </summary>
+    OpenedSession Show(SessionRef session);
+
+    /// <summary>Sessions de l'arbre (archivées exclues), titre, projet et état compris.</summary>
+    IReadOnlyList<SessionInfo> List();
+
+    /// <summary>
+    /// Dernier message de l'agent dans la session. Lève <see cref="InvalidOperationException"/> si la session est
+    /// introuvable ou sans message.
+    /// </summary>
+    string LastMessage(SessionRef session);
+
+    /// <summary>
+    /// Envoie <paramref name="prompt"/> dans la session, relancée si elle est arrêtée. Lève
+    /// <see cref="InvalidOperationException"/> si la session est introuvable ou n'a pas pu démarrer.
+    /// </summary>
+    OpenedSession SendPrompt(SessionRef session, string prompt);
+
+    /// <summary>Affiche le tableau de bord, fenêtre mise au premier plan.</summary>
+    void ShowDashboard();
 }
 
 /// <summary>Réponse écrite dans <c>&lt;guid&gt;.reponse.json</c>.</summary>
@@ -45,7 +82,9 @@ public sealed record SessionRequestAnswer(
     [property: JsonPropertyName("sessionId")] string? SessionId = null,
     [property: JsonPropertyName("title")] string? Title = null,
     [property: JsonPropertyName("closed")] int? Closed = null,
-    [property: JsonPropertyName("archived")] int? Archived = null);
+    [property: JsonPropertyName("archived")] int? Archived = null,
+    [property: JsonPropertyName("text")] string? Text = null,
+    [property: JsonPropertyName("sessions")] IReadOnlyList<SessionInfo>? Sessions = null);
 
 /// <summary>
 /// Dossier d'échange des demandes de session d'autres logiciels (<c>%LOCALAPPDATA%\HAICtor\Echanges\Sessions</c>) :
@@ -168,7 +207,10 @@ public sealed class SessionRequestChannel
         var folder = asked.Length > 0
             ? PathTranslation.Apply(asked, Text(request, "exchange"), Directory, System.IO.Directory.Exists)
             : "";
-        Log.Info($"Demande {action} de {Named(origin)} depuis {Named(machine)} : {(folder.Length > 0 ? folder : Text(request, "sessionId"))}");
+        var subject = folder.Length > 0 ? folder
+            : Text(request, "sessionId") is { Length: > 0 } sessionId ? sessionId
+            : Text(request, "title");
+        Log.Info($"Demande {action} de {Named(origin)} depuis {Named(machine)} : {subject}");
         try
         {
             return action.ToLowerInvariant() switch
@@ -177,6 +219,11 @@ public sealed class SessionRequestChannel
                     Text(request, "model"), Text(request, "effort")),
                 "closesession" => Close(Text(request, "sessionId"), folder, origin),
                 "archivesession" => Archive(request),
+                "showsession" => Show(request),
+                "listsessions" => List(request),
+                "lastmessage" => LastMessage(request),
+                "sendprompt" => SendPrompt(request),
+                "showdashboard" => ShowDashboard(request),
                 _ => Refuse(Localizer.Instance.Format("Unknown action: {0}", action)),
             };
         }
@@ -232,6 +279,79 @@ public sealed class SessionRequestChannel
         var archived = _target.Archive(ids);
         Log.Info($"{archived} session(s) archivée(s) à la demande de {Named(Text(request, "origin"))}");
         return new SessionRequestAnswer(true, Localizer.Instance.Format("Sessions archived: {0}", archived), Archived: archived);
+    }
+
+    private SessionRequestAnswer Show(JsonElement request)
+    {
+        if (!TryRef(request, out var reff, out var refusal))
+            return refusal!;
+        var session = _target.Show(reff);
+        Log.Info($"Session {session.Id} affichée à la demande de {Named(Text(request, "origin"))} : {session.Title}");
+        return new SessionRequestAnswer(true, Localizer.Instance["Session shown"], session.Id.ToString(), session.Title);
+    }
+
+    private SessionRequestAnswer List(JsonElement request)
+    {
+        var sessions = _target.List();
+        Log.Info($"Liste de {sessions.Count} session(s) demandée par {Named(Text(request, "origin"))}");
+        return new SessionRequestAnswer(true, sessions.Count > 0
+            ? Localizer.Instance.Format("Sessions: {0}", sessions.Count)
+            : Localizer.Instance["No session"], Sessions: sessions);
+    }
+
+    private SessionRequestAnswer LastMessage(JsonElement request)
+    {
+        if (!TryRef(request, out var reff, out var refusal))
+            return refusal!;
+        var text = _target.LastMessage(reff);
+        Log.Info($"Dernier message lu à la demande de {Named(Text(request, "origin"))}");
+        return new SessionRequestAnswer(true, Localizer.Instance["Last message"], Text: text);
+    }
+
+    private SessionRequestAnswer SendPrompt(JsonElement request)
+    {
+        if (!TryRef(request, out var reff, out var refusal))
+            return refusal!;
+        var prompt = Text(request, "prompt");
+        if (prompt.Length == 0)
+            return Refuse(Localizer.Instance["No prompt in the request"]);
+        var session = _target.SendPrompt(reff, prompt);
+        Log.Info($"Message envoyé dans la session {session.Id} à la demande de {Named(Text(request, "origin"))}");
+        return new SessionRequestAnswer(true, Localizer.Instance["Prompt sent"], session.Id.ToString(), session.Title);
+    }
+
+    private SessionRequestAnswer ShowDashboard(JsonElement request)
+    {
+        _target.ShowDashboard();
+        Log.Info($"Tableau de bord affiché à la demande de {Named(Text(request, "origin"))}");
+        return new SessionRequestAnswer(true, Localizer.Instance["Dashboard shown"]);
+    }
+
+    /// <summary>Session désignée par sessionId ou title ; refus si aucune des deux, ou identifiant invalide.</summary>
+    private bool TryRef(JsonElement request, out SessionRef reff, out SessionRequestAnswer? refusal)
+    {
+        var sessionId = Text(request, "sessionId");
+        var title = Text(request, "title");
+        Guid? id = null;
+        if (sessionId.Length > 0)
+        {
+            if (!Guid.TryParse(sessionId, out var parsed))
+            {
+                reff = new SessionRef(null, "");
+                refusal = Refuse(Localizer.Instance.Format("Invalid session id: {0}", sessionId));
+                return false;
+            }
+            id = parsed;
+        }
+        if (id is null && title.Length == 0)
+        {
+            reff = new SessionRef(null, "");
+            refusal = Refuse(Localizer.Instance["No session in the request"]);
+            return false;
+        }
+        reff = new SessionRef(id, title);
+        refusal = null;
+        return true;
     }
 
     /// <summary>Entrée de la liste dont la valeur est <paramref name="value"/>, casse ignorée, nulle si absente.</summary>

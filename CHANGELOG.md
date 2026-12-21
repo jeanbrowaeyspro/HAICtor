@@ -4,6 +4,15 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 `## [X.Y.0]` (livraison). La publication (publier.cmd, script commun du skill publication-versions) vérifie la
 rubrique et en reprend le texte comme notes de la Release.
 
+## [2.9.1] - 2026-12-21
+
+- Commandes de pilotage de HAICtor depuis la ligne de commande ou un autre logiciel, par le canal des demandes de
+  session et son réglage d'acceptation : nouvelles actions `ShowSession` (afficher une session par identifiant ou
+  titre, fenêtre au premier plan), `ListSessions` (titre, identifiant, projet, état), `LastMessage` (dernier message
+  de l'agent), `SendPrompt` (message envoyé dans une session, relancée si elle est arrêtée) et `ShowDashboard`
+  (tableau de bord). Options de `HAICtor.exe` qui déposent la demande et impriment la réponse sur la console :
+  `--version`, `--sessions`, `--afficher`, `--dernier-message`, `--prompt`, `--tableau-de-bord`.
+
 ## [2.9] - 2026-12-21
 
 - Publication passée au mode commun (skill publication-versions) : `publier.cmd` et `publication.json` à la racine,

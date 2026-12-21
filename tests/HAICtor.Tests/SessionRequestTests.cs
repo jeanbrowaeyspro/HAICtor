@@ -212,6 +212,119 @@ public sealed class SessionRequestTests : IDisposable
     }
 
     [Fact]
+    public void Show_request_by_id_selects_the_session()
+    {
+        var sessionId = Guid.NewGuid();
+        var id = WriteRequest(new { action = "ShowSession", sessionId = sessionId.ToString(), origin = "CommandLine" });
+
+        _channel.Step(true);
+
+        Assert.Equal(new SessionRef(sessionId, ""), Assert.Single(_target.Shown));
+        var answer = Answer(id);
+        Assert.True(answer.GetProperty("ok").GetBoolean());
+        Assert.Equal(_target.SessionId.ToString(), answer.GetProperty("sessionId").GetString());
+    }
+
+    [Fact]
+    public void Show_request_by_title_passes_the_title()
+    {
+        var id = WriteRequest(new { action = "ShowSession", title = "Tests du chariot", origin = "CommandLine" });
+
+        _channel.Step(true);
+
+        Assert.Equal(new SessionRef(null, "Tests du chariot"), Assert.Single(_target.Shown));
+        Assert.True(Answer(id).GetProperty("ok").GetBoolean());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("not-a-guid")]
+    public void Show_request_without_a_valid_session_is_refused(string sessionId)
+    {
+        var id = WriteRequest(new { action = "ShowSession", sessionId = sessionId, origin = "CommandLine" });
+
+        _channel.Step(true);
+
+        Assert.False(Answer(id).GetProperty("ok").GetBoolean());
+        Assert.Empty(_target.Shown);
+    }
+
+    [Fact]
+    public void Show_request_with_an_unknown_title_is_refused()
+    {
+        var id = WriteRequest(new { action = "ShowSession", title = "Absente", origin = "CommandLine" });
+
+        _channel.Step(true);
+
+        var answer = Answer(id);
+        Assert.False(answer.GetProperty("ok").GetBoolean());
+        Assert.Contains("Absente", answer.GetProperty("message").GetString());
+    }
+
+    [Fact]
+    public void List_request_answers_the_sessions()
+    {
+        var id = WriteRequest(new { action = "ListSessions", origin = "CommandLine" });
+
+        _channel.Step(true);
+
+        var answer = Answer(id);
+        Assert.True(answer.GetProperty("ok").GetBoolean());
+        var sessions = answer.GetProperty("sessions");
+        Assert.Equal(2, sessions.GetArrayLength());
+        Assert.Equal("TwinCAT", sessions[0].GetProperty("title").GetString());
+        Assert.Equal(_target.SessionId, sessions[0].GetProperty("id").GetGuid());
+        Assert.Equal("Projet", sessions[0].GetProperty("project").GetString());
+        Assert.Equal("Running", sessions[0].GetProperty("state").GetString());
+    }
+
+    [Fact]
+    public void Last_message_request_answers_the_text()
+    {
+        var id = WriteRequest(new { action = "LastMessage", sessionId = Guid.NewGuid().ToString(), origin = "CommandLine" });
+
+        _channel.Step(true);
+
+        var answer = Answer(id);
+        Assert.True(answer.GetProperty("ok").GetBoolean());
+        Assert.Equal("Compte rendu du tour", answer.GetProperty("text").GetString());
+    }
+
+    [Fact]
+    public void Send_prompt_request_passes_the_prompt()
+    {
+        var sessionId = Guid.NewGuid();
+        var id = WriteRequest(new { action = "SendPrompt", sessionId = sessionId.ToString(), prompt = "Continue", origin = "CommandLine" });
+
+        _channel.Step(true);
+
+        Assert.Equal((new SessionRef(sessionId, ""), "Continue"), Assert.Single(_target.Prompted));
+        Assert.True(Answer(id).GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public void Send_prompt_without_a_prompt_is_refused()
+    {
+        var id = WriteRequest(new { action = "SendPrompt", sessionId = Guid.NewGuid().ToString(), origin = "CommandLine" });
+
+        _channel.Step(true);
+
+        Assert.False(Answer(id).GetProperty("ok").GetBoolean());
+        Assert.Empty(_target.Prompted);
+    }
+
+    [Fact]
+    public void Show_dashboard_request_shows_the_dashboard()
+    {
+        var id = WriteRequest(new { action = "ShowDashboard", origin = "CommandLine" });
+
+        _channel.Step(true);
+
+        Assert.True(_target.DashboardShown);
+        Assert.True(Answer(id).GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
     public void Heartbeat_follows_the_setting_and_its_period()
     {
         _channel.Step(true);
@@ -248,6 +361,12 @@ public sealed class SessionRequestTests : IDisposable
 
         public List<IReadOnlyList<Guid>> Archived { get; } = [];
 
+        public List<SessionRef> Shown { get; } = [];
+
+        public List<(SessionRef Ref, string Prompt)> Prompted { get; } = [];
+
+        public bool DashboardShown { get; private set; }
+
         public OpenedSession Open(SessionOpenRequest request)
         {
             Opened.Add(request);
@@ -265,5 +384,29 @@ public sealed class SessionRequestTests : IDisposable
             Archived.Add(sessionIds);
             return sessionIds.Count;
         }
+
+        public OpenedSession Show(SessionRef reff)
+        {
+            Shown.Add(reff);
+            if (reff.Title == "Absente")
+                throw new InvalidOperationException("Session not found: Absente");
+            return new OpenedSession(SessionId, reff.Title is { Length: > 0 } title ? title : "Session");
+        }
+
+        public IReadOnlyList<SessionInfo> List() =>
+        [
+            new(SessionId, "TwinCAT", "Projet", "Running"),
+            new(Guid.NewGuid(), "Chariot", "Projet", "Idle"),
+        ];
+
+        public string LastMessage(SessionRef reff) => "Compte rendu du tour";
+
+        public OpenedSession SendPrompt(SessionRef reff, string prompt)
+        {
+            Prompted.Add((reff, prompt));
+            return new OpenedSession(SessionId, "Session");
+        }
+
+        public void ShowDashboard() => DashboardShown = true;
     }
 }

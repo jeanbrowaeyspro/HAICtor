@@ -33,6 +33,18 @@ public partial class App : Application
             ShowUpdateRestart(paths, update);
             return;
         }
+        // Commandes de pilotage : la demande part dans le canal des sessions et la réponse s'imprime sur la console,
+        // sans fenêtre ni instance unique. Traité avant la relance non élevée, qui ne reprend pas les arguments.
+        if (PilotCommands.IsVersion(e.Args))
+        {
+            Shutdown(PilotConsole.PrintVersion());
+            return;
+        }
+        if (PilotCommands.Parse(e.Args) is { } pilot)
+        {
+            Shutdown(PilotConsole.Run(paths, pilot));
+            return;
+        }
         // Avant la relance non élevée, qui ne reprend pas les arguments.
         PostRequestedFolder(paths, e.Args);
         if (Unelevation.RelaunchIfElevated())

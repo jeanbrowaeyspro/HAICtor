@@ -578,11 +578,11 @@ internal sealed partial class SessionManager : IDisposable
     }
 
     /// <summary>
-    /// Message saisi dans le chat d'une session qui ne tourne pas : la session est lancée (reprise si elle a un
-    /// historique) et le message lui est envoyé dès qu'elle accepte la saisie ; message vide (bouton Reprendre sans
+    /// Message envoyé à une session : dans son terminal si elle tourne, sinon la session est lancée (reprise si elle a
+    /// un historique) et le message lui est envoyé dès qu'elle accepte la saisie ; message vide (bouton Reprendre sans
     /// message de reprise) : lancée seule. Faux si elle n'a pas pu démarrer.
     /// </summary>
-    private bool Relaunch(Session session, string text)
+    internal bool Relaunch(Session session, string text)
     {
         if (FindRunning(session) is ISessionConsole running)
         {

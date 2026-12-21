@@ -115,8 +115,8 @@ public partial class MainWindow : Window
         SpeechDownload = new SpeechDownload(SpeechFiles, SpeechHttp);
         Notifications = new WaitingNotifications(Sessions, SidebarModel, settings, this, new TrayNotificationDisplay(),
             new PiperSpeech(SpeechFiles, () => SpeechFiles.VoiceFor(settings.AnnounceVoice), () => settings.AnnounceVolume, Dispatcher));
-        SessionRequests = new SessionRequestService(paths, settings, store, SidebarModel, Dispatcher, AboutContent.Version,
-            (id, message) => Notifications.ShowMessage("HAICtor", message, id));
+        SessionRequests = new SessionRequestService(paths, settings, store, SidebarModel, Sessions, Dispatcher, AboutContent.Version,
+            (id, message) => Notifications.ShowMessage("HAICtor", message, id), () => BringToFront(this));
         Prerequisites = new PrerequisitesOpener(settings, paths, this, PrerequisiteUpdatesItem, (title, message) => Notifications.ShowMessage(title, message));
         Reminders = new ReminderScheduler(new ReminderStore(paths.RemindersFile));
         ReminderBanner.Scheduler = Reminders;
