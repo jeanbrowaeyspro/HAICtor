@@ -203,7 +203,7 @@ internal sealed class SessionRequestService : ISessionRequestTarget, IDisposable
         var session = FindCore(reff);
         if (session.IsArchived)
             throw new InvalidOperationException(Localizer.Instance.Format("Archived session: {0}", session.Name));
-        if (!_sessions.Relaunch(session, prompt))
+        if (!_sessions.Relaunch(session, prompt, fromInput: false))
             throw new InvalidOperationException(Localizer.Instance.Format("Session could not be started: {0}", session.Name));
         return new OpenedSession(session.Id, session.Name);
     }, DispatcherPriority.Normal, _stopping.Token);

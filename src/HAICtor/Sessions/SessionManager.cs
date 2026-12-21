@@ -597,10 +597,11 @@ internal sealed partial class SessionManager : IDisposable
     /// <summary>
     /// Message envoyé à une session : dans son terminal si elle tourne, sinon la session est lancée (reprise si elle a
     /// un historique) et le message lui est envoyé dès qu'elle accepte la saisie ; message vide (bouton Reprendre sans
-    /// message de reprise) : lancée seule. Faux si elle n'a pas pu démarrer : la saisie affichée n'est pas touchée,
-    /// l'appelant remet le message où il faut.
+    /// message de reprise) : lancée seule. Faux si elle n'a pas pu démarrer. <paramref name="fromInput"/> : message venu
+    /// de la saisie, remis dans la saisie affichée après un échec ; faux pour une demande d'un autre logiciel, qui ne
+    /// touche pas à la saisie.
     /// </summary>
-    internal bool Relaunch(Session session, string text)
+    internal bool Relaunch(Session session, string text, bool fromInput = true)
     {
         if (FindRunning(session) is ISessionConsole running)
         {
@@ -609,7 +610,13 @@ internal sealed partial class SessionManager : IDisposable
             return true;
         }
         Start(session, text.Length > 0 ? text : null);
-        return FindRunning(session) is not null;
+        if (FindRunning(session) is not null)
+            return true;
+        // Démarrage en échec : il réaffiche la session dans une nouvelle vue, dont la saisie reçoit le message. Si la
+        // saisie d'origine est encore affichée, elle y remet ensuite la commande tapée (ChatViewModel.SendAsync).
+        if (fromInput && text.Length > 0 && _shown == session && _host.Content is SessionView view)
+            view.Chat.RestoreDraft(text);
+        return false;
     }
 
     private string ProjectsRootOf(SessionLaunchInfo info) => ProjectsRootOf(info.EnvironmentVariables);
