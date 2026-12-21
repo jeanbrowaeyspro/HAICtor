@@ -49,12 +49,9 @@ public static class ModelCatalog
     public static SessionProvider ProviderOf(string? model) =>
         !string.IsNullOrEmpty(model) && _mistral.Any(choice => choice.Value == model) ? SessionProvider.Mistral : SessionProvider.Claude;
 
-    /// <summary>Plus petit modèle Mistral du catalogue, pour les résumés : un modèle "flash", "small" ou "mini", sinon le premier.</summary>
-    public static string? SmallestMistral() => SmallestMistral(_mistral);
-
-    /// <summary>Plus petit modèle dans les choix fournis par Vibe, lus au moment de la demande.</summary>
-    public static string? SmallestMistral(IReadOnlyList<AcpChoice> models) =>
-        (models.FirstOrDefault(model => IsSmall(model.Value)) ?? models.FirstOrDefault())?.Value;
+    /// <summary>Plus petit modèle Mistral du catalogue, pour les résumés et les suggestions : un modèle "flash", "small" ou "mini", sinon le premier.</summary>
+    public static string? SmallestMistral() =>
+        (_mistral.FirstOrDefault(model => IsSmall(model.Value)) ?? _mistral.FirstOrDefault())?.Value;
 
     /// <summary>Niveaux de réflexion proposés pour un modèle : ceux de Claude Code, ou ceux que Vibe annonce pour lui.</summary>
     public static IReadOnlyList<SessionChoice<string>> EffortsFor(string? model)

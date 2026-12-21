@@ -144,7 +144,7 @@ public sealed class VibeAgent : IDisposable
     }
 
     /// <summary>
-    /// Suggestion calculée dans une session temporaire, avec le plus petit modèle parmi les choix lus à cet instant.
+    /// Suggestion calculée dans une session temporaire, avec le plus petit modèle du catalogue de HAICtor.
     /// La session courante, son modèle et son fil ne sont pas modifiés. La session temporaire est toujours supprimée.
     /// </summary>
     public async Task<string?> SuggestAsync(string request, CancellationToken cancellation = default)
@@ -156,13 +156,15 @@ public sealed class VibeAgent : IDisposable
         {
             if (_disposed)
                 return null;
+            if (ModelCatalog.SmallestMistral() is not { } smallest)
+                return null;
             var client = _client;
             var session = await client.NewSessionAsync(_workingDirectory, cancellation);
             var id = session.SessionId;
             try
             {
                 if (session.Option(ModelConfigId) is not { } model
-                    || ModelCatalog.SmallestMistral(model.Choices) is not { } smallest)
+                    || model.Choices.All(choice => choice.Value != smallest))
                     return null;
                 if (model.Current != smallest)
                     await client.SetOptionAsync(id, ModelConfigId, smallest, cancellation);

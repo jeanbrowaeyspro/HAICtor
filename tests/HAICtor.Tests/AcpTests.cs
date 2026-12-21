@@ -14,6 +14,7 @@ namespace HAICtor.Tests;
 /// Client ACP (Mistral Vibe) : liaison JSON-RPC avec un faux agent, conversion des session/update en éléments du fil
 /// (messages relevés lors des essais avec Vibe 3.2.2), modes d'approbation, quota lu dans /usage.
 /// </summary>
+[Collection(nameof(ModelCatalog))]
 public class AcpTests
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
@@ -341,47 +342,62 @@ public class AcpTests
     }
 
     [Fact]
-    public async Task Suggestion_uses_fresh_smallest_model_in_a_temporary_session()
+    public async Task Suggestion_uses_the_startup_catalog_not_the_temporary_choices()
     {
-        using var agent = new FakeAgent();
-        agent.Answer("initialize", _ => new JsonObject());
-        var openings = 0;
-        agent.Answer("session/new", _ =>
+        ModelCatalog.SetMistral([
+            new AcpChoice("mistral-large", "Large"),
+            new AcpChoice("mistral-mini", "Mini"),
+        ]);
+        try
         {
-            openings++;
-            return openings == 1 ? SessionWithModels("current", "mistral-large")
-                : openings == 2 ? SessionWithModels("temporary-1", "mistral-large", "mistral-flash")
-                : SessionWithModels("temporary-2", "mistral-large", "mistral-mini");
-        });
-        var models = new List<string>();
-        agent.Answer("session/set_config_option", parameters =>
-        {
-            models.Add(parameters!["value"]!.GetValue<string>());
-            return SessionWithModels(parameters["sessionId"]!.GetValue<string>(), "mistral-large", "mistral-flash", "mistral-mini");
-        });
-        agent.Answer("session/prompt", parameters =>
-        {
-            var id = parameters!["sessionId"]!.GetValue<string>();
-            agent.Notify("session/update", JsonNode.Parse(SessionUpdate("""{"sessionUpdate":"agent_message_chunk","messageId":"s1","content":{"type":"text","text":"Lance les tests"}}""").Replace("addced4d", id)));
-            return new JsonObject { ["stopReason"] = "end_turn" };
-        });
-        var deleted = new List<string>();
-        agent.Answer("session/delete", parameters =>
-        {
-            deleted.Add(parameters!["sessionId"]!.GetValue<string>());
-            return new JsonObject();
-        });
-        using var vibe = new VibeAgent(agent.Client(), "C:\\Projet", action => { lock (agent) action(); });
-        await vibe.OpenAsync(null, "2.8.0").WaitAsync(Timeout);
+            using var agent = new FakeAgent();
+            agent.Answer("initialize", _ => new JsonObject());
+            var openings = 0;
+            agent.Answer("session/new", _ =>
+            {
+                openings++;
+                return openings == 1 ? SessionWithModels("current", "mistral-large")
+                    : openings == 2 ? SessionWithModels("temporary-1", "mistral-large", "mistral-flash", "mistral-mini")
+                    : SessionWithModels("temporary-2", "mistral-large", "mistral-small", "mistral-mini");
+            });
+            var models = new List<string>();
+            agent.Answer("session/set_config_option", parameters =>
+            {
+                models.Add(parameters!["value"]!.GetValue<string>());
+                return SessionWithModels(parameters["sessionId"]!.GetValue<string>(), "mistral-large", "mistral-flash", "mistral-small", "mistral-mini");
+            });
+            agent.Answer("session/prompt", parameters =>
+            {
+                var id = parameters!["sessionId"]!.GetValue<string>();
+                agent.Notify("session/update", JsonNode.Parse(SessionUpdate("""{"sessionUpdate":"agent_message_chunk","messageId":"s1","content":{"type":"text","text":"Lance les tests"}}""").Replace("addced4d", id)));
+                return new JsonObject { ["stopReason"] = "end_turn" };
+            });
+            var deleted = new List<string>();
+            agent.Answer("session/delete", parameters =>
+            {
+                deleted.Add(parameters!["sessionId"]!.GetValue<string>());
+                return new JsonObject();
+            });
+            using var vibe = new VibeAgent(agent.Client(), "C:\\Projet", action => { lock (agent) action(); });
+            await vibe.OpenAsync(null, "2.8.0").WaitAsync(Timeout);
 
-        Assert.Equal("Lance les tests", await vibe.SuggestAsync("Demande").WaitAsync(Timeout));
-        Assert.Equal("Lance les tests", await vibe.SuggestAsync("Demande").WaitAsync(Timeout));
+            Assert.Equal("Lance les tests", await vibe.SuggestAsync("Demande").WaitAsync(Timeout));
+            Assert.Equal("Lance les tests", await vibe.SuggestAsync("Demande").WaitAsync(Timeout));
 
-        Assert.Equal(["mistral-flash", "mistral-mini"], models);
-        Assert.Equal(["temporary-1", "temporary-2"], deleted);
-        Assert.Equal("current", vibe.SessionId);
-        Assert.Equal("mistral-large", vibe.Options.Single(option => option.Id == VibeAgent.ModelConfigId).Current);
-        Assert.Empty(vibe.Transcript.TakeReady());
+            Assert.Equal(["mistral-mini", "mistral-mini"], models);
+            Assert.Equal(["temporary-1", "temporary-2"], deleted);
+            Assert.Equal("current", vibe.SessionId);
+            Assert.Equal("mistral-large", vibe.Options.Single(option => option.Id == VibeAgent.ModelConfigId).Current);
+            Assert.Empty(vibe.Transcript.TakeReady());
+
+            ModelCatalog.SetMistral([]);
+            Assert.Null(await vibe.SuggestAsync("Demande").WaitAsync(Timeout));
+            Assert.Equal(3, openings);
+        }
+        finally
+        {
+            ModelCatalog.SetMistral([]);
+        }
     }
 
     [Fact]

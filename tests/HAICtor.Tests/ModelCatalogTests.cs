@@ -33,20 +33,6 @@ public sealed class ModelCatalogTests : IDisposable
     }
 
     [Fact]
-    public void SmallestModel_UsesTheChoicesSuppliedAtCallTime()
-    {
-        Assert.Equal("mistral-mini", ModelCatalog.SmallestMistral([
-            new AcpChoice("mistral-large", "Large"),
-            new AcpChoice("mistral-mini", "Mini"),
-        ]));
-        Assert.Equal("mistral-flash", ModelCatalog.SmallestMistral([
-            new AcpChoice("mistral-flash", "Flash"),
-            new AcpChoice("mistral-mini", "Mini"),
-        ]));
-        Assert.Null(ModelCatalog.SmallestMistral([]));
-    }
-
-    [Fact]
     public void Efforts_FollowTheModel_AndTheNearestLevelIsKept()
     {
         Assert.Equal(["low", "medium", "high"], ModelCatalog.EffortsFor("mistral-large-4-0").Select(effort => effort.Value));
