@@ -320,6 +320,21 @@ public class AcpTests
     }
 
     [Fact]
+    public async Task Vibe_agent_knows_its_session_id_when_open_returns_even_with_a_deferred_post()
+    {
+        using var agent = new FakeAgent();
+        agent.Answer("initialize", _ => new JsonObject());
+        agent.Answer("session/new", _ => JsonNode.Parse(NewSessionResult));
+        // Comme le fil de l'interface : l'action postée s'exécute plus tard, sur un autre fil.
+        using var vibe = new VibeAgent(agent.Client(), "C:\\Projet",
+            action => Task.Delay(50).ContinueWith(_ => { lock (agent) action(); }));
+
+        await vibe.OpenAsync(null, "2.9.3").WaitAsync(Timeout);
+
+        Assert.Equal("addced4d", vibe.SessionId);
+    }
+
+    [Fact]
     public async Task Vibe_agent_reads_the_plan_quota_without_touching_the_thread()
     {
         using var agent = new FakeAgent();

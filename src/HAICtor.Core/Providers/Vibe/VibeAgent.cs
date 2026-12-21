@@ -80,12 +80,22 @@ public sealed class VibeAgent : IDisposable
         var session = sessionId is null
             ? await _client.NewSessionAsync(_workingDirectory)
             : await _client.LoadSessionAsync(sessionId, _workingDirectory);
+        // Attendu : l'appelant lit SessionId (et le fil rejoué, posté avant) dès le retour, pour l'enregistrer.
+        var applied = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _post(() =>
         {
-            SessionId = session.SessionId;
-            SetOptions(session.Options);
-            Publish();
+            try
+            {
+                SessionId = session.SessionId;
+                SetOptions(session.Options);
+                Publish();
+            }
+            finally
+            {
+                applied.TrySetResult();
+            }
         });
+        await applied.Task;
     }
 
     /// <summary>
