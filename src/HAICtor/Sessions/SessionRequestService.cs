@@ -138,19 +138,9 @@ internal sealed class SessionRequestService : ISessionRequestTarget, IDisposable
                 ?? throw new InvalidOperationException($"Session not found: {id}");
             sessions.Add(session);
         }
-        var archived = 0;
         foreach (var session in sessions)
-        {
-            if (session.State != SessionState.Ended)
-                _sidebar.StopSession(session);
-            if (!session.IsArchived)
-            {
-                _store.SetArchived(session, true);
-                archived++;
-            }
             _requested.Remove(session.Id);
-        }
-        return archived;
+        return _sidebar.ArchiveSessions(sessions);
     }, DispatcherPriority.Normal, _stopping.Token);
 
     public void Dispose()

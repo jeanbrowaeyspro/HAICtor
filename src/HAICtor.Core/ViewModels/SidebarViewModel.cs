@@ -1064,13 +1064,24 @@ public sealed class SidebarViewModel : ObservableObject, IDisposable
     /// </summary>
     private void ArchiveMarked()
     {
-        var sessions = MarkedSessions().Where(s => !s.IsArchived).ToList();
-        StopOpen(sessions);
-        var selectId = SelectionAfterRemoving(sessions);
-        foreach (var session in sessions)
-            _store.SetArchived(session, true);
+        var sessions = MarkedSessions().ToList();
         _marked.Clear();
+        ArchiveSessions(sessions);
+    }
+
+    /// <summary>
+    /// Archive celles des sessions qui ne le sont pas déjà (arrêtées d'abord), arbre reconstruit. Si la session affichée
+    /// en fait partie, la sélection passe à son parent. Rend le nombre de sessions archivées.
+    /// </summary>
+    public int ArchiveSessions(IEnumerable<Session> sessions)
+    {
+        var archived = sessions.Where(s => !s.IsArchived).Distinct().ToList();
+        StopOpen(archived);
+        var selectId = SelectionAfterRemoving(archived);
+        foreach (var session in archived)
+            _store.SetArchived(session, true);
         Rebuild(selectId);
+        return archived.Count;
     }
 
     /// <summary>Remet les sessions archivées choisies à leur place dans l'arbre.</summary>
