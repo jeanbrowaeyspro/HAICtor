@@ -7,8 +7,13 @@
 
 param(
     [Parameter(Mandatory = $true)][string]$Version,
-    [string]$Racine = (Split-Path -Parent $PSScriptRoot)
+    [string]$Racine
 )
+
+# $PSScriptRoot est vide dans une valeur par defaut de param sous Windows PowerShell 5.1.
+if (-not $Racine) {
+    $Racine = if ($PSScriptRoot) { Split-Path -Parent $PSScriptRoot } else { (Get-Location).Path }
+}
 
 $ErrorActionPreference = "Stop"
 Set-Location $Racine
