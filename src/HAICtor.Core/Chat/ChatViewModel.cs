@@ -142,7 +142,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// Suggestion de réponse de Claude Code (<see cref="SessionActivity.Suggestion"/>), écrite en atténué dans la
-    /// saisie tant qu'elle est vide ; Tab la prend (<see cref="AcceptSuggestion"/>).
+    /// saisie tant qu'elle est vide ; Tab ou la flèche droite la prend (<see cref="AcceptSuggestion"/>).
     /// </summary>
     public string? Suggestion
     {

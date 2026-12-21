@@ -33,6 +33,40 @@ public sealed class ChatViewRenderTests
         Assert.Equal(breaks, ChatView.BreaksLine(key, systemKey, modifiers));
 
     [Fact]
+    public void Tab_and_right_arrow_take_the_suggestion_only_into_the_empty_input()
+    {
+        UiThread.Run(() =>
+        {
+            var chat = new ChatViewModel(new RecordingConsole(), new RecordingResponder());
+            chat.ApplyActivity(new SessionActivity(new HookSnapshot(SessionState.Finished, DateTimeOffset.Now, false))
+            {
+                Screen = new TerminalScreen("Lance les tests"),
+            });
+            var view = new ChatView { DataContext = chat };
+            using var source = new System.Windows.Interop.HwndSource(
+                new System.Windows.Interop.HwndSourceParameters("Essai suggestion") { Width = 640, Height = 700, WindowStyle = 0 })
+            { RootVisual = view };
+            UiThread.Render(view, 640, 700);
+
+            void Press(Key key) => view.InputBox.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key)
+                { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+
+            view.InputBox.Focus();
+            foreach (var key in new[] { Key.Tab, Key.Right })
+            {
+                chat.Draft = "";
+                Press(key);
+                Assert.Equal("Lance les tests", chat.Draft);
+                Assert.Equal(chat.Draft.Length, view.InputBox.CaretIndex);
+            }
+
+            chat.Draft = "Autre";
+            Press(Key.Right);
+            Assert.Equal("Autre", chat.Draft);
+        });
+    }
+
+    [Fact]
     public void Chat_RendersThreadToolAndPermissionDarkAndFrench()
     {
         using var temp = new TempDirectory();

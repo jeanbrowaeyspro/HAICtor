@@ -95,7 +95,7 @@ public partial class ChatView : UserControl
         box.CaretIndex = start + Environment.NewLine.Length;
     }
 
-    /// <summary>Entrée envoie ; Tab dans une saisie vide prend la suggestion de Claude Code, curseur à la fin.</summary>
+    /// <summary>Entrée envoie ; Tab ou flèche droite dans une saisie vide prend la suggestion, curseur à la fin.</summary>
     private void OnInputKeyDown(object sender, KeyEventArgs e)
     {
         if (DataContext is not ChatViewModel chat || chat.Dictation.IsActive)
@@ -117,7 +117,7 @@ public partial class ChatView : UserControl
             e.Handled = true;
             InsertNewLine(InputBox);
         }
-        else if (e.Key == Key.Tab && Keyboard.Modifiers == ModifierKeys.None && chat.AcceptSuggestion())
+        else if ((e.Key == Key.Tab || e.Key == Key.Right) && Keyboard.Modifiers == ModifierKeys.None && chat.AcceptSuggestion())
         {
             e.Handled = true;
             InputBox.CaretIndex = InputBox.Text.Length;
