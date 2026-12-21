@@ -26,11 +26,18 @@ Permettre à un autre logiciel (premier usage : TwinCATPlus, bouton Claude dans 
 - Lecture chaque seconde (pas de FileSystemWatcher, peu fiable sur un dossier partagé VirtualBox).
 - Signe de vie : `Sessions\haictor.vivant` (date, version) récrit toutes les 5 s tant que HAICtor tourne et que le réglage d'acceptation est coché, supprimé à la fermeture. Le demandeur sait ainsi si HAICtor peut répondre avant d'écrire une demande.
 
+## Catalogue des modèles publié
+
+- Fichier `Sessions\haictor.catalogue.json`, à côté de `haictor.vivant`, pour que le demandeur remplisse ses listes de fournisseur, de modèle et d'effort sans les connaître à l'avance (premier usage : bouton Claude de CODESYS, fenêtre d'ouverture de session).
+- Écrit au démarrage puis réécrit seulement quand le catalogue change (`ModelCatalog.Changed` : modèles Mistral lus au démarrage ou à l'ouverture d'une session Mistral), supprimé en même temps que le signe de vie (réglage décoché ou fermeture). Jamais réécrit périodiquement.
+- Contenu, clés en anglais comme le reste du canal : `date` et `version` comme `haictor.vivant`, `defaultModel` et `defaultEffort` (réglage général des nouvelles sessions, vide = défaut de l'agent), `models` = `ModelCatalog.Models` avec pour chacun `id` (identifiant transmis dans `model`), `label` (libellé), `provider` ("Claude" ou "Mistral") et `efforts` = `ModelCatalog.EffortsFor` (`id` transmis dans `effort`, `label`). Les entrées d'identifiant vide ("Default model", "Default effort") sont publiées telles quelles.
+- `haictor.vivant` reste inchangé (date et version seuls) : les anciens demandeurs qui ne connaissent que ces deux champs, comme TwinCATPlus, le lisent sans risque. Les fichiers du dossier dont le nom n'est pas un guid sont ignorés par la lecture des demandes.
+
 ## Demande et réponse
 
 - Demande `OpenSession` : `folder`, `title` (facultatif), `prompt` (facultatif), `origin` (nom du logiciel), `machine`, `exchange` (facultatif, voir Correspondance des chemins), `model` et `effort` (facultatifs).
 - `prompt` : premier message envoyé à Claude Code dès qu'il accepte la saisie. Sans `title`, la session prend le titre que Claude lui donne (Jean, 2026-11-20).
-- `model` : modèle de `ModelCatalog.Models` (ceux de Claude Code, puis les modèles Mistral du catalogue lus au démarrage), casse ignorée. `effort` : niveau proposé par le modèle (`ModelCatalog.EffortsFor`) : ceux de Claude Code pour un modèle Claude, ceux annoncés par Vibe pour un modèle Mistral. Appliqués comme choix de la session seule (`WorkspaceStore.SetSessionOptions`), avant son lancement, sans toucher au dernier choix de l'environnement. Le fournisseur de la session suit son modèle (Mistral pour un modèle du catalogue Mistral). Valeur inconnue : refus explicite dans `message`. Absents : comportement actuel.
+- `model` : modèle de `ModelCatalog.Models` (ceux de Claude Code, puis les modèles Mistral du catalogue lus au démarrage), casse ignorée. `effort` : niveau proposé par le modèle (`ModelCatalog.EffortsFor`) : ceux de Claude Code pour un modèle Claude, ceux annoncés par Vibe pour un modèle Mistral. Listes publiées dans `haictor.catalogue.json` (voir Catalogue des modèles publié). Appliqués comme choix de la session seule (`WorkspaceStore.SetSessionOptions`), avant son lancement, sans toucher au dernier choix de l'environnement. Le fournisseur de la session suit son modèle (Mistral pour un modèle du catalogue Mistral). Valeur inconnue : refus explicite dans `message`. Absents : comportement actuel.
 - Demande `CloseSession` : `sessionId` (rendu par `OpenSession`), sinon `folder` (avec `exchange` facultatif) (sessions actives du dossier ouvertes à la demande de ce même `origin`). Session fermée comme par l'utilisateur (Claude Code arrêté, session gardée dans l'arbre pour reprise). Aucune session à fermer : `ok` avec `closed` = 0.
 - Demande `ArchiveSession` : `sessionId` (une session) ou `sessionIds` (liste), comme l'archivage à la main dans l'arbre : session arrêtée d'abord si elle tourne, puis rangée dans "Archivées". Session introuvable ou identifiant invalide : refus explicite, aucune session archivée.
 - Demande de plus de 30 s à la lecture (HAICtor fermé entre-temps) : supprimée, aucune session, aucune réponse.
@@ -75,6 +82,7 @@ Aucun réglage : la correspondance est déduite de chaque demande (`OpenSession`
 - `AppSettings` et fenêtre des Paramètres : case seule.
 - Notifications : message "Claude démarré".
 - Fermeture d'une session sur demande (même chemin que la fermeture par l'utilisateur), signe de vie `haictor.vivant`.
+- Publication du catalogue des modèles dans `haictor.catalogue.json` : écrit au démarrage et sur `ModelCatalog.Changed`, supprimé avec le signe de vie, `haictor.vivant` inchangé.
 
 ## Décisions et questions ouvertes
 
@@ -88,5 +96,6 @@ Aucun réglage : la correspondance est déduite de chaque demande (`OpenSession`
 - Serveurs MCP déclarés dans le `.mcp.json` du dossier, plus d'option `--mcp-config` ni de programme lancé sur demande (Jean, 2026-11-20 : compatibilité avec Claude Code de base).
 - `model` et `effort` facultatifs dans `OpenSession`, choix de la session seule sans toucher à l'environnement, et action `ArchiveSession` pour archiver des sessions à distance (Jean, 2026-12-21 : une autre session doit pouvoir ouvrir une session avec un modèle donné et archiver des sessions).
 - `model` accepte aussi les modèles Mistral du catalogue et le fournisseur de la session suit son modèle, archivage par le canal avec arbre reconstruit (Jean, 2026-12-21).
+- Catalogue des modèles publié dans `Sessions\haictor.catalogue.json` à côté d'un `haictor.vivant` inchangé, écrit seulement quand le catalogue change, clés en anglais (Jean, 2026-12-21 : bouton Claude de CODESYS, choix du fournisseur, du modèle et de l'effort dans sa fenêtre d'ouverture de session).
 
 Questions ouvertes : aucune
