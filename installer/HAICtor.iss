@@ -1,6 +1,6 @@
 ﻿; Installeur Windows de HAICtor (Inno Setup 6.3 ou plus).
 ;
-; Compilation (le workflow .github\workflows\release.yml le fait à chaque version) :
+; Compilation (publier.cmd à la racine, qui appelle build\Construire.ps1 à chaque version) :
 ;   ISCC.exe /DAppVersion=0.0.1 /DSourceDir=..\publish installer\HAICtor.iss
 ;   AppVersion : numéro de Versions.props, X.Y.n (essai) ou X.Y.0 (livraison).
 ;
@@ -15,7 +15,7 @@
 ;   case décochée sur une installation existante sans icône).
 ; - Remplace l'ancien HAIC (OldAppGuid) : désinstallé avant l'installation, ses dossiers de données gardés,
 ;   puis déplacés vers ceux de HAICtor par HAICtor lui-même au premier démarrage (LegacyDataMigration).
-; - Le dossier publié contient aussi HAICtor.Relay.exe (natif), appelé par Claude Code dans les sessions
+; - Le dossier publié contient aussi HAICtor.Relay.exe (.NET normal), appelé par Claude Code dans les sessions
 ;   lancées par HAICtor (barre d'état, hooks) : installé avec le reste par la ligne [Files].
 
 #ifndef AppVersion

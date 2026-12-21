@@ -55,9 +55,8 @@
 
 ## Installeur, publication et mise à jour
 - Menu Fichier > Redémarrer (2.7.1) : à valider par Jean à l'usage. Fermeture puis relance seule, confirmation si des sessions travaillent (Annuler laisse HAICtor ouvert), questions reposées et texte non envoyé remis comme après une mise à jour.
-- Le workflow ne vérifie pas la branche d'origine de l'étiquette (essai ou main), seulement son accord avec
-  `Versions.props` et `CHANGELOG.md`.
-- Ne pas activer `EnableCompressionInSingleFile` : le workflow cherche `HaictorUpdateTokenCode` en clair dans `HAICtor.exe`.
+- Ne pas activer `EnableCompressionInSingleFile` : la construction (`build\Construire.ps1`) vérifie les
+  métadonnées (`HaictorUpdateRepository`) en clair dans `HAICtor.exe`.
 - Mise à jour pendant la saisie (CDC\CDC_Mise_A_Jour_Saisie.md), validé par Jean à l'usage le 2026-12-10 : bandeau
   "attend la fin de votre saisie" pendant la frappe, redémarrage 1 min après la dernière frappe, texte remis dans la
   saisie avec le curseur à la fin, réponse libre d'une carte "À toi" remise dans la question reposée.
