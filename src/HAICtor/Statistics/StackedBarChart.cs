@@ -6,16 +6,13 @@ using HAICtor.Core.Stats;
 namespace HAICtor.Statistics;
 
 /// <summary>
-/// Barres empilées par famille de modèles, une par jour, semaine ou mois, en tokens équivalents. Famille la plus
-/// ancienne de la liste en bas, 2 px de fond entre deux segments, extrémité haute arrondie. Info-bulle par colonne.
+/// Barres empilées par modèle, une par jour, semaine ou mois, en jetons. Modèle le plus consommé en bas, 2 px de fond
+/// entre deux segments, extrémité haute arrondie. Info-bulle par colonne.
 /// </summary>
 public sealed class StackedBarChart : ChartBase
 {
     public static readonly DependencyProperty ReportProperty = DependencyProperty.Register(nameof(Report), typeof(StatisticsReport),
         typeof(StackedBarChart), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
-
-    public static readonly DependencyProperty EurosPerDollarProperty = DependencyProperty.Register(nameof(EurosPerDollar), typeof(double),
-        typeof(StackedBarChart), new PropertyMetadata(1.0));
 
     private const double Gap = 2;
     private const double Radius = 4;
@@ -24,12 +21,6 @@ public sealed class StackedBarChart : ChartBase
     {
         get => (StatisticsReport?)GetValue(ReportProperty);
         set => SetValue(ReportProperty, value);
-    }
-
-    public double EurosPerDollar
-    {
-        get => (double)GetValue(EurosPerDollarProperty);
-        set => SetValue(EurosPerDollarProperty, value);
     }
 
     private double Maximum => NiceMaximum(Report?.Bars.Max(bar => bar.Total) ?? 0);
@@ -54,19 +45,19 @@ public sealed class StackedBarChart : ChartBase
             var left = plot.Left + slot * i + (slot - width) / 2;
             var bottom = plot.Bottom;
             var top = plot.Bottom - plot.Height * bar.Total / maximum;
-            var last = Enumerable.Range(0, bar.Families.Count).LastOrDefault(f => bar.Families[f] > 0, -1);
-            for (var f = 0; f < bar.Families.Count; f++)
+            var last = Enumerable.Range(0, bar.Values.Count).LastOrDefault(f => bar.Values[f] > 0, -1);
+            for (var f = 0; f < bar.Values.Count; f++)
             {
-                var value = bar.Families[f];
+                var value = bar.Values[f];
                 if (value <= 0)
                     continue;
                 var height = plot.Height * value / maximum;
                 var rect = new Rect(left, Math.Max(top, bottom - height), width, Math.Min(height, bottom - top));
                 if (f == last)
-                    dc.DrawGeometry(SeriesBrush(f), null, TopRounded(rect, Radius));
+                    dc.DrawGeometry(SeriesBrush(report.Models[f].Color), null, TopRounded(rect, Radius));
                 else
                 {
-                    dc.DrawRectangle(SeriesBrush(f), null, rect);
+                    dc.DrawRectangle(SeriesBrush(report.Models[f].Color), null, rect);
                     if (rect.Height > Gap * 2)
                         dc.DrawRectangle(surface, null, new Rect(left, rect.Top, width, Gap));
                 }
@@ -95,12 +86,11 @@ public sealed class StackedBarChart : ChartBase
         var lines = new List<string>
         {
             bar.Label,
-            localizer.Format("≈ {0} equivalent tokens", TokenFormat.Short(bar.Total)),
+            localizer.Format("{0} tokens", TokenFormat.Short(bar.Total)),
         };
-        for (var f = bar.Families.Count - 1; f >= 0; f--)
-            if (bar.Families[f] > 0)
-                lines.Add("  " + localizer.Format("{0}: {1}", ModelFamily.Name(f), TokenFormat.Short(bar.Families[f])));
-        lines.Add(localizer.Format("API value {0}", TokenFormat.Euros(bar.Cost, EurosPerDollar)));
+        for (var f = bar.Values.Count - 1; f >= 0; f--)
+            if (bar.Values[f] > 0)
+                lines.Add("  " + localizer.Format("{0}: {1}", report.Models[f].Name, TokenFormat.Short(bar.Values[f])));
         return string.Join(Environment.NewLine, lines);
     }
 }

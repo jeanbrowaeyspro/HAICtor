@@ -43,9 +43,6 @@ public enum UsageGrouping
 public sealed record UsageRow(string Key, string Model, bool Fast, TokenCounts Tokens, long Responses)
 {
     public double? Cost => ModelPricing.Cost(Model, Tokens, Fast);
-
-    /// <summary>Tokens équivalents au tarif du modèle, tokens bruts si le modèle est inconnu.</summary>
-    public double Weighted => ModelPricing.Find(Model)?.Weighted(Tokens, Fast) ?? Tokens.Total;
 }
 
 /// <summary>
@@ -57,6 +54,11 @@ public sealed class StatsDatabase
 {
     /// <summary>Relevés gardés en détail ; au-delà, un par heure.</summary>
     public static readonly TimeSpan DetailedGauges = TimeSpan.FromDays(30);
+
+    /// <summary>Couleurs de séries du thème (ThemeManager) : au-delà, les couleurs se répètent.</summary>
+    public const int ModelColorCount = 10;
+
+    private static readonly object ColorLock = new();
 
     private readonly string _connectionString;
 
@@ -83,6 +85,8 @@ public sealed class StatsDatabase
             CREATE TABLE IF NOT EXISTS gauges(
                 kind INTEGER NOT NULL, at INTEGER NOT NULL, percent REAL NOT NULL, resets_at INTEGER,
                 PRIMARY KEY(kind, at));
+            CREATE TABLE IF NOT EXISTS model_colors(
+                name TEXT PRIMARY KEY, color INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS messages(
                 id INTEGER PRIMARY KEY, path TEXT NOT NULL, offset INTEGER NOT NULL, part INTEGER NOT NULL,
                 session_id TEXT NOT NULL, at INTEGER NOT NULL, from_user INTEGER NOT NULL, text TEXT NOT NULL,
@@ -348,6 +352,31 @@ public sealed class StatsDatabase
         using var reader = command.ExecuteReader();
         reader.Read();
         return new TokenCounts(reader.GetInt64(0), reader.GetInt64(1), reader.GetInt64(2), reader.GetInt64(3), reader.GetInt64(4), reader.GetInt64(5));
+    }
+
+    /// <summary>
+    /// Couleur du modèle dans le graphique des statistiques, attribuée à sa première rencontre puis mémorisée :
+    /// la plus petite libre, stable d'une lecture à l'autre et propre à chaque modèle tant que la palette suffit.
+    /// </summary>
+    public int ModelColor(string name)
+    {
+        lock (ColorLock)
+        {
+            using var connection = Open();
+            using (var command = Command(connection, "SELECT color FROM model_colors WHERE name = $name", ("$name", name)))
+            {
+                if (command.ExecuteScalar() is { } existing)
+                    return Convert.ToInt32(existing);
+            }
+            var used = new HashSet<int>();
+            using (var command = Command(connection, "SELECT color FROM model_colors"))
+            using (var reader = command.ExecuteReader())
+                while (reader.Read())
+                    used.Add(reader.GetInt32(0));
+            var color = Enumerable.Range(0, ModelColorCount).FirstOrDefault(c => !used.Contains(c), used.Count % ModelColorCount);
+            Execute(connection, "INSERT INTO model_colors VALUES($name, $color)", ("$name", name), ("$color", color));
+            return color;
+        }
     }
 
     /// <summary>Sessions connues parmi <paramref name="sessionIds"/>.</summary>

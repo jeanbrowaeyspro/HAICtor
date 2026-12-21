@@ -81,7 +81,7 @@ public partial class MainWindow : Window
         };
         SessionBar.DataContext = Sessions.Bar;
         Statistics = new StatisticsService(paths, settings, Sessions.Usage, () => StatisticsOpener.ConfigDirectories(store), UsageHttp);
-        _statistics = new StatisticsOpener(Statistics, store, settings, OpenStatisticsSession, themeManager);
+        _statistics = new StatisticsOpener(Statistics, store, OpenStatisticsSession, themeManager);
         _contentSearch = new SidebarContentSearch(SidebarModel.Filter, text => Statistics.Database.SearchTexts(text));
         Statistics.Updated += (_, _) => _contentSearch.Refresh();
         UsageModel = new UsageBarViewModel(Sessions.Usage);

@@ -12,7 +12,7 @@ using HAICtor.Theming;
 
 namespace HAICtor.Statistics;
 
-/// <summary>Élément de légende : nom de la famille de modèles et sa couleur.</summary>
+/// <summary>Élément de légende : nom du modèle et sa couleur.</summary>
 public sealed record LegendItem(string Name, Brush Brush);
 
 /// <summary>
@@ -23,21 +23,19 @@ public partial class StatisticsWindow : Window
 {
     private readonly StatisticsService _statistics;
     private readonly ThemeManager _theme;
-    private readonly Func<double> _eurosPerDollar;
     private readonly Action<Guid> _openSession;
 
     /// <summary>Durée de la courbe 5 h choisie, en jours.</summary>
     private int _fiveHourDays = 7;
 
-    public StatisticsWindow(StatisticsService statistics, Func<StatsPlaces> places, Func<double> eurosPerDollar, Action<Guid> openSession,
+    public StatisticsWindow(StatisticsService statistics, Func<StatsPlaces> places, Action<Guid> openSession,
         ThemeManager theme)
     {
         InitializeComponent();
         _statistics = statistics;
         _theme = theme;
-        _eurosPerDollar = eurosPerDollar;
         _openSession = openSession;
-        Model = new StatisticsViewModel(statistics.Database, places, eurosPerDollar);
+        Model = new StatisticsViewModel(statistics.Database, places);
         DataContext = Model;
         Model.PropertyChanged += (_, e) =>
         {
@@ -47,7 +45,6 @@ public partial class StatisticsWindow : Window
                 CheckPeriod();
         };
         statistics.Updated += OnStatisticsUpdated;
-        statistics.RateChanged += OnFormatChanged;
         theme.Changed += OnThemeChanged;
         Localizer.Instance.PropertyChanged += OnFormatChanged;
         PreviewMouseWheel += OnPreviewMouseWheel;
@@ -60,7 +57,6 @@ public partial class StatisticsWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _statistics.Updated -= OnStatisticsUpdated;
-        _statistics.RateChanged -= OnFormatChanged;
         _theme.Changed -= OnThemeChanged;
         Localizer.Instance.PropertyChanged -= OnFormatChanged;
         base.OnClosed(e);
@@ -69,9 +65,8 @@ public partial class StatisticsWindow : Window
     private void ShowReport()
     {
         var report = Model.Report;
-        BarChart.EurosPerDollar = _eurosPerDollar();
-        Legend.ItemsSource = report?.Families.Select(f => new LegendItem(ModelFamily.Name(f),
-            TryFindResource(ChartBase.SeriesBrushKey(f)) as Brush ?? Brushes.Gray)).ToList();
+        Legend.ItemsSource = report?.Models.Select(model => new LegendItem(model.Name,
+            TryFindResource(ChartBase.SeriesBrushKey(model.Color)) as Brush ?? Brushes.Gray)).ToList();
         EmptyHint.Visibility = Model.HasData ? Visibility.Collapsed : Visibility.Visible;
         ShowGauges();
     }
@@ -131,7 +126,7 @@ public partial class StatisticsWindow : Window
         ShowReport();
     }
 
-    /// <summary>Langue ou taux changé : textes et coûts refaits sans relire la base.</summary>
+    /// <summary>Langue changée : textes refaits sans relire la base.</summary>
     private void OnFormatChanged(object? sender, EventArgs e)
     {
         Model.Refresh();

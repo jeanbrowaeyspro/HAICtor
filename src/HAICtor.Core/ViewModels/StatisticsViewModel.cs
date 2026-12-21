@@ -5,20 +5,20 @@ using HAICtor.Core.Stats;
 namespace HAICtor.Core.ViewModels;
 
 /// <summary>Ligne de l'arborescence affichée : nom décalé selon son niveau.</summary>
-public sealed record StatsTreeLine(double Indent, string Name, string Tokens, string Weighted, string Cost, bool IsTop);
+public sealed record StatsTreeLine(double Indent, string Name, string Tokens, bool IsTop);
 
 /// <summary>Ligne modèle et effort affichée.</summary>
 public sealed record StatsEffortLine(string Model, string Effort, string Tokens, string Responses, string OutputPerResponse);
 
 /// <summary>Session du classement affichée ; <see cref="HaictorId"/> null : session lancée hors de HAICtor, pas ouvrable.</summary>
-public sealed record StatsSessionLine(Guid? HaictorId, string Name, string Place, string Tokens, string Weighted, string Cost);
+public sealed record StatsSessionLine(Guid? HaictorId, string Name, string Place, string Tokens);
 
 /// <summary>
-/// Fenêtre Statistiques : barres par période et famille de modèles, arborescence de HAICtor, modèle et effort, sessions
+/// Fenêtre Statistiques : barres par période et modèle, arborescence de HAICtor, modèle et effort, sessions
 /// les plus lourdes, courbes des jauges 5 h et semaine. Lu en tâche de fond à l'ouverture, au changement de période et à
 /// chaque indexation.
 /// </summary>
-public sealed class StatisticsViewModel(StatsDatabase database, Func<StatsPlaces> places, Func<double> eurosPerDollar,
+public sealed class StatisticsViewModel(StatsDatabase database, Func<StatsPlaces> places,
     Func<DateTimeOffset>? clock = null) : ObservableObject
 {
     /// <summary>Décalage d'un niveau de l'arborescence, en pixels.</summary>
@@ -48,9 +48,8 @@ public sealed class StatisticsViewModel(StatsDatabase database, Func<StatsPlaces
 
     public bool HasData => _report is { Tokens: > 0 };
 
-    /// <summary>"12,3 M tokens, ≈ 4,5 M tokens équivalents, coût indicatif 123,45 €".</summary>
-    public string TotalText => _report is null ? "" : Localizer.Instance.Format("{0} tokens, ≈ {1} equivalent tokens, API value {2}",
-        TokenFormat.Short(_report.Tokens), TokenFormat.Short(_report.Weighted), Euros(_report.Cost));
+    /// <summary>"12,3 M tokens".</summary>
+    public string TotalText => _report is null ? "" : Localizer.Instance.Format("{0} tokens", TokenFormat.Short(_report.Tokens));
 
     public IReadOnlyList<StatsTreeLine> Tree { get; private set; } = [];
 
@@ -76,7 +75,7 @@ public sealed class StatisticsViewModel(StatsDatabase database, Func<StatsPlaces
             Apply(report);
     }
 
-    /// <summary>Retraduit les textes (changement de langue, de taux).</summary>
+    /// <summary>Retraduit les textes (changement de langue).</summary>
     public void Refresh()
     {
         if (_report is not null)
@@ -86,11 +85,11 @@ public sealed class StatisticsViewModel(StatsDatabase database, Func<StatsPlaces
     private void Apply(StatisticsReport report)
     {
         Tree = report.Tree.Select(row => new StatsTreeLine(row.Level * IndentStep, row.Name, TokenFormat.Short(row.Tokens),
-            TokenFormat.Short(row.Weighted), Euros(row.Cost), row.Level == 0)).ToList();
+            row.Level == 0)).ToList();
         Efforts = report.Efforts.Select(row => new StatsEffortLine(row.Model, row.Effort.Length == 0 ? "-" : row.Effort,
             TokenFormat.Short(row.Tokens), row.Responses.ToString("N0"), TokenFormat.Short(row.OutputPerResponse))).ToList();
-        Sessions = report.Sessions.Select(row => new StatsSessionLine(row.HaictorId, row.Name, row.Place, TokenFormat.Short(row.Tokens),
-            TokenFormat.Short(row.Weighted), Euros(row.Cost))).ToList();
+        Sessions = report.Sessions.Select(row => new StatsSessionLine(row.HaictorId, row.Name, row.Place,
+            TokenFormat.Short(row.Tokens))).ToList();
         _report = null;
         Report = report;
         OnPropertyChanged(nameof(HasData));
@@ -99,6 +98,4 @@ public sealed class StatisticsViewModel(StatsDatabase database, Func<StatsPlaces
         OnPropertyChanged(nameof(Efforts));
         OnPropertyChanged(nameof(Sessions));
     }
-
-    private string Euros(double dollars) => TokenFormat.Euros(dollars, eurosPerDollar());
 }

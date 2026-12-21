@@ -14,14 +14,13 @@ public class ModelPricingTests
     public void Find_matches_known_models(string model, string name) => Assert.Equal(name, ModelPricing.Find(model)?.DisplayName);
 
     [Theory]
-    [InlineData("claude-opus-5-5", "Opus")]
-    [InlineData("mistral-large-4-0", "Mistral Large")]
-    [InlineData("mistral-medium-latest", "Mistral Medium")]
-    [InlineData("zai-glm-5-3-flash", "GLM")]
-    [InlineData("deepseek-v4-1-flash-1017", "DeepSeek")]
-    [InlineData("mistral-small-latest", "")]
-    public void Vibe_models_have_their_own_family(string model, string family) =>
-        Assert.Equal(family, ModelFamily.All[ModelFamily.Of(model)]);
+    [InlineData("mistral-5-flash", "Mistral 5 Flash")]
+    [InlineData("mistral-5-nano", "Mistral 5 Nano")]
+    [InlineData("mistral-5-flash[1m]", "Mistral 5 Flash")]
+    [InlineData("claude-opus-5-6", "Claude Opus 5 6")]
+    [InlineData("foo-20251001", "Foo")]
+    public void DisplayName_derives_unknown_models(string model, string name) =>
+        Assert.Equal(name, ModelPricing.DisplayName(model));
 
     [Theory]
     [InlineData("claude-opus-5-6")]

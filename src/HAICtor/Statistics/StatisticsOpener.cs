@@ -1,5 +1,4 @@
 using System.Windows;
-using HAICtor.Core.Settings;
 using HAICtor.Core.Stats;
 using HAICtor.Core.Storage;
 using HAICtor.Core.Transcripts;
@@ -12,7 +11,7 @@ namespace HAICtor.Statistics;
 /// premier plan si elle est déjà ouverte.
 /// </summary>
 /// <param name="openSession">Double-clic sur une session : elle s'affiche dans la fenêtre principale.</param>
-internal sealed class StatisticsOpener(StatisticsService statistics, WorkspaceStore store, AppSettings settings,
+internal sealed class StatisticsOpener(StatisticsService statistics, WorkspaceStore store,
     Action<Guid> openSession, ThemeManager theme)
 {
     private StatisticsWindow? _window;
@@ -26,7 +25,7 @@ internal sealed class StatisticsOpener(StatisticsService statistics, WorkspaceSt
             _window.Activate();
             return;
         }
-        _window = new StatisticsWindow(statistics, () => new StatsPlaces(store.Workspace, store.Sessions), () => settings.EurosPerDollar,
+        _window = new StatisticsWindow(statistics, () => new StatsPlaces(store.Workspace, store.Sessions),
             openSession, theme);
         _window.Show();
     }

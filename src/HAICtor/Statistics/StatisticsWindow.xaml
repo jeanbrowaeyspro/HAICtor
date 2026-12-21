@@ -75,7 +75,7 @@
                            Style="{StaticResource MutedSmallText}" HorizontalAlignment="Right" Margin="0,4,0,0" Visibility="Collapsed" />
 
                 <!-- Jetons par modèle -->
-                <TextBlock Text="{l:Tr 'Equivalent tokens by model'}" Style="{StaticResource SpacedSectionTitle}" />
+                <TextBlock Text="{l:Tr 'Tokens by model'}" Style="{StaticResource SpacedSectionTitle}" />
                 <ItemsControl x:Name="Legend" Margin="0,0,0,8">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
@@ -120,8 +120,6 @@
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
                             <s:NumberColumn Header="{l:Tr 'Tokens'}" Width="110" Path="Tokens" />
-                            <s:NumberColumn Header="{l:Tr 'Equivalent'}" Width="110" Path="Weighted" />
-                            <s:NumberColumn Header="{l:Tr 'API value'}" Width="110" Path="Cost" />
                         </GridView>
                     </ListView.View>
                 </ListView>
@@ -156,8 +154,7 @@
                                     <DataTemplate><TextBlock Text="{Binding Place}" Style="{StaticResource MutedSmallText}" TextTrimming="CharacterEllipsis" /></DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
-                            <s:NumberColumn Header="{l:Tr 'Equivalent'}" Width="110" Path="Weighted" />
-                            <s:NumberColumn Header="{l:Tr 'API value'}" Width="110" Path="Cost" />
+                            <s:NumberColumn Header="{l:Tr 'Tokens'}" Width="110" Path="Tokens" />
                         </GridView>
                     </ListView.View>
                 </ListView>

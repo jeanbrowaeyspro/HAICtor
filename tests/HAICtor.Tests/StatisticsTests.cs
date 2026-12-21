@@ -57,14 +57,14 @@ public sealed class StatisticsTests : IDisposable
     private StatsPlaces Places() => new(_workspace, [_known]);
 
     [Fact]
-    public void Read_buckets_days_by_model_family()
+    public void Read_buckets_days_by_model()
     {
         var report = StatisticsReport.Read(_database, Places(), StatsPeriod.Day, Now);
 
         Assert.Equal(30, report.Bars.Count);
-        Assert.Equal([0, 1], report.Families);
-        Assert.True(report.Bars[^1].Families[1] > 0);
-        Assert.True(report.Bars[^2].Families[0] > 0);
+        Assert.Equal(["Opus 5.5", "Sonnet 5.5"], report.Models.Select(model => model.Name));
+        Assert.True(report.Bars[^1].Values[1] > 0);
+        Assert.True(report.Bars[^2].Values[0] > 0);
         Assert.Equal(2, report.Sessions.Count);
         Assert.Equal(2, report.FiveHour.Count);
         Assert.Equal(2, report.Week.Count);
@@ -77,8 +77,19 @@ public sealed class StatisticsTests : IDisposable
         var report = StatisticsReport.Read(_database, Places(), StatsPeriod.Month, Now);
 
         Assert.Equal(12, report.Bars.Count);
-        Assert.Contains(2, report.Families);
+        Assert.Contains(report.Models, model => model.Name == "Haiku 5.5");
         Assert.Equal(3, report.Sessions.Count);
+    }
+
+    [Fact]
+    public void ModelColor_is_stable_and_distinct_per_model()
+    {
+        var opus = _database.ModelColor("Opus 5.5");
+        var sonnet = _database.ModelColor("Sonnet 5.5");
+        Assert.Equal(opus, _database.ModelColor("Opus 5.5"));
+        Assert.NotEqual(opus, sonnet);
+        Assert.InRange(opus, 0, StatsDatabase.ModelColorCount - 1);
+        Assert.InRange(sonnet, 0, StatsDatabase.ModelColorCount - 1);
     }
 
     [Fact]
@@ -111,14 +122,15 @@ public sealed class StatisticsTests : IDisposable
     }
 
     [Fact]
-    public async Task ViewModel_formats_lines_with_euros()
+    public async Task ViewModel_formats_lines_with_tokens_only()
     {
         Localizer.Instance.SetLanguage(LanguageChoice.English);
-        var model = new StatisticsViewModel(_database, Places, () => 0.9, () => Now) { Period = StatsPeriod.Month };
+        var model = new StatisticsViewModel(_database, Places, () => Now) { Period = StatsPeriod.Month };
         await model.RefreshAsync();
 
         Assert.True(model.HasData);
-        Assert.Contains("€", model.TotalText);
+        Assert.Contains("tokens", model.TotalText);
+        Assert.DoesNotContain("€", model.TotalText);
         Assert.Equal(StatisticsViewModel.IndentStep, model.Tree.Single(line => line.Name == "HAICtor").Indent);
         Assert.Contains(model.Efforts, line => line.Effort == "high");
     }
@@ -144,7 +156,7 @@ public sealed class StatisticsTests : IDisposable
             theme.Apply(ThemeChoice.Dark);
             using var http = new HttpClient();
             using var statistics = new StatisticsService(paths, new AppSettings(), new UsageTracker(), () => [], http);
-            var window = new StatisticsWindow(statistics, Places, () => 0.9, _ => { }, theme);
+            var window = new StatisticsWindow(statistics, Places, _ => { }, theme);
             try
             {
                 window.Model.Period = StatsPeriod.Month;
@@ -153,7 +165,7 @@ public sealed class StatisticsTests : IDisposable
                 UiThread.Render(content, 980, 1600, Path.Combine(captures, "statistiques.png"));
 
                 var texts = SubagentsPanelRenderTests.VisibleTexts(content);
-                Assert.Contains("Jetons équivalents par modèle", texts);
+                Assert.Contains("Jetons par modèle", texts);
                 Assert.Contains("Jauge 5 h", texts);
                 Assert.Contains("Jauge semaine", texts);
                 Assert.Contains("Détail", texts);
@@ -164,6 +176,8 @@ public sealed class StatisticsTests : IDisposable
                 UiThread.Render(content, 980, 2400, Path.Combine(captures, "statistiques-detail.png"));
                 texts = SubagentsPanelRenderTests.VisibleTexts(content);
                 Assert.Contains("Sessions les plus lourdes", texts);
+                Assert.DoesNotContain("Valeur API", texts);
+                Assert.DoesNotContain("Équivalents", texts);
                 Assert.Equal(TimeSpan.FromDays(1), window.FiveHourChart.To - window.FiveHourChart.From);
                 Assert.True(window.WeekChart.To - window.WeekChart.From >= StatisticsReport.MinimumWeekSpan);
                 Assert.Contains("Statistiques", texts);

@@ -12,40 +12,23 @@ public enum StatsPeriod
     Month,
 }
 
-/// <summary>
-/// Famille de modèles, une couleur fixe chacune (la couleur suit le modèle, jamais son rang) : Opus, Sonnet, Haiku,
-/// Fable, Mythos, les modèles de Mistral Vibe, puis tous les autres ensemble.
-/// </summary>
-public static class ModelFamily
+/// <summary>Modèle utilisé sur la période : nom affiché, couleur stable (attribuée en base) et jetons consommés.</summary>
+public sealed record StatsModel(string Name, int Color, long Tokens);
+
+/// <summary>Barre d'une période : jetons par modèle, dans le même ordre que <see cref="StatisticsReport.Models"/>.</summary>
+public sealed record StatsBar(string Label, DateTime Start, IReadOnlyList<double> Values)
 {
-    public static readonly IReadOnlyList<string> All =
-        ["Opus", "Sonnet", "Haiku", "Fable", "Mythos", "Mistral Large", "Mistral Medium", "GLM", "DeepSeek", ""];
-
-    /// <summary>Indice de la famille du modèle dans <see cref="All"/>, le dernier pour un modèle inconnu.</summary>
-    public static int Of(string model)
-    {
-        var name = ModelPricing.Find(model)?.FamilyName;
-        var index = name is null ? -1 : All.ToList().IndexOf(name);
-        return index < 0 ? All.Count - 1 : index;
-    }
-
-    public static string Name(int family) => All[family].Length == 0 ? Localizer.Instance["Other models"] : All[family];
-}
-
-/// <summary>Barre d'une période : tokens équivalents par famille de modèles (indices de <see cref="ModelFamily.All"/>).</summary>
-public sealed record StatsBar(string Label, DateTime Start, IReadOnlyList<double> Families, double Cost)
-{
-    public double Total => Families.Sum();
+    public double Total => Values.Sum();
 }
 
 /// <summary>Ligne de l'arborescence groupe / projet / environnement, avec son niveau d'indentation.</summary>
-public sealed record StatsTreeRow(int Level, string Name, long Tokens, double Weighted, double Cost);
+public sealed record StatsTreeRow(int Level, string Name, long Tokens);
 
 /// <summary>Ligne modèle et effort : tokens, réponses, sortie moyenne par réponse.</summary>
 public sealed record StatsEffortRow(string Model, string Effort, long Tokens, long Responses, double OutputPerResponse);
 
 /// <summary>Session du classement : identifiant HAICtor quand HAICtor la connaît (double-clic pour l'ouvrir).</summary>
-public sealed record StatsSessionRow(string SessionId, Guid? HaictorId, string Name, string Place, long Tokens, double Weighted, double Cost);
+public sealed record StatsSessionRow(string SessionId, Guid? HaictorId, string Name, string Place, long Tokens);
 
 /// <summary>
 /// Rattachement des sessions de Claude Code à l'arborescence de HAICtor, figé sur le fil de l'interface avant le calcul
@@ -130,15 +113,13 @@ public sealed class StatsPlaces
 /// <summary>Contenu de la fenêtre Statistiques pour une période, lu dans la base.</summary>
 public sealed record StatisticsReport(
     IReadOnlyList<StatsBar> Bars,
-    IReadOnlyList<int> Families,
+    IReadOnlyList<StatsModel> Models,
     IReadOnlyList<StatsTreeRow> Tree,
     IReadOnlyList<StatsEffortRow> Efforts,
     IReadOnlyList<StatsSessionRow> Sessions,
     IReadOnlyList<GaugeReading> FiveHour,
     IReadOnlyList<GaugeReading> Week,
     long Tokens,
-    double Weighted,
-    double Cost,
     DateTimeOffset Now,
     DateTimeOffset WeekFrom,
     IReadOnlyList<IReadOnlyList<GaugeReading>> FiveHourEstimate,
@@ -185,8 +166,11 @@ public sealed record StatisticsReport(
         var buckets = new List<DateTime>();
         for (var start = first; start <= now.LocalDateTime.Date; start = Next(period, start))
             buckets.Add(start);
-        var families = new double[buckets.Count, ModelFamily.All.Count];
-        var costs = new double[buckets.Count];
+
+        // Jetons par barre et par modèle : le nom affiché fusionne les variantes d'un même modèle, aucun modèle n'est
+        // écarté, tarif connu ou non. Les modèles sont rangés du plus consommé au moins consommé.
+        var byBucket = new Dictionary<int, Dictionary<string, long>>();
+        var totals = new Dictionary<string, long>();
         foreach (var row in database.Totals(UsageGrouping.Day, from))
         {
             if (!DateTime.TryParseExact(row.Key, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
@@ -194,12 +178,20 @@ public sealed record StatisticsReport(
             var index = buckets.IndexOf(BucketOf(period, day));
             if (index < 0)
                 continue;
-            families[index, ModelFamily.Of(row.Model)] += row.Weighted;
-            costs[index] += row.Cost ?? 0;
+            var name = ModelPricing.DisplayName(row.Model);
+            totals[name] = totals.GetValueOrDefault(name) + row.Tokens.Total;
+            if (!byBucket.TryGetValue(index, out var bucket))
+                byBucket[index] = bucket = new Dictionary<string, long>();
+            bucket[name] = bucket.GetValueOrDefault(name) + row.Tokens.Total;
         }
-        var bars = buckets.Select((start, i) => new StatsBar(Label(period, start), start,
-            Enumerable.Range(0, ModelFamily.All.Count).Select(f => families[i, f]).ToList(), costs[i])).ToList();
-        var used = Enumerable.Range(0, ModelFamily.All.Count).Where(f => bars.Any(bar => bar.Families[f] > 0)).ToList();
+        var models = totals.OrderByDescending(pair => pair.Value).ThenBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(pair => new StatsModel(pair.Key, database.ModelColor(pair.Key), pair.Value)).ToList();
+        var bars = buckets.Select((start, i) =>
+        {
+            var bucket = byBucket.GetValueOrDefault(i);
+            return new StatsBar(Label(period, start), start, models.Select(model =>
+                (double)(bucket is null ? 0 : bucket.GetValueOrDefault(model.Name))).ToList());
+        }).ToList();
 
         var bySession = database.Totals(UsageGrouping.Session, from);
         var known = database.Sessions(bySession.Select(row => row.Key));
@@ -209,7 +201,7 @@ public sealed record StatisticsReport(
             var path = places.PathOf(group.Key, row?.WorkingDirectory);
             var haictor = places.HaictorSession(group.Key);
             return (Path: path, Row: new StatsSessionRow(group.Key, haictor?.Id, haictor?.Name ?? row?.Title ?? ShortId(group.Key),
-                string.Join(" / ", path), group.Sum(r => r.Tokens.Total), group.Sum(r => r.Weighted), group.Sum(r => r.Cost ?? 0)));
+                string.Join(" / ", path), group.Sum(r => r.Tokens.Total)));
         }).ToList();
 
         var efforts = database.Totals(UsageGrouping.Effort, from)
@@ -227,9 +219,9 @@ public sealed record StatisticsReport(
         var fiveHourFrom = now - FiveHourSpan;
         var fiveHour = database.Gauges(GaugeKind.FiveHour, fiveHourFrom, now);
         var week = database.Gauges(GaugeKind.SevenDay, weekFrom, now);
-        return new StatisticsReport(bars, used, BuildTree(sessions), efforts,
-            sessions.Select(s => s.Row).OrderByDescending(row => row.Weighted).Take(HeaviestCount).ToList(), fiveHour, week,
-            sessions.Sum(s => s.Row.Tokens), sessions.Sum(s => s.Row.Weighted), sessions.Sum(s => s.Row.Cost), now, weekFrom,
+        return new StatisticsReport(bars, models, BuildTree(sessions), efforts,
+            sessions.Select(s => s.Row).OrderByDescending(row => row.Tokens).Take(HeaviestCount).ToList(), fiveHour, week,
+            sessions.Sum(s => s.Row.Tokens), now, weekFrom,
             GaugeEstimate.Read(database, GaugeKind.FiveHour, fiveHour, fiveHourFrom, now),
             GaugeEstimate.Read(database, GaugeKind.SevenDay, week, weekFrom, now));
     }
@@ -266,9 +258,9 @@ public sealed record StatisticsReport(
 
         void Flatten(Node node, int level)
         {
-            foreach (var child in node.Children.Values.OrderByDescending(child => child.Weighted))
+            foreach (var child in node.Children.Values.OrderByDescending(child => child.Tokens))
             {
-                rows.Add(new StatsTreeRow(level, child.Name, child.Tokens, child.Weighted, child.Cost));
+                rows.Add(new StatsTreeRow(level, child.Name, child.Tokens));
                 Flatten(child, level + 1);
             }
         }
@@ -279,17 +271,10 @@ public sealed record StatisticsReport(
         public string Name { get; } = name;
         public Dictionary<string, Node> Children { get; } = new(StringComparer.OrdinalIgnoreCase);
         public long Tokens { get; private set; }
-        public double Weighted { get; private set; }
-        public double Cost { get; private set; }
 
         public Node Child(string childName) =>
             Children.TryGetValue(childName, out var child) ? child : Children[childName] = new Node(childName);
 
-        public void Add(StatsSessionRow row)
-        {
-            Tokens += row.Tokens;
-            Weighted += row.Weighted;
-            Cost += row.Cost;
-        }
+        public void Add(StatsSessionRow row) => Tokens += row.Tokens;
     }
 }
