@@ -4,6 +4,7 @@ using HAICtor.Core.Chat;
 using HAICtor.Core.Json;
 using HAICtor.Core.Providers.Acp;
 using HAICtor.Core.Relay;
+using HAICtor.Core.Sessions;
 using HAICtor.Core.Transcripts;
 
 namespace HAICtor.Core.Providers.Vibe;
@@ -29,6 +30,7 @@ public sealed class VibeAgent : IDisposable
     private readonly Action<Action> _post;
     private readonly TimeProvider _clock;
     private readonly SemaphoreSlim _turns = new(1, 1);
+    private readonly SemaphoreSlim _suggestions = new(1, 1);
     private readonly Dictionary<string, (string Tool, string Input)> _toolCalls = [];
     private readonly Dictionary<string, PendingPermission> _permissions = [];
     private StringBuilder? _quietReply;
@@ -139,6 +141,62 @@ public sealed class VibeAgent : IDisposable
         var usage = VibePlanUsage.TryParse(await QuietCommandAsync(VibePlanUsage.Command));
         _post(() => PlanUsage = usage);
         return usage;
+    }
+
+    /// <summary>
+    /// Suggestion calculée dans une session temporaire, avec le plus petit modèle parmi les choix lus à cet instant.
+    /// La session courante, son modèle et son fil ne sont pas modifiés. La session temporaire est toujours supprimée.
+    /// </summary>
+    public async Task<string?> SuggestAsync(string request, CancellationToken cancellation = default)
+    {
+        if (_disposed || SessionId is null)
+            return null;
+        await _suggestions.WaitAsync(cancellation);
+        try
+        {
+            if (_disposed)
+                return null;
+            var client = _client;
+            var session = await client.NewSessionAsync(_workingDirectory, cancellation);
+            var id = session.SessionId;
+            try
+            {
+                if (session.Option(ModelConfigId) is not { } model
+                    || ModelCatalog.SmallestMistral(model.Choices) is not { } smallest)
+                    return null;
+                if (model.Current != smallest)
+                    await client.SetOptionAsync(id, ModelConfigId, smallest, cancellation);
+                var reply = new StringBuilder();
+                Action<string, JsonElement> onUpdate = (updatedId, parameters) =>
+                {
+                    if (updatedId != id)
+                        return;
+                    var update = parameters.TryGetProperty("update", out var u) ? u : parameters;
+                    if (JsonText.Text(update, "sessionUpdate") == "agent_message_chunk"
+                        && update.TryGetProperty("content", out var content))
+                        reply.Append(JsonText.Text(content, "text"));
+                };
+                string? stop = null;
+                client.SessionUpdate += onUpdate;
+                try
+                {
+                    stop = await client.PromptAsync(id, [new AcpTextPart(request)], cancellation);
+                }
+                finally
+                {
+                    client.SessionUpdate -= onUpdate;
+                }
+                return stop == "end_turn" ? reply.ToString().Trim() : null;
+            }
+            finally
+            {
+                await client.DeleteSessionAsync(id, CancellationToken.None);
+            }
+        }
+        finally
+        {
+            _suggestions.Release();
+        }
     }
 
     /// <summary>Arrête le tour : les demandes d'autorisation en attente sont annulées.</summary>

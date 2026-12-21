@@ -40,6 +40,7 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
     private bool _replaying;
     private bool _disposed;
     private bool _exited;
+    private int _suggestionVersion;
 
     /// <param name="vibeAcp">Chemin de vibe-acp.exe.</param>
     /// <param name="variables">Variables de l'environnement de la session, ajoutées à celles de HAICtor.</param>
@@ -189,9 +190,14 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
         }
         if (text.Length == 0)
             return;
+        var suggestionVersion = Interlocked.Increment(ref _suggestionVersion);
+        ShowSuggestion(suggestionVersion, null);
         try
         {
-            await Agent.PromptAsync(text);
+            var stop = await Agent.PromptAsync(text);
+            await RefreshPlanUsageAsync();
+            if (stop == "end_turn")
+                RefreshSuggestionAsync(suggestionVersion).Forget();
         }
         catch (Exception exception) when (exception is AcpException or IOException)
         {
@@ -202,7 +208,6 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
             OnAgentChanged();
             return;
         }
-        await RefreshPlanUsageAsync();
     }
 
     public Task SendQuietCommandAsync(string command) => _disposed || _inTerminal ? Task.CompletedTask : Agent.QuietCommandAsync(command);
@@ -299,6 +304,34 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
             Log.Info($"Session Mistral \"{Session.Name}\" : quota du forfait non lu ({exception.Message})");
         }
     }
+
+    /// <summary>Suggestion du prochain message, calculée sans attendre dans la session temporaire de <see cref="VibeAgent"/>.</summary>
+    private async Task RefreshSuggestionAsync(int version)
+    {
+        if (_disposed || _inTerminal || version != Volatile.Read(ref _suggestionVersion))
+            return;
+        try
+        {
+            var request = await _dispatcher.InvokeAsync(() => !_disposed && !_inTerminal
+                && version == Volatile.Read(ref _suggestionVersion) ? VibePromptSuggestion.Request(_thread) : null);
+            if (request is null)
+                return;
+            var suggestion = VibePromptSuggestion.Clean(await Agent.SuggestAsync(request));
+            ShowSuggestion(version, suggestion);
+        }
+        catch (Exception exception) when (exception is AcpException or IOException or InvalidOperationException)
+        {
+            if (!_disposed)
+                Log.Info($"Session Mistral \"{Session.Name}\" : suggestion non générée ({exception.Message})");
+        }
+    }
+
+    /// <summary>Affiche une suggestion seulement si le tour qui l'a produite est toujours le dernier.</summary>
+    private void ShowSuggestion(int version, string? suggestion) => _dispatcher.BeginInvoke(() =>
+    {
+        if (!_disposed && version == Volatile.Read(ref _suggestionVersion))
+            Chat.SetSuggestion(suggestion);
+    });
 
     /// <summary>Mode, modèle et réflexion voulus, envoyés seulement s'ils existent dans Vibe et diffèrent de l'actuel.</summary>
     private async Task ApplyWantedAsync()
@@ -486,6 +519,7 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
     {
         if (_disposed)
             return;
+        Interlocked.Increment(ref _suggestionVersion);
         _disposed = true;
         Chat.Dispose();
         Agent.Dispose();

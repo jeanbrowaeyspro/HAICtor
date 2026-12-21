@@ -141,7 +141,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Suggestion de réponse de Claude Code (<see cref="SessionActivity.Suggestion"/>), écrite en atténué dans la
+    /// Suggestion de réponse de l'agent, lue dans son activité ou calculée par HAICtor, écrite en atténué dans la
     /// saisie tant qu'elle est vide ; Tab ou la flèche droite la prend (<see cref="AcceptSuggestion"/>).
     /// </summary>
     public string? Suggestion
@@ -155,6 +155,9 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
     }
 
     public bool HasSuggestion => Suggestion is not null;
+
+    /// <summary>Suggestion calculée pour une session qui ne passe pas par <see cref="ApplyActivity"/>.</summary>
+    public void SetSuggestion(string? suggestion) => Suggestion = suggestion;
 
     /// <summary>Saisie vide : la suggestion devient le texte saisi, à compléter ou à envoyer. Faux s'il n'y a rien à prendre.</summary>
     public bool AcceptSuggestion()

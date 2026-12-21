@@ -576,7 +576,7 @@
                             <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="{DynamicResource HaictorInputBorderColor}" />
                         </TextBox.Resources>
                     </TextBox>
-                    <!-- Saisie vide : invitation, ou suggestion de réponse de Claude Code (Tab ou flèche droite la prend). -->
+                    <!-- Saisie vide : invitation, ou suggestion de réponse de l'agent (Tab ou flèche droite la prend). -->
                     <TextBlock x:Name="InputHint" Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
                                FontSize="{x:Static local:ChatText.Size}" TextTrimming="CharacterEllipsis"
                                Foreground="{DynamicResource HaictorMutedTextBrush}">

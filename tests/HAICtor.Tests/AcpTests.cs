@@ -341,6 +341,50 @@ public class AcpTests
     }
 
     [Fact]
+    public async Task Suggestion_uses_fresh_smallest_model_in_a_temporary_session()
+    {
+        using var agent = new FakeAgent();
+        agent.Answer("initialize", _ => new JsonObject());
+        var openings = 0;
+        agent.Answer("session/new", _ =>
+        {
+            openings++;
+            return openings == 1 ? SessionWithModels("current", "mistral-large")
+                : openings == 2 ? SessionWithModels("temporary-1", "mistral-large", "mistral-flash")
+                : SessionWithModels("temporary-2", "mistral-large", "mistral-mini");
+        });
+        var models = new List<string>();
+        agent.Answer("session/set_config_option", parameters =>
+        {
+            models.Add(parameters!["value"]!.GetValue<string>());
+            return SessionWithModels(parameters["sessionId"]!.GetValue<string>(), "mistral-large", "mistral-flash", "mistral-mini");
+        });
+        agent.Answer("session/prompt", parameters =>
+        {
+            var id = parameters!["sessionId"]!.GetValue<string>();
+            agent.Notify("session/update", JsonNode.Parse(SessionUpdate("""{"sessionUpdate":"agent_message_chunk","messageId":"s1","content":{"type":"text","text":"Lance les tests"}}""").Replace("addced4d", id)));
+            return new JsonObject { ["stopReason"] = "end_turn" };
+        });
+        var deleted = new List<string>();
+        agent.Answer("session/delete", parameters =>
+        {
+            deleted.Add(parameters!["sessionId"]!.GetValue<string>());
+            return new JsonObject();
+        });
+        using var vibe = new VibeAgent(agent.Client(), "C:\\Projet", action => { lock (agent) action(); });
+        await vibe.OpenAsync(null, "2.8.0").WaitAsync(Timeout);
+
+        Assert.Equal("Lance les tests", await vibe.SuggestAsync("Demande").WaitAsync(Timeout));
+        Assert.Equal("Lance les tests", await vibe.SuggestAsync("Demande").WaitAsync(Timeout));
+
+        Assert.Equal(["mistral-flash", "mistral-mini"], models);
+        Assert.Equal(["temporary-1", "temporary-2"], deleted);
+        Assert.Equal("current", vibe.SessionId);
+        Assert.Equal("mistral-large", vibe.Options.Single(option => option.Id == VibeAgent.ModelConfigId).Current);
+        Assert.Empty(vibe.Transcript.TakeReady());
+    }
+
+    [Fact]
     public async Task Vibe_agent_turns_a_permission_request_into_a_chat_card()
     {
         using var agent = new FakeAgent();
@@ -382,6 +426,22 @@ public class AcpTests
 
         Assert.Equal(option, VibePermissions.OptionFor(choice, options));
     }
+
+    private static JsonNode SessionWithModels(string id, params string[] models) => new JsonObject
+    {
+        ["sessionId"] = id,
+        ["configOptions"] = new JsonArray(
+            new JsonObject
+            {
+                ["id"] = VibeAgent.ModelConfigId,
+                ["currentValue"] = models[0],
+                ["options"] = new JsonArray(models.Select(model => (JsonNode)new JsonObject
+                {
+                    ["value"] = model,
+                    ["name"] = model,
+                }).ToArray()),
+            }),
+    };
 
     private static string SessionUpdate(string update) => $$"""{"sessionId":"addced4d","update":{{update}}}""";
 
