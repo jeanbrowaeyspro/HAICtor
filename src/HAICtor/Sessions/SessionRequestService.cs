@@ -54,7 +54,8 @@ internal sealed class SessionRequestService : ISessionRequestTarget, IDisposable
         _notify = notify;
         _bringToFront = bringToFront;
         _vibe = new VibeThreads(paths.VibeThreadsDirectory);
-        _channel = new SessionRequestChannel(paths.SessionRequestsDirectory, version, this);
+        _channel = new SessionRequestChannel(paths.SessionRequestsDirectory, version, this,
+            defaultOptions: () => _store.DefaultLaunchOptions());
         _loop = new WakeableLoop(_ => Task.FromResult(Step()), TimeSpan.FromSeconds(2));
     }
 

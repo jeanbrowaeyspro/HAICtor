@@ -6,6 +6,7 @@ rubrique et en reprend le texte comme notes de la Release.
 
 ## [2.9.5] - 2026-12-21
 
+- Demandes de session d'autres logiciels : le catalogue des modèles est publié dans `haictor.catalogue.json` à côté du signe de vie, avec pour chaque modèle son fournisseur et ses niveaux d'effort, plus le modèle et l'effort par défaut des nouvelles sessions. Réécrit seulement quand le catalogue change, le signe de vie `haictor.vivant` reste inchangé.
 - Sessions Mistral : une image rejouée à la reprise ou après un changement de modèle redevient une pièce jointe affichée dans sa bulle, au lieu du texte "[image]".
 - Sessions Mistral : le modèle, le mode et la réflexion se changent quand on veut, même pendant que l'agent travaille. Choisis pendant un tour, ils sont gardés et envoyés à la pause suivante (fin du tour) au lieu d'être envoyés tout de suite, le modèle d'abord. Un retour à la valeur en vigueur pendant le tour annule le choix en attente.
 

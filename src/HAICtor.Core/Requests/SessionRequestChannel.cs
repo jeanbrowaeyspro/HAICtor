@@ -86,11 +86,35 @@ public sealed record SessionRequestAnswer(
     [property: JsonPropertyName("text")] string? Text = null,
     [property: JsonPropertyName("sessions")] IReadOnlyList<SessionInfo>? Sessions = null);
 
+/// <summary>Niveau d'effort d'un modèle dans le catalogue publié : identifiant transmis dans <c>effort</c> et libellé.</summary>
+public sealed record CatalogEffort(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("label")] string Label);
+
+/// <summary>Modèle du catalogue publié : identifiant transmis dans <c>model</c>, libellé, fournisseur et niveaux d'effort.</summary>
+public sealed record CatalogModel(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("label")] string Label,
+    [property: JsonPropertyName("provider")] string Provider,
+    [property: JsonPropertyName("efforts")] IReadOnlyList<CatalogEffort> Efforts);
+
+/// <summary>
+/// Contenu de <c>haictor.catalogue.json</c> : date et version comme le signe de vie, modèle et effort par défaut des
+/// nouvelles sessions (vides : défaut de l'agent), modèles de <see cref="ModelCatalog.Models"/> avec leurs efforts.
+/// </summary>
+public sealed record CatalogContent(
+    [property: JsonPropertyName("date")] string Date,
+    [property: JsonPropertyName("version")] string Version,
+    [property: JsonPropertyName("defaultModel")] string DefaultModel,
+    [property: JsonPropertyName("defaultEffort")] string DefaultEffort,
+    [property: JsonPropertyName("models")] IReadOnlyList<CatalogModel> Models);
+
 /// <summary>
 /// Dossier d'échange des demandes de session d'autres logiciels (<c>%LOCALAPPDATA%\HAICtor\Echanges\Sessions</c>) :
 /// demande <c>&lt;guid&gt;.json</c> prise en la renommant <c>&lt;guid&gt;.encours</c> (une seule instance de HAICtor la
 /// traite), réponse <c>&lt;guid&gt;.reponse.json</c> écrite d'un coup, signe de vie <c>haictor.vivant</c> récrit toutes
-/// les 5 s. Une passe par <see cref="Step"/>, appelée chaque seconde hors du fil de l'interface.
+/// les 5 s, catalogue des modèles <c>haictor.catalogue.json</c> récrit seulement quand il change. Une passe par
+/// <see cref="Step"/>, appelée chaque seconde hors du fil de l'interface.
 /// </summary>
 public sealed class SessionRequestChannel
 {
@@ -98,6 +122,9 @@ public sealed class SessionRequestChannel
 
     /// <summary>Signe de vie d'avant le renommage en HAICtor, supprimé s'il en reste un (<c>LegacyDataMigration</c>).</summary>
     public const string LegacyHeartbeatName = "haic.vivant";
+
+    /// <summary>Catalogue des modèles publié à côté du signe de vie, pour les listes du demandeur.</summary>
+    public const string CatalogName = "haictor.catalogue.json";
 
     /// <summary>Demande plus vieille à la lecture : HAICtor était fermé, le demandeur a abandonné.</summary>
     public static readonly TimeSpan MaximumAge = TimeSpan.FromSeconds(30);
@@ -113,19 +140,25 @@ public sealed class SessionRequestChannel
     private readonly string _version;
     private readonly ISessionRequestTarget _target;
     private readonly TimeProvider _clock;
+    private readonly Func<SessionOptions> _defaultOptions;
     private DateTimeOffset? _heartbeatAt;
+    private string? _catalogSignature;
 
-    public SessionRequestChannel(string directory, string version, ISessionRequestTarget target, TimeProvider? clock = null)
+    public SessionRequestChannel(string directory, string version, ISessionRequestTarget target, TimeProvider? clock = null,
+        Func<SessionOptions>? defaultOptions = null)
     {
         Directory = directory;
         _version = version;
         _target = target;
         _clock = clock ?? TimeProvider.System;
+        _defaultOptions = defaultOptions ?? (() => new SessionOptions());
     }
 
     public string Directory { get; }
 
     public string HeartbeatFile => Path.Combine(Directory, HeartbeatName);
+
+    public string CatalogFile => Path.Combine(Directory, CatalogName);
 
     /// <summary>
     /// Une passe : demandes refusées, signe de vie retiré tant que <paramref name="accept"/> est faux ; sinon signe de
@@ -140,6 +173,7 @@ public sealed class SessionRequestChannel
         }
         System.IO.Directory.CreateDirectory(Directory);
         WriteHeartbeatIfDue();
+        WriteCatalogIfChanged();
         foreach (var file in System.IO.Directory.EnumerateFiles(Directory, "*.json").ToList())
         {
             if (Guid.TryParse(Path.GetFileNameWithoutExtension(file), out var id))
@@ -147,12 +181,14 @@ public sealed class SessionRequestChannel
         }
     }
 
-    /// <summary>Retire le signe de vie : réglage décoché ou HAICtor qui se ferme.</summary>
+    /// <summary>Retire le signe de vie et le catalogue : réglage décoché ou HAICtor qui se ferme.</summary>
     public void RemoveHeartbeat()
     {
         _heartbeatAt = null;
+        _catalogSignature = null;
         if (File.Exists(HeartbeatFile))
             SafeFile.TryDelete(HeartbeatFile);
+        SafeFile.TryDelete(CatalogFile);
     }
 
     private void WriteHeartbeatIfDue()
@@ -162,6 +198,25 @@ public sealed class SessionRequestChannel
             return;
         SafeFile.Write(HeartbeatFile, JsonSerializer.Serialize(new { date = now.ToLocalTime().ToString("o"), version = _version }));
         _heartbeatAt = now;
+    }
+
+    /// <summary>
+    /// Catalogue récrit seulement quand son contenu change (modèles, efforts ou défaut des nouvelles sessions) : la
+    /// signature gardée évite une réécriture à chaque passe. Oubliée avec le signe de vie, le fichier supprimé est
+    /// récrit à la passe suivante.
+    /// </summary>
+    private void WriteCatalogIfChanged()
+    {
+        var options = _defaultOptions();
+        var models = ModelCatalog.Models.Select(model => new CatalogModel(model.Value, model.Label, model.Group ?? "",
+            ModelCatalog.EffortsFor(model.Value).Select(effort => new CatalogEffort(effort.Value, effort.Label)).ToArray())).ToArray();
+        var signature = JsonSerializer.Serialize(new { options.Model, options.Effort, models }, AnswerOptions);
+        if (signature == _catalogSignature)
+            return;
+        var content = new CatalogContent(_clock.GetUtcNow().ToLocalTime().ToString("o"), _version,
+            options.Model, options.Effort, models);
+        SafeFile.Write(CatalogFile, JsonSerializer.Serialize(content, AnswerOptions));
+        _catalogSignature = signature;
     }
 
     private void Process(string file, Guid id)

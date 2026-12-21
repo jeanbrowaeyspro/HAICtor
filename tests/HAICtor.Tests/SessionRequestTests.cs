@@ -344,6 +344,73 @@ public sealed class SessionRequestTests : IDisposable
         Assert.Empty(_target.Opened);
     }
 
+    [Fact]
+    public void Catalog_is_written_then_only_when_it_changes()
+    {
+        _channel.Step(true);
+        var first = File.ReadAllText(_channel.CatalogFile);
+        using (var document = JsonDocument.Parse(first))
+        {
+            var root = document.RootElement;
+            Assert.Equal("1.0.11", root.GetProperty("version").GetString());
+            Assert.False(string.IsNullOrEmpty(root.GetProperty("date").GetString()));
+            Assert.Equal("", root.GetProperty("defaultModel").GetString());
+            Assert.Equal("", root.GetProperty("defaultEffort").GetString());
+            var sonnet = root.GetProperty("models").EnumerateArray().First(model => model.GetProperty("id").GetString() == "sonnet");
+            Assert.Equal("Sonnet", sonnet.GetProperty("label").GetString());
+            Assert.Equal("Claude", sonnet.GetProperty("provider").GetString());
+            Assert.Contains(sonnet.GetProperty("efforts").EnumerateArray(), effort => effort.GetProperty("id").GetString() == "high");
+        }
+
+        _clock.Now += TimeSpan.FromSeconds(10);
+        _channel.Step(true);
+        Assert.Equal(first, File.ReadAllText(_channel.CatalogFile));
+
+        ModelCatalog.SetMistral([new AcpChoice("mistral-5-0-nano", "Mistral 5.0 Nano", ["low", "high"])]);
+        try
+        {
+            _channel.Step(true);
+            var updated = File.ReadAllText(_channel.CatalogFile);
+            Assert.NotEqual(first, updated);
+            using var changed = JsonDocument.Parse(updated);
+            var mistral = changed.RootElement.GetProperty("models").EnumerateArray()
+                .First(model => model.GetProperty("id").GetString() == "mistral-5-0-nano");
+            Assert.Equal("Mistral", mistral.GetProperty("provider").GetString());
+            Assert.Equal(2, mistral.GetProperty("efforts").GetArrayLength());
+        }
+        finally
+        {
+            ModelCatalog.SetMistral([]);
+        }
+    }
+
+    [Fact]
+    public void Catalog_publishes_the_default_model_and_effort_of_new_sessions()
+    {
+        var channel = new SessionRequestChannel(Path.Combine(_temp.Path, "Autres"), "1.0.11", _target, _clock,
+            defaultOptions: () => new SessionOptions { Model = "sonnet", Effort = "high" });
+        channel.Step(true);
+
+        using var document = JsonDocument.Parse(File.ReadAllText(channel.CatalogFile));
+        Assert.Equal("sonnet", document.RootElement.GetProperty("defaultModel").GetString());
+        Assert.Equal("high", document.RootElement.GetProperty("defaultEffort").GetString());
+    }
+
+    [Fact]
+    public void Catalog_is_removed_with_the_heartbeat_and_written_back()
+    {
+        _channel.Step(true);
+        Assert.True(File.Exists(_channel.CatalogFile));
+
+        _channel.Step(false);
+        Assert.False(File.Exists(_channel.CatalogFile));
+        Assert.False(File.Exists(_channel.HeartbeatFile));
+
+        _channel.Step(true);
+        Assert.True(File.Exists(_channel.CatalogFile));
+        Assert.True(File.Exists(_channel.HeartbeatFile));
+    }
+
     private sealed class Clock(DateTimeOffset now) : TimeProvider
     {
         public DateTimeOffset Now { get; set; } = now;
