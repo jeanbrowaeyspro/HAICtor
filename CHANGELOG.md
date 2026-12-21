@@ -7,6 +7,9 @@ Release.
 ## [2.8.1] - 2026-12-21
 
 - Flèche droite pour accepter une suggestion dans la zone de saisie.
+- Sessions Mistral : une suggestion de réponse est calculée par HAICtor dans une session temporaire avec le plus
+  petit modèle du catalogue, sans toucher à la session en cours, écrite en atténué dans la saisie et prise par Tab
+  ou la flèche droite.
 - Jauge "Forfait Vibe" : une lecture du quota sans résultat garde la dernière valeur au lieu de masquer la jauge. Seule la déconnexion du compte Mistral la masque.
 
 ## [2.8.0] - 2026-12-17
