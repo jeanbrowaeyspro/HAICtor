@@ -194,12 +194,13 @@ public sealed class SessionRequestChannel
             return Refuse(Localizer.Instance["No folder in the request"]);
         if (!System.IO.Directory.Exists(folder))
             return Refuse(Localizer.Instance.Format("Folder not found on this computer: {0} (project on a disk of the virtual machine?)", folder == asked ? folder : $"{asked} -> {folder}"));
-        var knownModel = model.Length > 0 ? Known(SessionCommands.Models, model) : null;
+        var knownModel = model.Length > 0 ? Known(ModelCatalog.Models, model) : null;
         if (model.Length > 0 && knownModel is null)
-            return Refuse(Localizer.Instance.Format("Unknown model: {0} (expected: {1})", model, ModelsList()));
-        var knownEffort = effort.Length > 0 ? Known(SessionCommands.Efforts, effort) : null;
+            return Refuse(Localizer.Instance.Format("Unknown model: {0} (expected: {1})", model, List(ModelCatalog.Models)));
+        var efforts = ModelCatalog.EffortsFor(knownModel?.Value);
+        var knownEffort = effort.Length > 0 ? Known(efforts, effort) : null;
         if (effort.Length > 0 && knownEffort is null)
-            return Refuse(Localizer.Instance.Format("Unknown effort: {0} (expected: {1})", effort, EffortsList()));
+            return Refuse(Localizer.Instance.Format("Unknown effort: {0} (expected: {1})", effort, List(efforts)));
         var session = _target.Open(new SessionOpenRequest(folder, title, origin, machine, prompt,
             knownModel?.Value ?? "", knownEffort?.Value ?? ""));
         Log.Info($"Session {session.Id} ouverte à la demande de {Named(origin)} : {folder}");
@@ -237,9 +238,9 @@ public sealed class SessionRequestChannel
     private static SessionChoice<string>? Known(IReadOnlyList<SessionChoice<string>> choices, string value) =>
         choices.FirstOrDefault(choice => string.Equals(choice.Value, value, StringComparison.OrdinalIgnoreCase));
 
-    private static string ModelsList() => string.Join(", ", SessionCommands.Models.Select(choice => choice.Value).Where(value => value.Length > 0));
-
-    private static string EffortsList() => string.Join(", ", SessionCommands.Efforts.Select(choice => choice.Value).Where(value => value.Length > 0));
+    /// <summary>Valeurs acceptées, pour le message de refus (Claude puis Mistral pour les modèles).</summary>
+    private static string List(IReadOnlyList<SessionChoice<string>> choices) =>
+        string.Join(", ", choices.Select(choice => choice.Value).Where(value => value.Length > 0));
 
     private SessionRequestAnswer Close(string sessionId, string folder, string origin)
     {

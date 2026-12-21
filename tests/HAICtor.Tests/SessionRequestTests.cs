@@ -1,9 +1,12 @@
 using System.Text.Json;
+using HAICtor.Core.Providers.Acp;
 using HAICtor.Core.Requests;
+using HAICtor.Core.Sessions;
 
 namespace HAICtor.Tests;
 
 /// <summary>Demandes de session d'autres logiciels, sur un dossier d'échange temporaire et une horloge de test.</summary>
+[Collection(nameof(ModelCatalog))]
 public sealed class SessionRequestTests : IDisposable
 {
     private readonly TempDirectory _temp = new();
@@ -136,6 +139,27 @@ public sealed class SessionRequestTests : IDisposable
         var request = Assert.Single(_target.Opened);
         Assert.Equal("sonnet", request.Model);
         Assert.Equal("high", request.Effort);
+    }
+
+    [Fact]
+    public void Open_request_with_a_known_mistral_model_is_accepted()
+    {
+        ModelCatalog.SetMistral([new AcpChoice("mistral-5-0-nano", "Mistral 5.0 Nano", ["low", "high"])]);
+        try
+        {
+            var project = Project();
+            WriteRequest(new { action = "OpenSession", folder = project, origin = "TwinCATPlus", model = "Mistral-5-0-Nano", effort = "high" });
+
+            _channel.Step(true);
+
+            var request = Assert.Single(_target.Opened);
+            Assert.Equal("mistral-5-0-nano", request.Model);
+            Assert.Equal("high", request.Effort);
+        }
+        finally
+        {
+            ModelCatalog.SetMistral([]);
+        }
     }
 
     [Theory]

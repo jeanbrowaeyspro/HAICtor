@@ -30,7 +30,7 @@ Permettre à un autre logiciel (premier usage : TwinCATPlus, bouton Claude dans 
 
 - Demande `OpenSession` : `folder`, `title` (facultatif), `prompt` (facultatif), `origin` (nom du logiciel), `machine`, `exchange` (facultatif, voir Correspondance des chemins), `model` et `effort` (facultatifs).
 - `prompt` : premier message envoyé à Claude Code dès qu'il accepte la saisie. Sans `title`, la session prend le titre que Claude lui donne (Jean, 2026-11-20).
-- `model` : alias de `SessionCommands.Models` (sonnet, opus, opus[1m], fable, haiku), casse ignorée. `effort` : niveau de `SessionCommands.Efforts` (low, medium, high, xhigh, max). Appliqués comme choix de la session seule (`WorkspaceStore.SetSessionOptions`), avant son lancement, sans toucher au dernier choix de l'environnement. Valeur inconnue : refus explicite dans `message`. Absents : comportement actuel.
+- `model` : modèle de `ModelCatalog.Models` (ceux de Claude Code, puis les modèles Mistral du catalogue lus au démarrage), casse ignorée. `effort` : niveau proposé par le modèle (`ModelCatalog.EffortsFor`) : ceux de Claude Code pour un modèle Claude, ceux annoncés par Vibe pour un modèle Mistral. Appliqués comme choix de la session seule (`WorkspaceStore.SetSessionOptions`), avant son lancement, sans toucher au dernier choix de l'environnement. Le fournisseur de la session suit son modèle (Mistral pour un modèle du catalogue Mistral). Valeur inconnue : refus explicite dans `message`. Absents : comportement actuel.
 - Demande `CloseSession` : `sessionId` (rendu par `OpenSession`), sinon `folder` (avec `exchange` facultatif) (sessions actives du dossier ouvertes à la demande de ce même `origin`). Session fermée comme par l'utilisateur (Claude Code arrêté, session gardée dans l'arbre pour reprise). Aucune session à fermer : `ok` avec `closed` = 0.
 - Demande `ArchiveSession` : `sessionId` (une session) ou `sessionIds` (liste), comme l'archivage à la main dans l'arbre : session arrêtée d'abord si elle tourne, puis rangée dans "Archivées". Session introuvable ou identifiant invalide : refus explicite, aucune session archivée.
 - Demande de plus de 30 s à la lecture (HAICtor fermé entre-temps) : supprimée, aucune session, aucune réponse.
@@ -87,5 +87,6 @@ Aucun réglage : la correspondance est déduite de chaque demande (`OpenSession`
 - Premier message `prompt` dans `OpenSession`, session nommée par Claude quand `title` est vide (Jean, 2026-11-20 : bouton Claude de TwinCAT, fenêtre du premier message).
 - Serveurs MCP déclarés dans le `.mcp.json` du dossier, plus d'option `--mcp-config` ni de programme lancé sur demande (Jean, 2026-11-20 : compatibilité avec Claude Code de base).
 - `model` et `effort` facultatifs dans `OpenSession`, choix de la session seule sans toucher à l'environnement, et action `ArchiveSession` pour archiver des sessions à distance (Jean, 2026-12-21 : une autre session doit pouvoir ouvrir une session avec un modèle donné et archiver des sessions).
+- `model` accepte aussi les modèles Mistral du catalogue et le fournisseur de la session suit son modèle, archivage par le canal avec arbre reconstruit (Jean, 2026-12-21).
 
 Questions ouvertes : aucune

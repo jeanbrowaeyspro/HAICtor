@@ -1,6 +1,7 @@
 using HAICtor.Core.Model;
 using HAICtor.Core.Providers.Acp;
 using HAICtor.Core.Sessions;
+using HAICtor.Core.Storage;
 
 namespace HAICtor.Tests;
 
@@ -114,6 +115,22 @@ public sealed class ModelCatalogTests : IDisposable
         Assert.Equal(["/model sonnet"], console.Quiet);
         controls.SyncApplied(null, "haiku", null);
         Assert.Equal("haiku", controls.Model);
+    }
+
+    [Fact]
+    public void SessionOpenedWithAMistralModel_HasTheMistralProvider()
+    {
+        using var temp = new TempDirectory();
+        var store = new WorkspaceStore(new AppPaths(temp.Path));
+        var project = store.AddProject(null, "Scierie", temp.Path);
+        var session = store.AddSession(project, Assert.Single(project.Environments), "Demande");
+        store.SetSessionOptions(session, new SessionOptions { Model = "mistral-large-4-0", Effort = "high" });
+
+        // Calcul fait par SessionManager.Start pour une session jamais lancée, sans lancer Vibe.
+        var options = store.ChosenOptionsOf(session);
+
+        Assert.Equal("mistral-large-4-0", options.Model);
+        Assert.Equal(SessionProvider.Mistral, ModelCatalog.ProviderOf(options.Model));
     }
 
     [Fact]

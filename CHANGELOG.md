@@ -12,9 +12,10 @@ rubrique et en reprend le texte comme notes de la Release.
 - Recherche de mise à jour : une seule Release lue à chaque recherche, sans cache, comparée indice par indice à
   la version qui tourne. Dernière version normale, ou dernière publication préversions comprises quand la case
   "Inclure les versions d'essai" est cochée.
-- Sessions demandées par d'autres logiciels : `OpenSession` accepte `model` et `effort` facultatifs (choix de la
-  session seule, sans toucher au dernier choix de l'environnement, refus explicite d'une valeur inconnue), nouvelle
-  action `ArchiveSession` (`sessionId` ou `sessionIds`, réponse `archived`).
+- Sessions demandées par d'autres logiciels : `OpenSession` accepte `model` et `effort` facultatifs (modèles Claude
+  et Mistral du catalogue, choix de la session seule, sans toucher au dernier choix de l'environnement, refus
+  explicite d'une valeur inconnue), nouvelle action `ArchiveSession` (`sessionId` ou `sessionIds`, réponse `archived`),
+  dont l'archivage reconstruit l'arbre.
 
 ## [2.8.1] - 2026-12-21
 
