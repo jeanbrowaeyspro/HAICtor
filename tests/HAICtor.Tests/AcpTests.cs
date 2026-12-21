@@ -360,14 +360,45 @@ public class AcpTests
         Assert.Empty(sent);
 
         // Pause : le choix part, et la réponse de Vibe fait foi.
+        // Le tour ne rend qu'une fois le choix envoyé.
         gate.Set();
         await turn.WaitAsync(Timeout);
-        for (var waited = 0; sent.Count == 0 && waited < 100; waited++)
-            await Task.Delay(50);
         Assert.Equal(["mistral-small"], sent);
-        for (var waited = 0; vibe.Options.FirstOrDefault(option => option.Id == VibeAgent.ModelConfigId)?.Current != "mistral-small" && waited < 100; waited++)
-            await Task.Delay(50);
         Assert.Equal("mistral-small", vibe.Options.Single(option => option.Id == VibeAgent.ModelConfigId).Current);
+    }
+
+    [Fact]
+    public async Task Message_queued_during_a_turn_leaves_after_the_model_chosen_during_that_turn()
+    {
+        using var agent = new FakeAgent();
+        agent.Answer("initialize", _ => new JsonObject());
+        agent.Answer("session/new", _ => SessionWithModels("addced4d", "mistral-large", "mistral-small"));
+        using var vibe = new VibeAgent(agent.Client(), "C:\\Projet", action => { lock (agent) action(); });
+        var calls = new List<string>();
+        agent.Answer("session/set_config_option", parameters =>
+        {
+            lock (calls)
+                calls.Add("model " + parameters!["value"]!.GetValue<string>());
+            return SessionWithModels(parameters!["sessionId"]!.GetValue<string>(), "mistral-small", "mistral-large");
+        });
+        using var gate = new ManualResetEventSlim();
+        agent.Answer("session/prompt", parameters =>
+        {
+            lock (calls)
+                calls.Add("prompt " + parameters!["prompt"]![0]!["text"]!.GetValue<string>());
+            gate.Wait(TimeSpan.FromSeconds(30));
+            return new JsonObject { ["stopReason"] = "end_turn" };
+        });
+        await vibe.OpenAsync(null, "2.9.6").WaitAsync(Timeout);
+
+        var first = vibe.PromptAsync("Un");
+        await vibe.SetOptionAsync(VibeAgent.ModelConfigId, "mistral-small").WaitAsync(Timeout);
+        var second = vibe.PromptAsync("Deux");
+        gate.Set();
+        await first.WaitAsync(Timeout);
+        await second.WaitAsync(Timeout);
+
+        Assert.Equal(["prompt Un", "model mistral-small", "prompt Deux"], calls);
     }
 
     [Fact]
@@ -397,9 +428,9 @@ public class AcpTests
         // Retour au modèle en vigueur pendant le tour : le choix en attente est annulé.
         await vibe.SetOptionAsync(VibeAgent.ModelConfigId, "mistral-large").WaitAsync(Timeout);
 
+        // Le tour ne rend qu'après la pause : rien n'est parti.
         gate.Set();
         await turn.WaitAsync(Timeout);
-        await Task.Delay(300);
         Assert.Empty(sent);
         Assert.Equal("mistral-large", vibe.Options.Single(option => option.Id == VibeAgent.ModelConfigId).Current);
     }
@@ -449,11 +480,8 @@ public class AcpTests
         // Pause : les trois partent, le modèle d'abord (la réflexion en dépend), et la réponse de Vibe fait foi.
         gate.Set();
         await turn.WaitAsync(Timeout);
-        for (var waited = 0; sent.Count < 3 && waited < 100; waited++)
-            await Task.Delay(50);
-        Assert.Equal([("model", "mistral-small"), ("mode", "ask"), ("thinking", "low")], sent);
-        for (var waited = 0; vibe.Options.FirstOrDefault(option => option.Id == VibeAgent.ThinkingConfigId)?.Current != "low" && waited < 100; waited++)
-            await Task.Delay(50);
+        Assert.Equal("model", sent[0].ConfigId);
+        Assert.Equal([("mode", "ask"), ("model", "mistral-small"), ("thinking", "low")], sent.Order());
         Assert.Equal("mistral-small", vibe.Options.Single(option => option.Id == VibeAgent.ModelConfigId).Current);
         Assert.Equal("ask", vibe.Options.Single(option => option.Id == VibeModes.ConfigId).Current);
         Assert.Equal("low", vibe.Options.Single(option => option.Id == VibeAgent.ThinkingConfigId).Current);
@@ -571,7 +599,7 @@ public class AcpTests
         };
 
         agent.Notify("session/update", JsonNode.Parse(SessionUpdate(ShellCall.Replace("effect-ac89", "effect-9ba7"))));
-        var answer = agent.AskAsync("session/request_permission", JsonNode.Parse(PermissionRequest));
+        var answer = agent.AskAsync("session/request_permission", JsonNode.Parse(PermissionRequest.Replace("\"s1\"", "\"addced4d\"")));
         await shown.Task.WaitAsync(Timeout);
         var card = Assert.Single(vibe.Permissions);
         vibe.Answer(card, HAICtor.Core.Relay.PermissionChoice.AllowSession);
@@ -581,6 +609,22 @@ public class AcpTests
         Assert.Contains("ls -la", card.InputJson);
         Assert.True(card.CanAllowAlways);
         Assert.Equal("allow_always", reply["result"]!["outcome"]!["optionId"]!.GetValue<string>());
+        Assert.Empty(vibe.Permissions);
+    }
+
+    [Fact]
+    public async Task Vibe_agent_refuses_a_permission_from_another_session_without_a_card()
+    {
+        using var agent = new FakeAgent();
+        agent.Answer("initialize", _ => new JsonObject());
+        agent.Answer("session/new", _ => JsonNode.Parse(NewSessionResult));
+        using var vibe = new VibeAgent(agent.Client(), "C:\\Projet", action => { lock (agent) action(); });
+        await vibe.OpenAsync(null, "2.9.6").WaitAsync(Timeout);
+
+        // Session temporaire d'une suggestion : la demande ne devient pas une carte de la session en cours.
+        var reply = await agent.AskAsync("session/request_permission", JsonNode.Parse(PermissionRequest)).WaitAsync(Timeout);
+
+        Assert.Equal("cancelled", reply["result"]!["outcome"]!["outcome"]!.GetValue<string>());
         Assert.Empty(vibe.Permissions);
     }
 

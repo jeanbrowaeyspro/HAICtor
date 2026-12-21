@@ -42,6 +42,9 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
     private bool _exited;
     private int _suggestionVersion;
 
+    /// <summary>Réglage "Suggérer le prochain message des sessions Mistral" : un prompt de plus sur le forfait à chaque tour.</summary>
+    public Func<bool> Suggests { get; init; } = () => false;
+
     /// <param name="vibeAcp">Chemin de vibe-acp.exe.</param>
     /// <param name="variables">Variables de l'environnement de la session, ajoutées à celles de HAICtor.</param>
     /// <param name="options">Choix voulus (mode, modèle, réflexion), appliqués s'ils existent dans Vibe.</param>
@@ -197,7 +200,7 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
         {
             var stop = await Agent.PromptAsync(text);
             await RefreshPlanUsageAsync();
-            if (stop == "end_turn")
+            if (stop == "end_turn" && Suggests())
                 RefreshSuggestionAsync(suggestionVersion).Forget();
         }
         catch (Exception exception) when (exception is AcpException or IOException)
@@ -225,10 +228,6 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
     {
         if (_leaving)
             return Task.CompletedTask;
-        // Tour en cours : chaque choix est transmis à l'agent, qui le garde et l'envoie à la pause suivante
-        // (VibeAgent.SetOptionAsync), y compris un retour au modèle en vigueur, qui annule un choix en attente.
-        if (Agent.IsRunning)
-            return SetAsync(VibeAgent.ModelConfigId, model);
         return SetChoiceAsync(VibeAgent.ModelConfigId, model);
     }
 
@@ -277,14 +276,7 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
 
     private bool _leaving;
 
-    public Task SetEffortAsync(string effort)
-    {
-        // Tour en cours : chaque choix est transmis à l'agent, qui le garde et l'envoie à la pause suivante
-        // (VibeAgent.SetOptionAsync), y compris un retour au niveau en vigueur, qui annule un choix en attente.
-        if (Agent.IsRunning)
-            return SetAsync(VibeAgent.ThinkingConfigId, effort);
-        return SetChoiceAsync(VibeAgent.ThinkingConfigId, effort);
-    }
+    public Task SetEffortAsync(string effort) => SetChoiceAsync(VibeAgent.ThinkingConfigId, effort);
 
     public void Answer(RelayPermission request, PermissionAnswer answer) => Agent.Answer(request, answer.Choice);
 
@@ -338,7 +330,9 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
             var suggestion = VibePromptSuggestion.Clean(await Agent.SuggestAsync(request));
             ShowSuggestion(version, suggestion);
         }
-        catch (Exception exception) when (exception is AcpException or IOException or InvalidOperationException)
+        // Session fermée pendant le calcul : client disposé (ObjectDisposedException) ou demande annulée.
+        catch (Exception exception) when (exception is AcpException or IOException or InvalidOperationException
+                                              || (_disposed && exception is OperationCanceledException))
         {
             if (!_disposed)
                 Log.Info($"Session Mistral \"{Session.Name}\" : suggestion non générée ({exception.Message})");
@@ -368,10 +362,15 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
         }
     }
 
+    /// <summary>
+    /// Valeur proposée par Vibe envoyée si elle diffère de l'actuelle, ou si un autre choix de ce réglage attend la
+    /// pause suivante (un retour à la valeur en vigueur pendant un tour l'annule, <see cref="VibeAgent.SetOptionAsync"/>).
+    /// </summary>
     private Task SetChoiceAsync(string configId, string value)
     {
         var option = Agent.Options.FirstOrDefault(o => o.Id == configId);
-        return option is not null && value.Length > 0 && value != option.Current && option.Choices.Any(c => c.Value == value)
+        return option is not null && value.Length > 0 && option.Choices.Any(c => c.Value == value)
+               && (value != option.Current || Agent.IsPending(configId))
             ? SetAsync(configId, value)
             : Task.CompletedTask;
     }

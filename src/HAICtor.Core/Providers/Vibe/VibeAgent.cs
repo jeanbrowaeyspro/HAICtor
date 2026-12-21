@@ -35,7 +35,10 @@ public sealed class VibeAgent : IDisposable
     private readonly Dictionary<string, (string Tool, string Input)> _toolCalls = [];
     private readonly Dictionary<string, PendingPermission> _permissions = [];
     private StringBuilder? _quietReply;
-    /// <summary>Réglages choisis pendant un tour : gardés, envoyés à la pause suivante (fin du tour).</summary>
+    /// <summary>
+    /// Réglages choisis pendant un tour (ou pendant l'envoi d'un autre réglage) : gardés, envoyés à la pause suivante,
+    /// avant que le tour ne soit libéré. Verrouillé : rempli depuis le fil appelant, vidé par le tour.
+    /// </summary>
     private readonly Dictionary<string, string> _optionsAtNextPause = [];
     private bool _disposed;
 
@@ -236,39 +239,103 @@ public sealed class VibeAgent : IDisposable
 
     /// <summary>
     /// Change un réglage ; seule la réponse de Vibe fait foi (une notification contraire peut la précéder).
-    /// Choisi pendant un tour : rien n'est envoyé pendant le travail, le choix est gardé (le dernier l'emporte,
-    /// un retour à la valeur en vigueur annule un choix en attente) et part à la pause suivante, en fin de tour.
+    /// Tour en cours (message, commande silencieuse ou autre réglage) : rien n'est envoyé pendant le travail, le choix
+    /// est gardé (le dernier l'emporte, un retour à la valeur en vigueur annule un choix en attente) et part à la pause
+    /// suivante, avant que le tour suivant ne commence.
     /// </summary>
     public async Task SetOptionAsync(string configId, string value)
     {
         if (SessionId is not { } id)
             return;
-        if (IsRunning)
+        if (!await _turns.WaitAsync(0))
         {
-            _optionsAtNextPause[configId] = value;
+            lock (_optionsAtNextPause)
+                _optionsAtNextPause[configId] = value;
             return;
         }
-        var options = await _client.SetOptionAsync(id, configId, value);
-        _post(() => SetOptions(options));
+        try
+        {
+            lock (_optionsAtNextPause)
+                _optionsAtNextPause.Remove(configId);
+            var options = await _client.SetOptionAsync(id, configId, value);
+            _post(() => SetOptions(options));
+        }
+        finally
+        {
+            await ReleaseTurnAsync(id);
+        }
     }
 
-    /// <summary>Réglages gardés pendant le tour, envoyés à la pause dans l'ordre donné ; un échec ne remonte pas.</summary>
-    private async Task ApplyOptionsAtNextPauseAsync(IReadOnlyList<KeyValuePair<string, string>> pending)
+    /// <summary>Un choix de ce réglage attend la pause suivante.</summary>
+    public bool IsPending(string configId)
     {
-        foreach (var (configId, value) in pending)
+        lock (_optionsAtNextPause)
+            return _optionsAtNextPause.ContainsKey(configId);
+    }
+
+    /// <summary>
+    /// Tour libéré après l'envoi des réglages gardés pendant qu'il était pris ; repris aussitôt si un réglage est arrivé
+    /// entre l'envoi et la libération.
+    /// </summary>
+    private async Task ReleaseTurnAsync(string id)
+    {
+        while (true)
         {
-            // Déjà en vigueur (retour à la valeur d'avant pendant le tour) : rien à envoyer.
+            try
+            {
+                await ApplyOptionsAtNextPauseAsync(id);
+            }
+            finally
+            {
+                _turns.Release();
+            }
+            if (_disposed || !HasOptionsAtNextPause || !await _turns.WaitAsync(0))
+                return;
+        }
+    }
+
+    private bool HasOptionsAtNextPause
+    {
+        get
+        {
+            lock (_optionsAtNextPause)
+                return _optionsAtNextPause.Count > 0;
+        }
+    }
+
+    /// <summary>
+    /// Réglages gardés, envoyés le modèle d'abord (la réflexion en dépend) ; un réglage déjà en vigueur (retour à la
+    /// valeur d'avant pendant le tour) n'est pas envoyé. Un échec ne remonte pas.
+    /// </summary>
+    private async Task ApplyOptionsAtNextPauseAsync(string id)
+    {
+        while (!_disposed && TakeOptionAtNextPause() is var (configId, value))
+        {
             if (Options.FirstOrDefault(option => option.Id == configId)?.Current == value)
                 continue;
             try
             {
-                await SetOptionAsync(configId, value);
+                var options = await _client.SetOptionAsync(id, configId, value);
+                _post(() => SetOptions(options));
             }
             catch (Exception exception) when (exception is AcpException or IOException or ObjectDisposedException
                                                   or InvalidOperationException)
             {
                 Log.Info($"Réglage choisi pendant le tour non appliqué ({configId} : {exception.Message})");
             }
+        }
+    }
+
+    /// <summary>Prochain réglage gardé, le modèle d'abord ; null s'il n'en reste pas.</summary>
+    private (string ConfigId, string Value)? TakeOptionAtNextPause()
+    {
+        lock (_optionsAtNextPause)
+        {
+            if (_optionsAtNextPause.Count == 0)
+                return null;
+            var configId = _optionsAtNextPause.ContainsKey(ModelConfigId) ? ModelConfigId : _optionsAtNextPause.Keys.First();
+            _optionsAtNextPause.Remove(configId, out var value);
+            return (configId, value!);
         }
     }
 
@@ -302,20 +369,17 @@ public sealed class VibeAgent : IDisposable
                         IsRunning = false;
                         Transcript.Flush();
                         Publish();
-                        // Pause : les réglages choisis pendant le tour partent, le modèle d'abord (la réflexion en dépend).
-                        if (!_disposed && _optionsAtNextPause.Count > 0)
-                        {
-                            var pending = _optionsAtNextPause.OrderBy(pair => pair.Key == ModelConfigId ? 0 : 1).ToList();
-                            _optionsAtNextPause.Clear();
-                            ApplyOptionsAtNextPauseAsync(pending).Forget();
-                        }
                     }
                 });
             }
         }
         finally
         {
-            _turns.Release();
+            // Pause : les réglages choisis pendant le tour partent avant le message suivant ou la commande silencieuse.
+            if (SessionId is { } id)
+                await ReleaseTurnAsync(id);
+            else
+                _turns.Release();
         }
     }
 
@@ -344,7 +408,8 @@ public sealed class VibeAgent : IDisposable
         var answer = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         _post(() =>
         {
-            if (_disposed)
+            // Session temporaire d'une suggestion (SuggestAsync) : aucun outil, la demande est refusée sans carte.
+            if (_disposed || (SessionId is not null && request.SessionId != SessionId))
             {
                 answer.TrySetResult(null);
                 return;

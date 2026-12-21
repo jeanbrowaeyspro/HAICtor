@@ -168,6 +168,12 @@ public sealed class AppSettings
     /// <summary>Réflexion de Claude affichée dans le chat, repliée.</summary>
     public bool ShowThinking { get; set; } = true;
 
+    /// <summary>
+    /// Prochain message suggéré en fin de tour dans les sessions Mistral, calculé par un prompt de plus sur le forfait
+    /// (session temporaire, plus petit modèle) ; désactivé par défaut.
+    /// </summary>
+    public bool MistralSuggestion { get; set; }
+
     /// <summary>Geste du bouton micro et du raccourci de la dictée.</summary>
     public DictationGesture DictationGesture { get; set; } = DictationGesture.Hold;
 

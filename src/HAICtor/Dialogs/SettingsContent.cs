@@ -75,6 +75,7 @@ public sealed partial class SettingsContent
         NotifyWhenSessionWaitsBox = SpacedCheck("Notify me when a session is waiting for me", settings.NotifyWhenSessionWaits);
         RegisterSessionsInClaudeAppBox = SpacedCheck("Show HAICtor sessions in the Claude app", settings.RegisterSessionsInClaudeApp);
         ShowThinkingBox = SpacedCheck("Show the agent's thinking in the chat", settings.ShowThinking);
+        MistralSuggestionBox = SpacedCheck("Suggest the next message in Mistral sessions (one more prompt on the plan)", settings.MistralSuggestion);
         WarnWhenClaudeCodeChangesBox = SpacedCheck("Warn when Claude Code changes", settings.WarnWhenClaudeCodeChanges);
         HardwareRenderingBox = SpacedCheck("Draw with the graphics card (at next startup)", settings.HardwareRendering);
         AutoCompactBox = Check("Compact sessions in the background when the context reaches", settings.AutoCompact);
@@ -119,6 +120,7 @@ public sealed partial class SettingsContent
         Panel.Children.Add(CheckPrerequisiteUpdatesBox);
         Panel.Children.Add(NotifyWhenSessionWaitsBox);
         Panel.Children.Add(ShowThinkingBox);
+        Panel.Children.Add(MistralSuggestionBox);
         Panel.Children.Add(ResumeMessageRow());
         Panel.Children.Add(autoCompact);
         Panel.Children.Add(sleepAfter);
@@ -363,6 +365,9 @@ public sealed partial class SettingsContent
     /// <summary>Réflexion de Claude affichée dans le chat, repliée.</summary>
     public CheckBox ShowThinkingBox { get; }
 
+    /// <summary>Prochain message suggéré dans les sessions Mistral.</summary>
+    public CheckBox MistralSuggestionBox { get; }
+
     /// <summary>Alerte quand une nouvelle version de Claude Code casse des fonctions de HAICtor.</summary>
     public CheckBox WarnWhenClaudeCodeChangesBox { get; }
 
@@ -501,6 +506,7 @@ public sealed partial class SettingsContent
             _settings.SleepAboveMemoryMegabytes = Math.Max(0, sleepAboveMemory);
         _settings.SleepSkipsRemoteControl = SleepSkipsRemoteControlBox.IsChecked == true;
         _settings.ShowThinking = ShowThinkingBox.IsChecked == true;
+        _settings.MistralSuggestion = MistralSuggestionBox.IsChecked == true;
         ChatDisplay.Instance.ShowThinking = _settings.ShowThinking;
         _settings.DictationGesture = Selected<DictationGesture>(DictationGestureBox);
         _settings.DictationLanguage = Selected<string>(DictationLanguageBox);

@@ -8,6 +8,7 @@ rubrique et en reprend le texte comme notes de la Release.
 
 - Commandes de pilotage et demandes de session : messages de refus traduits, session désignée par son titre cherchée parmi les sessions de l'arbre (archivées exclues), `SendPrompt` refusé sur une session archivée et sans toucher à la saisie affichée, dernier message lu sans figer l'interface. `OpenSession` sans `model` contrôle `effort` sur le modèle retenu pour la session. Catalogue des modèles réécrit s'il a disparu.
 - Saisie : Entrée appuyée pendant le développement d'une commande "/" ne l'envoie plus deux fois, une relance en échec remet la commande tapée et non son prompt, une commande "/" d'une session arrêtée passée à un modèle Mistral part comme son prompt. Le menu éclair envoie le prompt de la commande cliquée, même si une autre porte le même nom.
+- Sessions Mistral : les réglages choisis pendant un tour partent à la pause avant le message suivant et avant la lecture du quota, jamais en même temps qu'un tour. Une demande d'autorisation de la session temporaire de suggestion est refusée au lieu de s'afficher dans la session. La suggestion du prochain message, un prompt de plus sur le forfait à chaque tour, devient un réglage désactivé par défaut (Paramètres, "Suggérer le prochain message des sessions Mistral").
 
 ## [2.9.5] - 2026-12-21
 

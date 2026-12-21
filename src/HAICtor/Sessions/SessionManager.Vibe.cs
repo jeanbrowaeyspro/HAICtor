@@ -122,7 +122,7 @@ internal sealed partial class SessionManager
         {
             vibe = new VibeSession(session, executable, info.WorkingDirectory, info.EnvironmentVariables,
                 info.Options ?? new Core.Sessions.SessionOptions(), Palette, () => CreateShellSpec(info), _pastedImages, Dispatcher,
-                VibeThreads);
+                VibeThreads) { Suggests = MistralSuggestion };
         }
         catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
         {

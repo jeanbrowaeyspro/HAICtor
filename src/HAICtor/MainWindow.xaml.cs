@@ -63,6 +63,7 @@ public partial class MainWindow : Window
             SummaryModel = () => settings.TurnSummaryModel,
             SummaryRisk = () => settings.SummaryRisk,
             SummarySuggestion = () => settings.SummarySuggestion,
+            MistralSuggestion = () => settings.MistralSuggestion,
             SleepAfter = settings.GetSleepAfter,
             SleepSkipsRemoteControl = () => settings.SleepSkipsRemoteControl,
             SleepAboveMemory = settings.GetSleepAboveMemory,
