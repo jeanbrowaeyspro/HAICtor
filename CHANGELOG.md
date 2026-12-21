@@ -4,6 +4,10 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 `## [X.Y.0]` (livraison). La publication (publier.cmd, script commun du skill publication-versions) vérifie la
 rubrique et en reprend le texte comme notes de la Release.
 
+## [2.9.2] - 2026-12-21
+
+- Statistiques : barres en jetons bruts par modèle utilisé, une ligne et une couleur stable par modèle (mémorisée en base, nom dérivé de l'identifiant, sans tarif). Liste figée des familles de modèles, colonnes Équivalent / Valeur API et montant du total supprimés.
+
 ## [2.9.1] - 2026-12-21
 
 - Commandes "/" d'une session Mistral : une commande personnalisée connue, tapée dans la saisie ou choisie dans la complétion, part comme son prompt suivi de ses arguments sur une nouvelle ligne, comme par le menu éclair, session lancée ou arrêtée. Une commande inconnue part telle quelle.
