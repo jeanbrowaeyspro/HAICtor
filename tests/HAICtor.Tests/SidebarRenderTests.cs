@@ -85,6 +85,64 @@ public sealed class SidebarRenderTests
         });
     }
 
+    [Fact]
+    public void DragNearTreeEdge_ScrollsAndStopsOutsideEdgeZones()
+    {
+        using var temp = new TempDirectory();
+        UiThread.Run(() =>
+        {
+            Localizer.Instance.SetLanguage(LanguageChoice.French);
+            using var theme = new ThemeManager(UiThread.Application);
+            theme.Apply(ThemeChoice.Dark);
+            try
+            {
+                var store = new WorkspaceStore(new AppPaths(temp.Path));
+                for (var index = 0; index < 40; index++)
+                    store.AddGroup(null, $"Groupe {index}");
+                using var sidebar = new SidebarViewModel(store, new AppSettings(), new ScriptedDialogs());
+                var view = new SidebarView { DataContext = sidebar };
+                UiThread.Render(view, 360, 240);
+
+                var tree = (TreeView)view.FindName("Tree");
+                var drag = new DragScroller(tree);
+                var scroller = Assert.IsType<ScrollViewer>(drag.Scroller);
+                Assert.True(scroller.ScrollableHeight > 0);
+                try
+                {
+                    drag.Track(new Point(0, tree.ActualHeight / 2));
+                    Assert.False(drag.IsEnabled);
+                    Assert.False(drag.ScrollOnce());
+
+                    drag.Track(new Point(0, tree.ActualHeight - 1));
+                    Assert.True(drag.IsEnabled);
+                    Assert.True(drag.ScrollOnce());
+                    Assert.True(scroller.VerticalOffset > 0);
+                    var offset = scroller.VerticalOffset;
+
+                    drag.Track(new Point(0, tree.ActualHeight / 2));
+                    Assert.False(drag.IsEnabled);
+                    Assert.False(drag.ScrollOnce());
+                    Assert.Equal(offset, scroller.VerticalOffset);
+
+                    drag.Track(new Point(0, 1));
+                    Assert.True(drag.IsEnabled);
+                    Assert.True(drag.ScrollOnce());
+                    Assert.True(scroller.VerticalOffset < offset);
+                }
+                finally
+                {
+                    drag.Stop();
+                }
+                Assert.False(drag.IsEnabled);
+            }
+            finally
+            {
+                theme.Apply(ThemeChoice.Light);
+                Localizer.Instance.SetLanguage(LanguageChoice.English);
+            }
+        });
+    }
+
     /// <summary>En-tête d'une ligne de l'arbre, sans ses lignes enfants.</summary>
     private static FrameworkElement Header(TreeViewItem item) => (FrameworkElement)item.Template.FindName("PART_Header", item);
 

@@ -108,6 +108,9 @@
 - `--permission-mode` n'est pas passé en mode Manuel (valeur par défaut de HAICtor) : Claude Code garde le `defaultMode` de ses réglages. Si ce `defaultMode` n'est pas manuel, la barre affiche Manuel jusqu'au premier message (mode lu dans le .jsonl), et un choix Manuel fait exprès dans HAICtor ne le remplace pas.
 - Le modèle et l'effort changés par `/model` ou `/effort` tapés dans le terminal ne sont pas relus : la barre garde le dernier choix fait dans HAICtor.
 
+## Barre latérale : déplacement par glisser-déposer
+- À valider par Jean à l'usage : pendant le glisser d'une session près du bord haut ou bas de l'arborescence, défilement automatique jusqu'au projet hors écran, arrêt au centre, à la sortie de l'arbre et au dépôt.
+
 ## Barre latérale : archivage des sessions
 - Une session restaurée dans HAICtor reste archivée dans l'application Claude (ses fichiers ne sont jamais modifiés).
 - L'état replié ou déplié de la rubrique "Archivées" n'est pas mémorisé : repliée à chaque démarrage.

@@ -16,8 +16,13 @@ public partial class SidebarView : UserControl
     private TreeNode? _dragged;
     private TreeNode? _dropTarget;
     private bool _clearMarksOnUp;
+    private readonly DragScroller _dragScroller;
 
-    public SidebarView() => InitializeComponent();
+    public SidebarView()
+    {
+        InitializeComponent();
+        _dragScroller = new DragScroller(Tree);
+    }
 
     private SidebarViewModel? ViewModel => DataContext as SidebarViewModel;
 
@@ -213,7 +218,14 @@ public partial class SidebarView : UserControl
             return;
         _dragStart = null;
         _clearMarksOnUp = false;
-        DragDrop.DoDragDrop(Tree, new DataObject(typeof(TreeNode), dragged), DragDropEffects.Move);
+        try
+        {
+            DragDrop.DoDragDrop(Tree, new DataObject(typeof(TreeNode), dragged), DragDropEffects.Move);
+        }
+        finally
+        {
+            _dragScroller.Stop();
+        }
         SetDropTarget(null);
         _dragged = null;
     }
@@ -224,18 +236,28 @@ public partial class SidebarView : UserControl
         var accepted = false;
         if (e.Data.GetData(typeof(TreeNode)) is TreeNode source)
         {
+            _dragScroller.Track(e.GetPosition(Tree));
             var placement = PlacementAt(e, source, target);
             accepted = ViewModel?.CanDrop(source, target, placement) == true;
             SetDropTarget(accepted ? target : null, placement);
+        }
+        else
+        {
+            _dragScroller.Stop();
         }
         e.Effects = accepted ? DragDropEffects.Move : DragDropEffects.None;
         e.Handled = true;
     }
 
-    private void OnTreeDragLeave(object sender, DragEventArgs e) => SetDropTarget(null);
+    private void OnTreeDragLeave(object sender, DragEventArgs e)
+    {
+        _dragScroller.Stop();
+        SetDropTarget(null);
+    }
 
     private void OnTreeDrop(object sender, DragEventArgs e)
     {
+        _dragScroller.Stop();
         SetDropTarget(null);
         if (e.Data.GetData(typeof(TreeNode)) is TreeNode source)
         {
