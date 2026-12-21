@@ -3,8 +3,8 @@ using System.Reflection;
 namespace HAICtor.Core.Updates;
 
 /// <summary>
-/// Dépôt GitHub public des versions, injecté dans l'exe à la compilation par le workflow de publication
-/// (AssemblyMetadata "HaictorUpdateRepository"). Absent (compilation locale) : la recherche de mise à jour est
+/// Dépôt GitHub public des versions, injecté dans l'exe à la construction de publication (build\Construire.ps1,
+/// AssemblyMetadata "HaictorUpdateRepository"). Absent (compilation locale) : la recherche de mise à jour est
 /// désactivée, sans erreur.
 /// </summary>
 public sealed class UpdateConfiguration

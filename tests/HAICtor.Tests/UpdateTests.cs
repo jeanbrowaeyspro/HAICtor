@@ -12,27 +12,23 @@ public sealed class UpdateTests
 
     private static readonly UpdateConfiguration Enabled = UpdateConfiguration.Create(Repository);
 
-    /// <summary>Releases dans l'ordre de GitHub : essai 1.4.10 (préversion), livraison v1.4, essai 1.4.9, brouillon.</summary>
-    private const string ReleasesJson = """
+    /// <summary>Dernière Release normale (/releases/latest) : livraison v1.4 avec son installeur.</summary>
+    private const string LatestDeliveryJson = """
+        {
+          "tag_name": "v1.4", "draft": false, "prerelease": false,
+          "assets": [
+            { "name": "notes.txt", "url": "https://api.github.com/repos/auteur/HAICtor/releases/assets/10", "size": 3 },
+            { "name": "HAICtor-Setup-1.4.0.exe", "url": "https://api.github.com/repos/auteur/HAICtor/releases/assets/11", "size": 5 }
+          ]
+        }
+        """;
+
+    /// <summary>Liste réduite à une entrée (releases?per_page=1) : essai 1.4.10 en préversion.</summary>
+    private const string LatestTestJson = """
         [
           {
             "tag_name": "v1.4.10", "draft": false, "prerelease": true,
             "assets": [ { "name": "HAICtor-Setup-1.4.10.exe", "url": "https://api.github.com/repos/auteur/HAICtor/releases/assets/20", "size": 5 } ]
-          },
-          {
-            "tag_name": "v1.4", "draft": false, "prerelease": false,
-            "assets": [
-              { "name": "notes.txt", "url": "https://api.github.com/repos/auteur/HAICtor/releases/assets/10", "size": 3 },
-              { "name": "HAICtor-Setup-1.4.0.exe", "url": "https://api.github.com/repos/auteur/HAICtor/releases/assets/11", "size": 5 }
-            ]
-          },
-          {
-            "tag_name": "v1.4.9", "draft": false, "prerelease": true,
-            "assets": [ { "name": "HAICtor-Setup-1.4.9.exe", "url": "https://api.github.com/repos/auteur/HAICtor/releases/assets/19", "size": 5 } ]
-          },
-          {
-            "tag_name": "v9.0", "draft": true, "prerelease": false,
-            "assets": [ { "name": "HAICtor-Setup-9.0.0.exe", "url": "https://api.github.com/repos/auteur/HAICtor/releases/assets/90", "size": 5 } ]
           }
         ]
         """;
@@ -71,9 +67,11 @@ public sealed class UpdateTests
         Assert.Equal(isTest, AppVersion.Parse(tag)!.IsTestVersion);
 
     [Fact]
-    public async Task Releases_TestVersionsOnlyWhenIncluded_AndRequestHasNoAuthorization()
+    public async Task LatestRelease_OnlyOneRequestAccordingToIncludeTestVersions_AndNoAuthorization()
     {
-        var handler = new FakeHandler(_ => Json(ReleasesJson));
+        var handler = new FakeHandler(request => request.RequestUri!.AbsoluteUri.EndsWith("/releases/latest")
+            ? Json(LatestDeliveryJson)
+            : Json(LatestTestJson));
         var client = new UpdateClient(new HttpClient(handler), Enabled);
 
         var delivery = await client.FindNewerReleaseAsync(AppVersion.Parse("1.3.0")!, includeTestVersions: false);
@@ -87,20 +85,27 @@ public sealed class UpdateTests
         Assert.NotNull(test);
         Assert.Equal("1.4.10", test.Version.ToString());
         Assert.True(test.IsTestVersion);
+        // Déjà à jour : rien à proposer.
         Assert.Null(await client.FindNewerReleaseAsync(AppVersion.Parse("1.4.0")!, includeTestVersions: false));
         Assert.Null(await client.FindNewerReleaseAsync(AppVersion.Parse("1.4.10")!, includeTestVersions: true));
-        var request = handler.Requests[0];
-        Assert.Equal("https://api.github.com/repos/auteur/HAICtor/releases?per_page=3", request.Uri);
-        Assert.Null(request.Authorization);
+        // Une seule requête par recherche, l'adresse dépend de la case, aucune autorisation.
+        Assert.Equal(4, handler.Requests.Count);
+        Assert.Equal("https://api.github.com/repos/auteur/HAICtor/releases/latest", handler.Requests[0].Uri);
+        Assert.Equal("https://api.github.com/repos/auteur/HAICtor/releases?per_page=1", handler.Requests[1].Uri);
+        Assert.All(handler.Requests, request => Assert.Null(request.Authorization));
     }
 
     [Fact]
-    public async Task Disabled_MakesNoRequest_AndNotFoundMeansNoRelease()
+    public async Task Disabled_MakesNoRequest_AndNotFoundOrEmptyListMeansNoRelease()
     {
+        var current = AppVersion.Parse("1.0.0")!;
         var handler = new FakeHandler(_ => new HttpResponseMessage(HttpStatusCode.NotFound));
-        Assert.Empty(await new UpdateClient(new HttpClient(handler), UpdateConfiguration.Disabled).GetReleasesAsync());
+        Assert.Null(await new UpdateClient(new HttpClient(handler), UpdateConfiguration.Disabled).FindNewerReleaseAsync(current, false));
         Assert.Empty(handler.Requests);
-        Assert.Empty(await new UpdateClient(new HttpClient(handler), Enabled).GetReleasesAsync());
+        Assert.Null(await new UpdateClient(new HttpClient(handler), Enabled).FindNewerReleaseAsync(current, false));
+
+        var empty = new FakeHandler(_ => Json("[]"));
+        Assert.Null(await new UpdateClient(new HttpClient(empty), Enabled).FindNewerReleaseAsync(current, includeTestVersions: true));
     }
 
     [Fact]

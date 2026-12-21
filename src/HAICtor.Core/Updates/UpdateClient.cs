@@ -8,18 +8,12 @@ namespace HAICtor.Core.Updates;
 public sealed record ReleaseInfo(AppVersion Version, string AssetName, Uri AssetApiUrl, long AssetSize, bool IsTestVersion = false);
 
 /// <summary>
-/// Accès aux GitHub Releases du dépôt de HAICtor (dépôt public, sans authentification) : versions publiées,
-/// choix de la plus récente (versions d'essai seulement si l'utilisateur les accepte) et téléchargement
-/// de son installeur.
+/// Accès à la dernière version publiée du dépôt de HAICtor (dépôt public, sans authentification) : une seule
+/// Release lue par recherche, préversions comprises ou non selon l'utilisateur, et téléchargement de son
+/// installeur.
 /// </summary>
 public sealed class UpdateClient
 {
-    /// <summary>
-    /// Nombre de Releases lues, des plus récentes aux plus anciennes : la dernière publiée est la plus haute ; les
-    /// suivantes couvrent un brouillon en tête de liste.
-    /// </summary>
-    private const int ReleasesRead = 3;
-
     private static readonly Uri ApiBase = new("https://api.github.com/");
 
     private readonly HttpClient _http;
@@ -35,41 +29,34 @@ public sealed class UpdateClient
     public bool IsEnabled => _configuration.IsEnabled;
 
     /// <summary>
-    /// Versions publiées qui portent un installeur (brouillons exclus), dans l'ordre de GitHub ; vide si la
-    /// recherche est désactivée ou si rien n'est publié.
-    /// </summary>
-    public async Task<IReadOnlyList<ReleaseInfo>> GetReleasesAsync(CancellationToken cancellationToken = default)
-    {
-        if (!IsEnabled)
-            return [];
-        using var request = CreateRequest(new Uri(ApiBase, $"repos/{_configuration.Repository}/releases?per_page={ReleasesRead}"),
-            "application/vnd.github+json");
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
-            return [];
-        response.EnsureSuccessStatusCode();
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
-        if (document.RootElement.ValueKind != JsonValueKind.Array)
-            return [];
-        return document.RootElement.EnumerateArray().Select(ParseRelease).OfType<ReleaseInfo>().ToList();
-    }
-
-    /// <summary>
-    /// Version publiée la plus récente et plus récente que <paramref name="current"/>, sinon null. Les versions
-    /// d'essai ne sont retenues que si <paramref name="includeTestVersions"/> est vrai.
+    /// Dernière version publiée plus récente que <paramref name="current"/>, sinon null. Une seule Release est
+    /// lue, sans cache : la plus récente, préversions comprises si <paramref name="includeTestVersions"/>, sinon
+    /// la dernière version normale. Comparaison indice par indice avec la version qui tourne.
     /// </summary>
     public async Task<ReleaseInfo?> FindNewerReleaseAsync(AppVersion current, bool includeTestVersions,
         CancellationToken cancellationToken = default)
     {
-        var releases = await GetReleasesAsync(cancellationToken).ConfigureAwait(false);
-        return SelectNewer(releases, current, includeTestVersions);
+        if (!IsEnabled)
+            return null;
+        // Sans les versions d'essai, /releases/latest donne la dernière Release normale. Avec elles, la liste
+        // limitée à une entrée : /releases/latest seul ignorerait les préversions.
+        var chemin = includeTestVersions ? "releases?per_page=1" : "releases/latest";
+        using var request = CreateRequest(new Uri(ApiBase, $"repos/{_configuration.Repository}/{chemin}"),
+            "application/vnd.github+json");
+        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            return null;
+        response.EnsureSuccessStatusCode();
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
+        var element = document.RootElement;
+        if (element.ValueKind == JsonValueKind.Array)
+            element = element.EnumerateArray().FirstOrDefault();
+        var release = ParseRelease(element);
+        return release is not null && (includeTestVersions || !release.IsTestVersion) && release.Version.IsNewerThan(current)
+            ? release
+            : null;
     }
-
-    /// <summary>Choix de la version à proposer parmi celles publiées (voir <see cref="FindNewerReleaseAsync"/>).</summary>
-    public static ReleaseInfo? SelectNewer(IEnumerable<ReleaseInfo> releases, AppVersion current, bool includeTestVersions) =>
-        releases.Where(r => (includeTestVersions || !r.IsTestVersion) && r.Version.IsNewerThan(current))
-            .MaxBy(r => r.Version);
 
     /// <summary>
     /// Télécharge l'installeur dans un dossier (le dossier temporaire en pratique) et renvoie son chemin.
