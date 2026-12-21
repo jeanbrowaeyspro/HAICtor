@@ -4,7 +4,7 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 `## [X.Y.0]` (livraison). La publication (publier.cmd, script commun du skill publication-versions) vérifie la
 rubrique et en reprend le texte comme notes de la Release.
 
-## [2.8.2] - 2026-12-21
+## [2.9] - 2026-12-21
 
 - Publication passée au mode commun (skill publication-versions) : `publier.cmd` et `publication.json` à la racine,
   construction sur le poste par `build\Construire.ps1` pour les essais comme pour les livraisons, relais en .NET
