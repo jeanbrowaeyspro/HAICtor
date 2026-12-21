@@ -117,6 +117,23 @@ public sealed class SessionRequestTests : IDisposable
     }
 
     [Fact]
+    public void Answer_left_by_a_requester_that_gave_up_is_removed()
+    {
+        Directory.CreateDirectory(_channel.Directory);
+        var abandoned = Path.Combine(_channel.Directory, Guid.NewGuid() + ".reponse.json");
+        var recent = Path.Combine(_channel.Directory, Guid.NewGuid() + ".reponse.json");
+        File.WriteAllText(abandoned, "{}");
+        File.WriteAllText(recent, "{}");
+        File.SetLastWriteTimeUtc(abandoned, (_clock.Now - SessionRequestChannel.AbandonedAnswerAge - TimeSpan.FromSeconds(1)).UtcDateTime);
+        File.SetLastWriteTimeUtc(recent, (_clock.Now - TimeSpan.FromSeconds(10)).UtcDateTime);
+
+        _channel.Step(true);
+
+        Assert.False(File.Exists(abandoned));
+        Assert.True(File.Exists(recent));
+    }
+
+    [Fact]
     public void Close_request_answers_the_number_of_closed_sessions()
     {
         var project = Project();

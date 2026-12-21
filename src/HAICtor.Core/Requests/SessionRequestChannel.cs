@@ -131,6 +131,9 @@ public sealed class SessionRequestChannel
 
     public static readonly TimeSpan HeartbeatPeriod = TimeSpan.FromSeconds(5);
 
+    /// <summary>Réponse plus vieille : son demandeur a abandonné (délai dépassé), elle est supprimée.</summary>
+    public static readonly TimeSpan AbandonedAnswerAge = TimeSpan.FromMinutes(2);
+
     private static readonly JsonSerializerOptions AnswerOptions = new()
     {
         Encoder = Json.JsonText.Encoder,
@@ -178,6 +181,9 @@ public sealed class SessionRequestChannel
         {
             if (Guid.TryParse(Path.GetFileNameWithoutExtension(file), out var id))
                 Process(file, id);
+            else if (file.EndsWith(".reponse.json", StringComparison.OrdinalIgnoreCase)
+                     && _clock.GetUtcNow().UtcDateTime - File.GetLastWriteTimeUtc(file) > AbandonedAnswerAge)
+                SafeFile.TryDelete(file);
         }
     }
 

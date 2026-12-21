@@ -41,6 +41,7 @@ Permettre à un autre logiciel (premier usage : TwinCATPlus, bouton Claude dans 
 - Demande `CloseSession` : `sessionId` (rendu par `OpenSession`), sinon `folder` (avec `exchange` facultatif) (sessions actives du dossier ouvertes à la demande de ce même `origin`). Session fermée comme par l'utilisateur (Claude Code arrêté, session gardée dans l'arbre pour reprise). Aucune session à fermer : `ok` avec `closed` = 0.
 - Demande `ArchiveSession` : `sessionId` (une session) ou `sessionIds` (liste), comme l'archivage à la main dans l'arbre : session arrêtée d'abord si elle tourne, puis rangée dans "Archivées". Session introuvable ou identifiant invalide : refus explicite, aucune session archivée.
 - Demande de plus de 30 s à la lecture (HAICtor fermé entre-temps) : supprimée, aucune session, aucune réponse.
+- Réponse restée plus de 2 min dans le dossier (demandeur parti avant la réponse, délai dépassé) : supprimée par le canal.
 - Réponse : `ok`, `message`, `sessionId`, `title` (`OpenSession`), `closed` (`CloseSession`, nombre de sessions fermées) ou `archived` (`ArchiveSession`, nombre de sessions archivées).
 - Refus, avec message clair dans `message` :
   - réglage d'acceptation décoché : aucune demande lue, aucune réponse, pas de signe de vie (le demandeur sait que HAICtor ne répondra pas)

@@ -48,8 +48,17 @@ internal static class PilotConsole
         }
         var id = Guid.NewGuid();
         var requestFile = Path.Combine(directory, id + ".json");
-        File.WriteAllText(requestFile + ".tmp", JsonSerializer.Serialize(PilotCommands.RequestOf(command)));
-        File.Move(requestFile + ".tmp", requestFile);
+        try
+        {
+            File.WriteAllText(requestFile + ".tmp", JsonSerializer.Serialize(PilotCommands.RequestOf(command)));
+            File.Move(requestFile + ".tmp", requestFile);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            TryDelete(requestFile + ".tmp");
+            Console.Error.WriteLine(exception.Message);
+            return 1;
+        }
         var answerFile = Path.Combine(directory, id + ".reponse.json");
         var deadline = DateTime.UtcNow + AnswerTimeout;
         while (DateTime.UtcNow < deadline)
@@ -74,7 +83,8 @@ internal static class PilotConsole
             return false;
         try
         {
-            answer = JsonDocument.Parse(File.ReadAllText(path)).RootElement.Clone();
+            using var document = JsonDocument.Parse(File.ReadAllText(path));
+            answer = document.RootElement.Clone();
             return true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)

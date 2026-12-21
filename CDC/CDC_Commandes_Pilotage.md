@@ -27,7 +27,7 @@ Piloter HAICtor depuis la ligne de commande ou un autre logiciel (une session Cl
 - `HAICtor.exe --dernier-message <id ou titre>` : imprime le dernier message.
 - `HAICtor.exe --prompt <id ou titre> "<texte>"` : envoie le message.
 - `HAICtor.exe --tableau-de-bord` : affiche le tableau de bord.
-- HAICtor fermé ou réglage décoché (signe de vie absent ou vieux de plus de 15 s) : message sur la console d'erreurs, code de sortie 1. Réponse de refus : message, code 1. Succès : code 0. Réponse attendue 15 s au plus (le canal lit les demandes chaque seconde).
+- HAICtor fermé ou réglage décoché (signe de vie absent ou vieux de plus de 15 s) : message sur la console d'erreurs, code de sortie 1. Réponse de refus : message, code 1. Succès : code 0. Réponse attendue 15 s au plus (le canal lit les demandes chaque seconde). Demande impossible à écrire dans le dossier d'échange : message sur la console d'erreurs, code 1.
 - La demande porte `origin` = "CommandLine".
 
 ## Sécurités conservées
