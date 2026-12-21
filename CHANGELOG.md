@@ -4,6 +4,12 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 `## [X.Y.0]` (livraison). La publication (publier.cmd, script commun du skill publication-versions) vérifie la
 rubrique et en reprend le texte comme notes de la Release.
 
+## [2.9.4] - 2026-12-21
+
+- Session arrêtée : la saisie est vidée avant la relance, le message parti ne revient plus dans la saisie.
+- Barre latérale : défilement automatique pendant un glisser-déposer.
+- Commandes du menu éclair : une saisie qui ne contient que la commande cliquée est vidée après son envoi.
+
 ## [2.9.3] - 2026-12-21
 
 - Sessions Mistral : l'identifiant de session Vibe est enregistré dès l'ouverture, le fil de la conversation n'est plus perdu au redémarrage de HAICtor.
