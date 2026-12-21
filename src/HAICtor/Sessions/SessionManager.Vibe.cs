@@ -54,8 +54,7 @@ internal sealed partial class SessionManager
             var usage = await Accounts.VibeAuth.GetPlanUsageAsync();
             if (_vibe.Count > 0)
                 return;
-            MistralPlanUsage = usage;
-            MistralPlanUsageChanged?.Invoke(this, EventArgs.Empty);
+            SetMistralPlan(usage);
         }
         catch (Exception exception) when (exception is Core.Providers.Acp.AcpException or IOException or InvalidOperationException
                                               or System.ComponentModel.Win32Exception)
@@ -67,6 +66,28 @@ internal sealed partial class SessionManager
         {
             _readingMistralPlan = false;
         }
+    }
+
+    /// <summary>
+    /// Quota relu. Une lecture sans résultat (réponse de /usage non reconnue, compte vu non connecté) garde la dernière
+    /// valeur : seule la déconnexion du compte (<see cref="ClearMistralPlan"/>) masque la jauge.
+    /// </summary>
+    private void SetMistralPlan(VibePlanUsage? usage)
+    {
+        if (usage is null)
+        {
+            Log.Info("Forfait Mistral non lu (réponse de /usage non reconnue ou compte vu non connecté) : dernière valeur gardée");
+            return;
+        }
+        MistralPlanUsage = usage;
+        MistralPlanUsageChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Compte Mistral déconnecté : jauge du forfait masquée.</summary>
+    public void ClearMistralPlan()
+    {
+        MistralPlanUsage = null;
+        MistralPlanUsageChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Toutes les sessions qui tournent, Claude puis Mistral.</summary>
@@ -119,8 +140,7 @@ internal sealed partial class SessionManager
         vibe.ShellRequested += (_, _) => ShellRequested?.Invoke(this, null);
         vibe.PlanUsageChanged += (_, usage) =>
         {
-            MistralPlanUsage = usage;
-            MistralPlanUsageChanged?.Invoke(this, EventArgs.Empty);
+            SetMistralPlan(usage);
             // Relu à l'ouverture et après chaque tour : les jetons du tour sont à indexer.
             ResponseFinished?.Invoke(this, EventArgs.Empty);
         };

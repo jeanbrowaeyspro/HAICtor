@@ -4,6 +4,11 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 (livraison). Le workflow de publication refuse une étiquette sans rubrique et en reprend le texte comme notes de la
 Release.
 
+## [2.8.1] - 2026-12-21
+
+- Flèche droite pour accepter une suggestion dans la zone de saisie.
+- Jauge "Forfait Vibe" : une lecture du quota sans résultat garde la dernière valeur au lieu de masquer la jauge. Seule la déconnexion du compte Mistral la masque.
+
 ## [2.8.0] - 2026-12-17
 
 - Reprend la version d'essai 2.7.1 : menu Fichier > Redémarrer, et retrait au démarrage des sessions Mistral archivées dont le fil a été supprimé.

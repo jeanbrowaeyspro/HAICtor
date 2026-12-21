@@ -544,12 +544,15 @@ public partial class MainWindow : Window
     {
         using var reminders = new RemindersViewModel(Reminders, ReminderFormView.Edit, _dialogs);
         using var accounts = new Core.Accounts.AccountsViewModel(Accounts.AccountsDialog.CreateClaudeAuth(), null, new Accounts.VibeAuth());
-        // Compte Mistral connecté ou déconnecté : jauge du forfait relue tout de suite.
+        // Compte Mistral connecté : jauge du forfait relue tout de suite. Déconnecté : jauge masquée.
         if (accounts.Mistral is { } mistral)
             mistral.PropertyChanged += (_, e) =>
             {
-                if (e.PropertyName == nameof(Core.Accounts.MistralAccountViewModel.IsConnected)
-                    && mistral.IsConnected != (Sessions.MistralPlanUsage is not null))
+                if (e.PropertyName != nameof(Core.Accounts.MistralAccountViewModel.IsConnected))
+                    return;
+                if (!mistral.IsConnected)
+                    Sessions.ClearMistralPlan();
+                else if (Sessions.MistralPlanUsage is null)
                     Sessions.RefreshMistralPlanAsync().Forget();
             };
         var extensions = Extensions.ExtensionsView.CreateModel();
