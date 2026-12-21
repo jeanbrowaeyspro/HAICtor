@@ -126,6 +126,68 @@ public sealed class SessionRequestTests : IDisposable
     }
 
     [Fact]
+    public void Open_request_passes_model_and_effort()
+    {
+        var project = Project();
+        WriteRequest(new { action = "OpenSession", folder = project, origin = "TwinCATPlus", model = "Sonnet", effort = "high" });
+
+        _channel.Step(true);
+
+        var request = Assert.Single(_target.Opened);
+        Assert.Equal("sonnet", request.Model);
+        Assert.Equal("high", request.Effort);
+    }
+
+    [Theory]
+    [InlineData("model", "grok")]
+    [InlineData("effort", "impossible")]
+    public void Open_request_with_unknown_model_or_effort_is_refused(string field, string value)
+    {
+        var project = Project();
+        object request = field == "model"
+            ? new { action = "OpenSession", folder = project, origin = "TwinCATPlus", model = value }
+            : new { action = "OpenSession", folder = project, origin = "TwinCATPlus", effort = value };
+        var id = WriteRequest(request);
+
+        _channel.Step(true);
+
+        var answer = Answer(id);
+        Assert.False(answer.GetProperty("ok").GetBoolean());
+        Assert.Contains(value, answer.GetProperty("message").GetString());
+        Assert.Empty(_target.Opened);
+    }
+
+    [Fact]
+    public void Archive_request_answers_the_number_of_archived_sessions()
+    {
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        var one = WriteRequest(new { action = "ArchiveSession", sessionId = first.ToString(), origin = "TwinCATPlus" });
+        var many = WriteRequest(new { action = "ArchiveSession", sessionIds = new[] { first.ToString(), second.ToString() }, origin = "TwinCATPlus" });
+
+        _channel.Step(true);
+
+        Assert.Equal(2, _target.Archived.Count);
+        Assert.Contains(_target.Archived, ids => ids.SequenceEqual(new[] { first }));
+        Assert.Contains(_target.Archived, ids => ids.SequenceEqual(new[] { first, second }));
+        Assert.Equal(1, Answer(one).GetProperty("archived").GetInt32());
+        Assert.Equal(2, Answer(many).GetProperty("archived").GetInt32());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("not-a-guid")]
+    public void Archive_request_without_a_valid_session_is_refused(string sessionId)
+    {
+        var id = WriteRequest(new { action = "ArchiveSession", sessionId = sessionId, origin = "TwinCATPlus" });
+
+        _channel.Step(true);
+
+        Assert.False(Answer(id).GetProperty("ok").GetBoolean());
+        Assert.Empty(_target.Archived);
+    }
+
+    [Fact]
     public void Heartbeat_follows_the_setting_and_its_period()
     {
         _channel.Step(true);
@@ -160,6 +222,8 @@ public sealed class SessionRequestTests : IDisposable
 
         public List<(Guid?, string?, string)> Closed { get; } = [];
 
+        public List<IReadOnlyList<Guid>> Archived { get; } = [];
+
         public OpenedSession Open(SessionOpenRequest request)
         {
             Opened.Add(request);
@@ -170,6 +234,12 @@ public sealed class SessionRequestTests : IDisposable
         {
             Closed.Add((sessionId, folder, origin));
             return 2;
+        }
+
+        public int Archive(IReadOnlyList<Guid> sessionIds)
+        {
+            Archived.Add(sessionIds);
+            return sessionIds.Count;
         }
     }
 }
