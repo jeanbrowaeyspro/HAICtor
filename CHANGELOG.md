@@ -7,7 +7,7 @@ rubrique et en reprend le texte comme notes de la Release.
 ## [2.9.5] - 2026-12-21
 
 - Sessions Mistral : une image rejouée à la reprise ou après un changement de modèle redevient une pièce jointe affichée dans sa bulle, au lieu du texte "[image]".
-- Sessions Mistral : le modèle se change quand on veut, même pendant que l'agent travaille. Choisi pendant un tour, il est gardé et envoyé à la pause suivante (fin du tour) au lieu d'être envoyé tout de suite. Un retour au modèle en vigueur pendant le tour annule le choix en attente.
+- Sessions Mistral : le modèle, le mode et la réflexion se changent quand on veut, même pendant que l'agent travaille. Choisis pendant un tour, ils sont gardés et envoyés à la pause suivante (fin du tour) au lieu d'être envoyés tout de suite, le modèle d'abord. Un retour à la valeur en vigueur pendant le tour annule le choix en attente.
 
 ## [2.9.4] - 2026-12-21
 

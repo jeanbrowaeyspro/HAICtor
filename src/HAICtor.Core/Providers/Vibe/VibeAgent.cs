@@ -35,8 +35,8 @@ public sealed class VibeAgent : IDisposable
     private readonly Dictionary<string, (string Tool, string Input)> _toolCalls = [];
     private readonly Dictionary<string, PendingPermission> _permissions = [];
     private StringBuilder? _quietReply;
-    /// <summary>Modèle choisi pendant un tour : gardé, envoyé à la pause suivante (fin du tour).</summary>
-    private string? _modelAtNextPause;
+    /// <summary>Réglages choisis pendant un tour : gardés, envoyés à la pause suivante (fin du tour).</summary>
+    private readonly Dictionary<string, string> _optionsAtNextPause = [];
     private bool _disposed;
 
     /// <param name="post">Exécute l'action sur le fil de l'interface ; directe dans les tests.</param>
@@ -236,33 +236,39 @@ public sealed class VibeAgent : IDisposable
 
     /// <summary>
     /// Change un réglage ; seule la réponse de Vibe fait foi (une notification contraire peut la précéder).
-    /// Modèle choisi pendant un tour : rien n'est envoyé pendant le travail, le choix est gardé (le dernier l'emporte,
-    /// un retour au modèle en vigueur annule un choix en attente) et part à la pause suivante, en fin de tour.
+    /// Choisi pendant un tour : rien n'est envoyé pendant le travail, le choix est gardé (le dernier l'emporte,
+    /// un retour à la valeur en vigueur annule un choix en attente) et part à la pause suivante, en fin de tour.
     /// </summary>
     public async Task SetOptionAsync(string configId, string value)
     {
         if (SessionId is not { } id)
             return;
-        if (configId == ModelConfigId && IsRunning)
+        if (IsRunning)
         {
-            _modelAtNextPause = value;
+            _optionsAtNextPause[configId] = value;
             return;
         }
         var options = await _client.SetOptionAsync(id, configId, value);
         _post(() => SetOptions(options));
     }
 
-    /// <summary>Modèle gardé pendant le tour, envoyé à la pause ; un échec (agent arrêté entre-temps) ne remonte pas.</summary>
-    private async Task ApplyModelAtNextPauseAsync(string model)
+    /// <summary>Réglages gardés pendant le tour, envoyés à la pause dans l'ordre donné ; un échec ne remonte pas.</summary>
+    private async Task ApplyOptionsAtNextPauseAsync(IReadOnlyList<KeyValuePair<string, string>> pending)
     {
-        try
+        foreach (var (configId, value) in pending)
         {
-            await SetOptionAsync(ModelConfigId, model);
-        }
-        catch (Exception exception) when (exception is AcpException or IOException or ObjectDisposedException
-                                              or InvalidOperationException)
-        {
-            Log.Info($"Modèle choisi pendant le tour non appliqué ({exception.Message})");
+            // Déjà en vigueur (retour à la valeur d'avant pendant le tour) : rien à envoyer.
+            if (Options.FirstOrDefault(option => option.Id == configId)?.Current == value)
+                continue;
+            try
+            {
+                await SetOptionAsync(configId, value);
+            }
+            catch (Exception exception) when (exception is AcpException or IOException or ObjectDisposedException
+                                                  or InvalidOperationException)
+            {
+                Log.Info($"Réglage choisi pendant le tour non appliqué ({configId} : {exception.Message})");
+            }
         }
     }
 
@@ -296,12 +302,12 @@ public sealed class VibeAgent : IDisposable
                         IsRunning = false;
                         Transcript.Flush();
                         Publish();
-                        // Pause : le modèle choisi pendant le tour part, s'il diffère de celui en vigueur.
-                        if (!_disposed && _modelAtNextPause is { } model)
+                        // Pause : les réglages choisis pendant le tour partent, le modèle d'abord (la réflexion en dépend).
+                        if (!_disposed && _optionsAtNextPause.Count > 0)
                         {
-                            _modelAtNextPause = null;
-                            if (Options.FirstOrDefault(option => option.Id == ModelConfigId)?.Current != model)
-                                ApplyModelAtNextPauseAsync(model).Forget();
+                            var pending = _optionsAtNextPause.OrderBy(pair => pair.Key == ModelConfigId ? 0 : 1).ToList();
+                            _optionsAtNextPause.Clear();
+                            ApplyOptionsAtNextPauseAsync(pending).Forget();
                         }
                     }
                 });

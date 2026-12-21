@@ -405,6 +405,61 @@ public class AcpTests
     }
 
     [Fact]
+    public async Task Settings_chosen_during_a_turn_are_sent_at_the_pause_model_first()
+    {
+        const string session = """
+            {"sessionId":"addced4d","configOptions":[
+            {"currentValue":"accept-edits","options":[{"value":"ask","name":"Ask"},{"value":"accept-edits","name":"Accept Edits"},{"value":"smart-approve","name":"Smart Approve"}],"id":"mode","category":"mode"},
+            {"currentValue":"mistral-large","options":[{"value":"mistral-large","name":"Large"},{"value":"mistral-small","name":"Small"}],"id":"model","category":"model"},
+            {"currentValue":"high","options":[{"value":"low","name":"Low"},{"value":"high","name":"High"}],"id":"thinking","category":"thought_level"}]}
+            """;
+        using var agent = new FakeAgent();
+        agent.Answer("initialize", _ => new JsonObject());
+        agent.Answer("session/new", _ => JsonNode.Parse(session));
+        using var vibe = new VibeAgent(agent.Client(), "C:\\Projet", action => { lock (agent) action(); });
+        var sent = new List<(string ConfigId, string Value)>();
+        var currents = new Dictionary<string, string> { ["mode"] = "accept-edits", ["model"] = "mistral-large", ["thinking"] = "high" };
+        agent.Answer("session/set_config_option", parameters =>
+        {
+            var configId = parameters!["configId"]!.GetValue<string>();
+            var value = parameters["value"]!.GetValue<string>();
+            sent.Add((configId, value));
+            currents[configId] = value;
+            var result = JsonNode.Parse(session)!.AsObject();
+            foreach (var option in result["configOptions"]!.AsArray())
+                option!["currentValue"] = currents[option["id"]!.GetValue<string>()];
+            return result;
+        });
+        using var gate = new ManualResetEventSlim();
+        agent.Answer("session/prompt", _ =>
+        {
+            gate.Wait(TimeSpan.FromSeconds(30));
+            return new JsonObject { ["stopReason"] = "end_turn" };
+        });
+        await vibe.OpenAsync(null, "2.9.5").WaitAsync(Timeout);
+
+        // Tour en cours : modèle, mode et réflexion choisis, rien ne part pendant le travail.
+        var turn = vibe.PromptAsync("Salut");
+        Assert.True(vibe.IsRunning);
+        await vibe.SetOptionAsync(VibeAgent.ModelConfigId, "mistral-small").WaitAsync(Timeout);
+        await vibe.SetOptionAsync(VibeModes.ConfigId, "ask").WaitAsync(Timeout);
+        await vibe.SetOptionAsync(VibeAgent.ThinkingConfigId, "low").WaitAsync(Timeout);
+        Assert.Empty(sent);
+
+        // Pause : les trois partent, le modèle d'abord (la réflexion en dépend), et la réponse de Vibe fait foi.
+        gate.Set();
+        await turn.WaitAsync(Timeout);
+        for (var waited = 0; sent.Count < 3 && waited < 100; waited++)
+            await Task.Delay(50);
+        Assert.Equal([("model", "mistral-small"), ("mode", "ask"), ("thinking", "low")], sent);
+        for (var waited = 0; vibe.Options.FirstOrDefault(option => option.Id == VibeAgent.ThinkingConfigId)?.Current != "low" && waited < 100; waited++)
+            await Task.Delay(50);
+        Assert.Equal("mistral-small", vibe.Options.Single(option => option.Id == VibeAgent.ModelConfigId).Current);
+        Assert.Equal("ask", vibe.Options.Single(option => option.Id == VibeModes.ConfigId).Current);
+        Assert.Equal("low", vibe.Options.Single(option => option.Id == VibeAgent.ThinkingConfigId).Current);
+    }
+
+    [Fact]
     public async Task Vibe_agent_knows_its_session_id_when_open_returns_even_with_a_deferred_post()
     {
         using var agent = new FakeAgent();

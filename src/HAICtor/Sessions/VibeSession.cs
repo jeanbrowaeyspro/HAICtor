@@ -216,6 +216,8 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
     public Task SetPermissionModeAsync(PermissionMode mode)
     {
         var available = Agent.Options.FirstOrDefault(option => option.Id == VibeModes.ConfigId)?.Choices.Select(c => c.Value).ToList() ?? [];
+        // Chaque choix est transmis, y compris pendant un tour : l'agent le garde et l'envoie à la pause suivante
+        // (VibeAgent.SetOptionAsync), un retour au mode en vigueur annulant un choix en attente.
         return VibeModes.Choose(mode, available) is { } value ? SetAsync(VibeModes.ConfigId, value) : Task.CompletedTask;
     }
 
@@ -275,7 +277,14 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
 
     private bool _leaving;
 
-    public Task SetEffortAsync(string effort) => SetChoiceAsync(VibeAgent.ThinkingConfigId, effort);
+    public Task SetEffortAsync(string effort)
+    {
+        // Tour en cours : chaque choix est transmis à l'agent, qui le garde et l'envoie à la pause suivante
+        // (VibeAgent.SetOptionAsync), y compris un retour au niveau en vigueur, qui annule un choix en attente.
+        if (Agent.IsRunning)
+            return SetAsync(VibeAgent.ThinkingConfigId, effort);
+        return SetChoiceAsync(VibeAgent.ThinkingConfigId, effort);
+    }
 
     public void Answer(RelayPermission request, PermissionAnswer answer) => Agent.Answer(request, answer.Choice);
 
