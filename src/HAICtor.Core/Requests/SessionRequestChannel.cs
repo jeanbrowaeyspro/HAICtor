@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using HAICtor.Core.Diagnostics;
 using HAICtor.Core.Localization;
 using HAICtor.Core.Relay;
+using HAICtor.Core.Sessions;
 using HAICtor.Core.Storage;
 
 namespace HAICtor.Core.Requests;
@@ -10,14 +11,16 @@ namespace HAICtor.Core.Requests;
 /// <summary>
 /// Ouverture d'une session demandée par un autre logiciel, dossier déjà ramené à ce poste. Premier message
 /// <paramref name="Prompt"/> envoyé à Claude Code dès qu'il accepte la saisie ; sans titre, la session prend celui que
-/// Claude lui donne.
+/// Claude lui donne. <paramref name="Model"/> et <paramref name="Effort"/> : choix de la session seule, vide : choix
+/// de l'environnement.
 /// </summary>
-public sealed record SessionOpenRequest(string Folder, string Title, string Origin, string Machine, string Prompt = "");
+public sealed record SessionOpenRequest(string Folder, string Title, string Origin, string Machine, string Prompt = "",
+    string Model = "", string Effort = "");
 
 /// <summary>Session ouverte sur demande : identifiant HAICtor et nom donné.</summary>
 public sealed record OpenedSession(Guid Id, string Title);
 
-/// <summary>Ce que HAICtor fait des demandes : ouvrir une session, fermer des sessions.</summary>
+/// <summary>Ce que HAICtor fait des demandes : ouvrir une session, fermer ou archiver des sessions.</summary>
 public interface ISessionRequestTarget
 {
     OpenedSession Open(SessionOpenRequest request);
@@ -27,6 +30,12 @@ public interface ISessionRequestTarget
     /// <paramref name="origin"/> ; rend le nombre de sessions fermées.
     /// </summary>
     int Close(Guid? sessionId, string? folder, string origin);
+
+    /// <summary>
+    /// Archive les sessions <paramref name="sessionIds"/>, arrêtées d'abord si elles tournent ; rend le nombre de
+    /// sessions archivées. Lève <see cref="InvalidOperationException"/> si une session est introuvable.
+    /// </summary>
+    int Archive(IReadOnlyList<Guid> sessionIds);
 }
 
 /// <summary>Réponse écrite dans <c>&lt;guid&gt;.reponse.json</c>.</summary>
@@ -35,7 +44,8 @@ public sealed record SessionRequestAnswer(
     [property: JsonPropertyName("message")] string Message,
     [property: JsonPropertyName("sessionId")] string? SessionId = null,
     [property: JsonPropertyName("title")] string? Title = null,
-    [property: JsonPropertyName("closed")] int? Closed = null);
+    [property: JsonPropertyName("closed")] int? Closed = null,
+    [property: JsonPropertyName("archived")] int? Archived = null);
 
 /// <summary>
 /// Dossier d'échange des demandes de session d'autres logiciels (<c>%LOCALAPPDATA%\HAICtor\Echanges\Sessions</c>) :
@@ -163,8 +173,10 @@ public sealed class SessionRequestChannel
         {
             return action.ToLowerInvariant() switch
             {
-                "opensession" => Open(asked, folder, Text(request, "title"), Text(request, "prompt"), origin, machine),
+                "opensession" => Open(asked, folder, Text(request, "title"), Text(request, "prompt"), origin, machine,
+                    Text(request, "model"), Text(request, "effort")),
                 "closesession" => Close(Text(request, "sessionId"), folder, origin),
+                "archivesession" => Archive(request),
                 _ => Refuse(Localizer.Instance.Format("Unknown action: {0}", action)),
             };
         }
@@ -175,16 +187,59 @@ public sealed class SessionRequestChannel
         }
     }
 
-    private SessionRequestAnswer Open(string asked, string folder, string title, string prompt, string origin, string machine)
+    private SessionRequestAnswer Open(string asked, string folder, string title, string prompt, string origin, string machine,
+        string model, string effort)
     {
         if (folder.Length == 0)
             return Refuse(Localizer.Instance["No folder in the request"]);
         if (!System.IO.Directory.Exists(folder))
             return Refuse(Localizer.Instance.Format("Folder not found on this computer: {0} (project on a disk of the virtual machine?)", folder == asked ? folder : $"{asked} -> {folder}"));
-        var session = _target.Open(new SessionOpenRequest(folder, title, origin, machine, prompt));
+        var knownModel = model.Length > 0 ? Known(SessionCommands.Models, model) : null;
+        if (model.Length > 0 && knownModel is null)
+            return Refuse(Localizer.Instance.Format("Unknown model: {0} (expected: {1})", model, ModelsList()));
+        var knownEffort = effort.Length > 0 ? Known(SessionCommands.Efforts, effort) : null;
+        if (effort.Length > 0 && knownEffort is null)
+            return Refuse(Localizer.Instance.Format("Unknown effort: {0} (expected: {1})", effort, EffortsList()));
+        var session = _target.Open(new SessionOpenRequest(folder, title, origin, machine, prompt,
+            knownModel?.Value ?? "", knownEffort?.Value ?? ""));
         Log.Info($"Session {session.Id} ouverte à la demande de {Named(origin)} : {folder}");
         return new SessionRequestAnswer(true, Localizer.Instance["Session started"], session.Id.ToString(), session.Title);
     }
+
+    private SessionRequestAnswer Archive(JsonElement request)
+    {
+        var ids = new List<Guid>();
+        var sessionId = Text(request, "sessionId");
+        if (sessionId.Length > 0)
+        {
+            if (!Guid.TryParse(sessionId, out var parsed))
+                return Refuse(Localizer.Instance.Format("Invalid session id: {0}", sessionId));
+            ids.Add(parsed);
+        }
+        if (request.TryGetProperty("sessionIds", out var list) && list.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in list.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.String || !Guid.TryParse(item.GetString(), out var parsed))
+                    return Refuse(Localizer.Instance.Format("Invalid session id: {0}", item.ToString()));
+                if (!ids.Contains(parsed))
+                    ids.Add(parsed);
+            }
+        }
+        if (ids.Count == 0)
+            return Refuse(Localizer.Instance["No session in the request"]);
+        var archived = _target.Archive(ids);
+        Log.Info($"{archived} session(s) archivée(s) à la demande de {Named(Text(request, "origin"))}");
+        return new SessionRequestAnswer(true, Localizer.Instance.Format("Sessions archived: {0}", archived), Archived: archived);
+    }
+
+    /// <summary>Entrée de la liste dont la valeur est <paramref name="value"/>, casse ignorée, nulle si absente.</summary>
+    private static SessionChoice<string>? Known(IReadOnlyList<SessionChoice<string>> choices, string value) =>
+        choices.FirstOrDefault(choice => string.Equals(choice.Value, value, StringComparison.OrdinalIgnoreCase));
+
+    private static string ModelsList() => string.Join(", ", SessionCommands.Models.Select(choice => choice.Value).Where(value => value.Length > 0));
+
+    private static string EffortsList() => string.Join(", ", SessionCommands.Efforts.Select(choice => choice.Value).Where(value => value.Length > 0));
 
     private SessionRequestAnswer Close(string sessionId, string folder, string origin)
     {

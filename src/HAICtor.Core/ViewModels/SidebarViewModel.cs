@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Windows.Input;
 using HAICtor.Core.Localization;
 using HAICtor.Core.Model;
+using HAICtor.Core.Sessions;
 using HAICtor.Core.Settings;
 using HAICtor.Core.Storage;
 
@@ -728,15 +729,18 @@ public sealed class SidebarViewModel : ObservableObject, IDisposable
     /// <summary>
     /// Nouvelle session lancée et sélectionnée, nommée <paramref name="name"/> ou, sans nom, d'après sa date de
     /// création (nom remplacé ensuite par le titre de la session). <paramref name="prompt"/> : premier message envoyé à
-    /// Claude Code dès qu'il accepte la saisie.
+    /// Claude Code dès qu'il accepte la saisie. <paramref name="options"/> : choix de la session seule, appliqués avant
+    /// son lancement sans toucher au dernier choix de l'environnement.
     /// </summary>
     public Session StartNewSession(Project project, EnvironmentProfile environment, string? name = null, string? prompt = null,
-        SessionProvider provider = SessionProvider.Claude)
+        SessionProvider provider = SessionProvider.Claude, SessionOptions? options = null)
     {
         var chosen = !string.IsNullOrWhiteSpace(name);
         var session = _store.AddSession(project, environment,
             chosen ? name!.Trim() : _text.Format("Session {0}", DateTime.Now.ToString("g", CultureInfo.CurrentCulture)), nameChosen: chosen,
             provider: provider);
+        if (options is not null)
+            _store.SetSessionOptions(session, options);
         Rebuild(session.Id);
         if (string.IsNullOrWhiteSpace(prompt))
             SessionStartRequested?.Invoke(this, session);

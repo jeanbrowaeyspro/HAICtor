@@ -4,6 +4,7 @@ using HAICtor.Core.Diagnostics;
 using HAICtor.Core.Localization;
 using HAICtor.Core.Model;
 using HAICtor.Core.Requests;
+using HAICtor.Core.Sessions;
 using HAICtor.Core.Settings;
 using HAICtor.Core.Storage;
 using HAICtor.Core.Threading;
@@ -84,7 +85,17 @@ internal sealed class SessionRequestService : ISessionRequestTarget, IDisposable
     public OpenedSession Open(SessionOpenRequest request) => _dispatcher.Invoke(() =>
     {
         var (project, environment) = PlaceFor(request.Folder);
-        var session = _sidebar.StartNewSession(project, environment, request.Title, request.Prompt);
+        SessionOptions? options = null;
+        if (request.Model.Length > 0 || request.Effort.Length > 0)
+        {
+            var chosen = _store.LaunchOptionsOf(environment);
+            options = chosen with
+            {
+                Model = request.Model.Length > 0 ? request.Model : chosen.Model,
+                Effort = request.Effort.Length > 0 ? request.Effort : chosen.Effort,
+            };
+        }
+        var session = _sidebar.StartNewSession(project, environment, request.Title, request.Prompt, options: options);
         _requested[session.Id] = (request.Origin, request.Folder);
         _notify(session.Id, request.Machine.Length > 0
             ? Localizer.Instance.Format("Agent started for {0} (requested from {1})", project.Name, request.Machine)
@@ -115,6 +126,31 @@ internal sealed class SessionRequestService : ISessionRequestTarget, IDisposable
             _requested.Remove(session.Id);
         }
         return sessions.Count;
+    }, DispatcherPriority.Normal, _stopping.Token);
+
+    /// <summary>Archive les sessions demandées, arrêtées d'abord si elles tournent (comme le menu "Archive" de l'arbre).</summary>
+    public int Archive(IReadOnlyList<Guid> sessionIds) => _dispatcher.Invoke(() =>
+    {
+        var sessions = new List<Session>();
+        foreach (var id in sessionIds)
+        {
+            var session = _store.Sessions.FirstOrDefault(s => s.Id == id)
+                ?? throw new InvalidOperationException($"Session not found: {id}");
+            sessions.Add(session);
+        }
+        var archived = 0;
+        foreach (var session in sessions)
+        {
+            if (session.State != SessionState.Ended)
+                _sidebar.StopSession(session);
+            if (!session.IsArchived)
+            {
+                _store.SetArchived(session, true);
+                archived++;
+            }
+            _requested.Remove(session.Id);
+        }
+        return archived;
     }, DispatcherPriority.Normal, _stopping.Token);
 
     public void Dispose()
