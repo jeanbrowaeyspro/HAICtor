@@ -53,7 +53,7 @@ public sealed partial record TerminalScreen(string? Suggestion = null, bool Inpu
     /// <summary>
     /// Saisie de la ligne <paramref name="input"/> au trait du bas : texte en clair après l'invite puis des lignes en
     /// retrait, raccordées par une espace (celle de la coupure n'est pas affichée), dernier caractère pris pour le
-    /// niveau du micro s'il en est un ; message de la dictée sur la ligne au-dessus du trait du haut.
+    /// niveau du micro s'il en est un ; message de la dictée au-dessus du trait du haut ou sous le trait du bas.
     /// </summary>
     private static DictationScreen? ReadDictation(IReadOnlyList<ScreenRow> rows, int input)
     {
@@ -61,16 +61,24 @@ public sealed partial record TerminalScreen(string? Suggestion = null, bool Inpu
             return null;
         var first = Clear(rows[input]);
         var parts = new List<string> { first.StartsWith(Screen.Pointer, StringComparison.Ordinal) ? first[Screen.Pointer.Length..].Trim() : "" };
-        for (var index = input + 1; index < rows.Count && !IsRule(rows[index]); index++)
-            parts.Add(Clear(rows[index]).Trim());
+        var bottom = input + 1;
+        for (; bottom < rows.Count && !IsRule(rows[bottom]); bottom++)
+            parts.Add(Clear(rows[bottom]).Trim());
         var text = string.Join(' ', parts.Where(part => part.Length > 0));
         var level = text.Length == 0 ? -1 : Voice.LevelChars.IndexOf(text[^1]);
         if (level >= 0)
             text = text[..^1].TrimEnd();
-        var message = input >= 2 ? rows[input - 2].Text.Trim() : "";
-        var dictation = new DictationScreen(text, message == Voice.Listening, level, message == Voice.NoSpeech);
+        var dictation = new DictationScreen(text, ShowsMessage(rows, input, bottom, Voice.Listening), level, ShowsMessage(rows, input, bottom, Voice.NoSpeech));
         return dictation == DictationScreen.Empty ? null : dictation;
     }
+
+    /// <summary>
+    /// Message de la dictée, aligné à droite : seul sur la ligne au-dessus du trait du haut, ou en fin d'une ligne sous
+    /// le trait du bas (<paramref name="bottom"/>), après la barre d'état et au moins deux espaces.
+    /// </summary>
+    private static bool ShowsMessage(IReadOnlyList<ScreenRow> rows, int input, int bottom, string message) =>
+        (input >= 2 && rows[input - 2].Text.Trim() == message)
+        || rows.Skip(bottom + 1).Any(row => row.Text.Trim() == message || row.Text.TrimEnd().EndsWith("  " + message, StringComparison.Ordinal));
 
     /// <summary>Texte en clair d'une ligne, avant son texte atténué (suggestion, aide).</summary>
     private static string Clear(ScreenRow row) => row.DimStart >= 0 ? row.Text[..row.DimStart] : row.Text;

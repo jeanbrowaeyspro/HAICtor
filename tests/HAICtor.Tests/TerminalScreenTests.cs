@@ -83,6 +83,24 @@ public class TerminalScreenTests
         Assert.Equal(new DictationScreen("bonjour test"), Dictation("", Row("❯ bonjour test")));
     }
 
+    /// <summary>Claude Code 2.1.355 : message de la dictée à droite de la barre d'état, sous la saisie.</summary>
+    [Fact]
+    public void Dictation_message_is_also_read_below_the_input()
+    {
+        static DictationScreen? Dictation(string status, string input) =>
+            TerminalScreen.Read([Row("✻ Baked for 18s · done 12:07"), Row(""), Row(Rule), Row(input), Row(Rule), Row(status),
+                Row("  ⏵⏵ auto mode on (shift+tab to cycle)                                      /rc")]).Dictation;
+
+        const string Status = "  Opus 5.6 | ctx 41% | 5h 16%";
+        Assert.Equal(new DictationScreen("", Listening: true), Dictation(Status + "                         listening…", "❯"));
+        Assert.Equal(new DictationScreen("Je parle.", Listening: true, Level: 7), Dictation(Status + "      listening…  ", "❯ Je parle.█"));
+        Assert.Equal(new DictationScreen("", Listening: true), Dictation("                    listening…", "❯"));
+        Assert.Equal(new DictationScreen("", NoSpeech: true), Dictation(Status + "      No speech detected.", "❯"));
+        // Barre d'état seule, ou mot dans son texte : pas d'écoute.
+        Assert.Null(Dictation(Status, "❯"));
+        Assert.Null(Dictation("  Session listening…", "❯"));
+    }
+
     [Fact]
     public void Turn_in_progress_is_only_an_input_box_and_a_question_is_a_menu()
     {
