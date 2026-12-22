@@ -56,8 +56,10 @@ public sealed class TerminalPanelRenderTests
                 Assert.Same(shell.Terminal, ((ContentControl)panel.FindName("TerminalHost")).Content);
 
                 // Le shell s'arrête : son écran reste, avec le message et le bouton de relance.
+                // HasStopped devient vrai dès la mort du processus, avant que le panneau reçoive StateChanged :
+                // attendre le message affiché, pas seulement l'arrêt.
                 _ = shell.RunAsync("exit");
-                PumpUntil(() => shell.HasStopped);
+                PumpUntil(() => shell.HasStopped && VisibleTexts(host).Contains("Le terminal s'est arrêté."));
                 var stopped = UiThread.Render(host, 360, 300, Path.Combine(captures, "terminal_stopped_dark.png"));
                 Assert.True(UiThread.Luminance(stopped, 350, 290) < 80, "le fond doit être sombre");
                 var texts = VisibleTexts(host);
