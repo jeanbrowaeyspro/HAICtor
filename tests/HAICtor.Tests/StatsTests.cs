@@ -37,13 +37,14 @@ public sealed class ModelPricingTests : IDisposable
     [InlineData("claude-haiku-4-5-20251001", "Haiku 4.5")]
     [InlineData("claude-sonnet-5-5", "Sonnet 5.5")]
     [InlineData("claude-opus-5-6", "Opus 5.6")]
+    [InlineData("mistral-5-0-flash", "Mistral 5 Flash")]
+    [InlineData("mistral-5-nano", "Mistral 5 Nano")]
     [InlineData("claude-sonnet-5-6[1m]", "Sonnet 5.6")]
     public void Find_matches_known_models(string model, string name) => Assert.Equal(name, ModelPricing.Find(model)?.DisplayName);
 
     [Theory]
-    [InlineData("mistral-5-flash", "Mistral 5 Flash")]
-    [InlineData("mistral-5-nano", "Mistral 5 Nano")]
-    [InlineData("mistral-5-flash[1m]", "Mistral 5 Flash")]
+    [InlineData("mistral-9-flash", "Mistral 9 Flash")]
+    [InlineData("mistral-9-flash[1m]", "Mistral 9 Flash")]
     [InlineData("claude-opus-6-1", "Opus 6.1")]
     [InlineData("claude-opus-6-20270101", "Opus 6")]
     [InlineData("foo-20251001", "Foo")]

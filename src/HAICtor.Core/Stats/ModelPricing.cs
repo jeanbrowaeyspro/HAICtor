@@ -46,6 +46,8 @@ public static partial class ModelPricing
         ("claude-haiku-4-5", new("Haiku 4.5", 1, 5, 0.10)),
         // Modèles de Mistral Vibe : identifiants et alias du catalogue de Vibe, tarifs de docs.mistral.ai/inference/pricing.
         .. Same(new("Mistral Large 4", 0.70, 2.10, 0.07), "mistral-large-4-0", "mistral-large-4"),
+        .. Same(new("Mistral 5 Flash", 0.21, 0.60, 0.025), "mistral-5-0-flash", "mistral-5-flash", "mistral-flash-5-0"),
+        .. Same(new("Mistral 5 Nano", 0.105, 0.30, 0.0125), "mistral-5-0-nano", "mistral-5-nano", "mistral-nano-5-0"),
         .. Same(new("Mistral Medium 3.5", 1.50, 7.50, 0.15),
             "mistral-medium-latest", "mistral-medium-3-5", "mistral-medium-3.5", "mistral-medium", "mistral-vibe-cli-latest"),
         .. Same(new("GLM 5.3", 1.40, 4.40, 0.14), "zai-glm-5-3", "glm-5-3", "zai-glm-5", "zai-glm-latest"),
@@ -71,7 +73,7 @@ public static partial class ModelPricing
 
     /// <summary>
     /// Nom court du modèle ("Opus 5.5"), dérivé de l'identifiant s'il n'est pas inscrit dans HAICtor ("claude-opus-6-1"
-    /// donne "Opus 6.1", "mistral-5-flash" donne "Mistral 5 Flash") : les variantes d'un même modèle (suffixe de date, "[1m]", alias) partagent le même nom.
+    /// donne "Opus 6.1", "mistral-9-flash" donne "Mistral 9 Flash") : les variantes d'un même modèle (suffixe de date, "[1m]", alias) partagent le même nom.
     /// </summary>
     public static string DisplayName(string model) => BuiltIn(model)?.DisplayName ?? DerivedName(BaseId(model));
 
