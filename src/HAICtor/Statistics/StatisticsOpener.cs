@@ -20,9 +20,7 @@ internal sealed class StatisticsOpener(StatisticsService statistics, WorkspaceSt
     {
         if (_window is { IsLoaded: true })
         {
-            if (_window.WindowState == WindowState.Minimized)
-                _window.WindowState = WindowState.Normal;
-            _window.Activate();
+            _window.BringToFront();
             return;
         }
         _window = new StatisticsWindow(statistics, () => new StatsPlaces(store.Workspace, store.Sessions),

@@ -394,7 +394,7 @@ public sealed class ChatPermissionItem : ObservableObject
         Request = request;
         _responder = responder;
         _answered = answered;
-        Summary = ToolSummary.Of(request.Tool, request.InputJson);
+        Summary = ToolSummary.Of(request.InputJson);
         Parameters = ParametersOf(request.InputJson);
         AllowCommand = new RelayCommand(() => Answer(PermissionChoice.Allow));
         AllowAlwaysCommand = new RelayCommand(() => Answer(PermissionChoice.AllowAlways));

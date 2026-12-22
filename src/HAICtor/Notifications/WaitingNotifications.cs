@@ -61,7 +61,7 @@ internal sealed class WaitingNotifications : IDisposable
             ? new SpokenSession(session.Name, session.State is SessionState.WaitingForInput or SessionState.Finished, session.Summary)
             : null;
 
-    private void OnSummaryArrived(object? sender, Session session) => Announcer.OnSummary(session.Id);
+    private void OnSummaryArrived(object? sender, Session session) => Announcer.OnSummary();
 
     /// <summary>La session est sous les yeux de l'utilisateur : fenêtre active, non réduite, qui l'affiche.</summary>
     private bool IsInView(Guid sessionId) =>
@@ -121,10 +121,8 @@ internal sealed class WaitingNotifications : IDisposable
     /// <summary>Clic sur la notification : fenêtre restaurée et activée, session sélectionnée et affichée.</summary>
     private void OnClicked(object? sender, Guid sessionId)
     {
-        if (_window.WindowState == WindowState.Minimized)
-            SystemCommands.RestoreWindow(_window);
         _window.Show();
-        _window.Activate();
+        _window.BringToFront();
         if (sessionId != Guid.Empty)
             _sidebar.Select(sessionId);
     }

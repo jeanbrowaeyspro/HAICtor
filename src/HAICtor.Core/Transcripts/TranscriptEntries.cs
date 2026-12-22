@@ -310,7 +310,7 @@ public static partial class TranscriptEntries
                     entries.Add(new TranscriptEntry(TranscriptEntryKind.ToolUse, time, name, Shorten(Parameters(input)))
                     {
                         ToolUseId = Text(block, "id"),
-                        Summary = ToolSummary.Of(name, input),
+                        Summary = ToolSummary.Of(input),
                         Input = input.ValueKind == JsonValueKind.Object ? input.GetRawText() : null,
                     });
                     break;

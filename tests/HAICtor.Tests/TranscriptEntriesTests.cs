@@ -140,20 +140,20 @@ public class TranscriptEntriesTests
     }
 
     [Theory]
-    [InlineData("Read", "{\"file_path\":\"C:\\\\a.txt\",\"limit\":10}", "C:\\a.txt")]
-    [InlineData("Grep", "{\"output_mode\":\"content\",\"pattern\":\"Foo\"}", "Foo")]
-    [InlineData("WebFetch", "{\"prompt\":\"Résume\",\"url\":\"https://exemple.fr\"}", "https://exemple.fr")]
-    [InlineData("Agent", "{\"description\":\"Ordre EtherCAT\",\"prompt\":\"Long\"}", "Ordre EtherCAT")]
-    [InlineData("Autre", "{\"count\":3,\"name\":\"valeur\"}", "valeur")]
-    [InlineData("Autre", "{\"count\":3}", "")]
-    [InlineData("Autre", "pas du json", "")]
-    public void ToolSummary_PicksTheMeaningfulParameter(string tool, string input, string expected) =>
-        Assert.Equal(expected, ToolSummary.Of(tool, input));
+    [InlineData("{\"file_path\":\"C:\\\\a.txt\",\"limit\":10}", "C:\\a.txt")]
+    [InlineData("{\"output_mode\":\"content\",\"pattern\":\"Foo\"}", "Foo")]
+    [InlineData("{\"prompt\":\"Résume\",\"url\":\"https://exemple.fr\"}", "https://exemple.fr")]
+    [InlineData("{\"description\":\"Ordre EtherCAT\",\"prompt\":\"Long\"}", "Ordre EtherCAT")]
+    [InlineData("{\"count\":3,\"name\":\"valeur\"}", "valeur")]
+    [InlineData("{\"count\":3}", "")]
+    [InlineData("pas du json", "")]
+    public void ToolSummary_PicksTheMeaningfulParameter(string input, string expected) =>
+        Assert.Equal(expected, ToolSummary.Of(input));
 
     [Fact]
     public void ToolSummary_ShortensLongLines()
     {
-        var summary = ToolSummary.Of("Bash", JsonSerializer.Serialize(new { command = new string('a', 500) }));
+        var summary = ToolSummary.Of(JsonSerializer.Serialize(new { command = new string('a', 500) }));
         Assert.Equal(ToolSummary.MaxLength + 3, summary.Length);
         Assert.EndsWith("...", summary);
     }

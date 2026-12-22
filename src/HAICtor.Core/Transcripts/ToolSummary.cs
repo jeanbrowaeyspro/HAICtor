@@ -5,7 +5,7 @@ namespace HAICtor.Core.Transcripts;
 
 /// <summary>
 /// Résumé d'une ligne d'un appel d'outil, à partir de ses paramètres : commande, fichier, motif, adresse ou
-/// description selon l'outil, sinon le premier paramètre texte. Sert aux appels d'outils et aux demandes d'autorisation.
+/// description selon ce qui est présent, sinon le premier paramètre texte. Sert aux appels d'outils et aux demandes d'autorisation.
 /// </summary>
 public static class ToolSummary
 {
@@ -16,7 +16,7 @@ public static class ToolSummary
     private static readonly string[] PreferredFields =
         ["command", "file_path", "notebook_path", "path", "pattern", "url", "query", "description", "prompt", "skill", "subject"];
 
-    public static string Of(string tool, JsonElement input)
+    public static string Of(JsonElement input)
     {
         if (input.ValueKind != JsonValueKind.Object)
             return "";
@@ -34,12 +34,12 @@ public static class ToolSummary
     }
 
     /// <summary>Résumé lu dans des paramètres en JSON brut ; vide s'ils sont illisibles.</summary>
-    public static string Of(string tool, string? inputJson)
+    public static string Of(string? inputJson)
     {
         if (string.IsNullOrWhiteSpace(inputJson))
             return "";
         using var document = TryParse(inputJson);
-        return document is null ? "" : Of(tool, document.RootElement);
+        return document is null ? "" : Of(document.RootElement);
     }
 
     /// <summary>Première ligne non vide, raccourcie.</summary>

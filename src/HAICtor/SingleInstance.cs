@@ -46,10 +46,8 @@ internal sealed class SingleInstance : IDisposable
     public void ShowOnRequest(Window window, Action shown) =>
         _wait = ThreadPool.RegisterWaitForSingleObject(_showRequest, (_, _) => window.Dispatcher.BeginInvoke(() =>
         {
-            if (window.WindowState == WindowState.Minimized)
-                SystemCommands.RestoreWindow(window);
             window.Show();
-            window.Activate();
+            window.BringToFront();
             shown();
         }), null, Timeout.Infinite, executeOnlyOnce: false);
 

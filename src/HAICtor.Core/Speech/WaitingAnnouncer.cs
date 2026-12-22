@@ -67,8 +67,8 @@ public sealed class WaitingAnnouncer(ISpeech speech, TimeProvider clock, Func<Gu
         Next();
     }
 
-    /// <summary>Résumé arrivé pour une session : l'annonce qui l'attendait peut partir.</summary>
-    public void OnSummary(Guid sessionId) => Next();
+    /// <summary>Résumé d'une session arrivé : l'annonce qui l'attendait peut partir.</summary>
+    public void OnSummary() => Next();
 
     private void Next()
     {

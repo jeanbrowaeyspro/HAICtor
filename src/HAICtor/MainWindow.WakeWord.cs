@@ -23,7 +23,7 @@ public partial class MainWindow : IWakeWordHost
 
     ChatDictation? IWakeWordHost.Dictation => ShownChatModel?.Dictation;
 
-    void IWakeWordHost.BringToFront() => BringToFront(this);
+    void IWakeWordHost.BringToFront() => this.BringToFront();
 
     void IWakeWordHost.StartDictation() => ShownChatView?.StartDictation();
 

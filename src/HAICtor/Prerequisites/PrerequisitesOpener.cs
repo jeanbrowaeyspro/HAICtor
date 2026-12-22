@@ -34,7 +34,7 @@ internal sealed class PrerequisitesOpener(AppSettings settings, AppPaths paths, 
         _startupModel = null;
         if (_window is { } open)
         {
-            BringToFront(open);
+            Reopen(open);
             return open;
         }
 
@@ -68,16 +68,14 @@ internal sealed class PrerequisitesOpener(AppSettings settings, AppPaths paths, 
     public void ShowStartupUpdates() => Show(_startupModel);
 
     /// <summary>
-    /// Fenêtre restaurée si elle est réduite, réactivée si un dialogue modal (Paramètres) l'a désactivée, puis activée.
+    /// Fenêtre réactivée si un dialogue modal (Paramètres) l'a désactivée, puis ramenée au premier plan.
     /// </summary>
-    private static void BringToFront(Window window)
+    private static void Reopen(Window window)
     {
-        if (window.WindowState == WindowState.Minimized)
-            window.WindowState = WindowState.Normal;
         var handle = new WindowInteropHelper(window).Handle;
         if (handle != IntPtr.Zero && !NativeMethods.IsWindowEnabled(handle))
             NativeMethods.EnableWindow(handle, true);
-        window.Activate();
+        window.BringToFront();
     }
 
     /// <summary>Fin d'une installation dont la fenêtre a été fermée : notification de réussite ou d'échec.</summary>

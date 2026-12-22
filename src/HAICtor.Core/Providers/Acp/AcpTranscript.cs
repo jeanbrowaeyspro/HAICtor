@@ -200,7 +200,7 @@ public sealed class AcpTranscript(TimeProvider? clock = null, string? imageDirec
         {
             ToolUseId = id,
             Input = input,
-            Summary = ToolSummary.Of(tool, input) is { Length: > 0 } summary ? summary : JsonText.Text(update, "title") ?? "",
+            Summary = ToolSummary.Of(input) is { Length: > 0 } summary ? summary : JsonText.Text(update, "title") ?? "",
         };
         _ready.Add(entry);
         AddToolUpdate(update);

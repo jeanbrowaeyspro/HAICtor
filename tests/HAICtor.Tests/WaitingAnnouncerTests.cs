@@ -36,7 +36,7 @@ public sealed class WaitingAnnouncerTests : IDisposable
         Assert.Empty(_speech.Spoken);
 
         _sessions[item.SessionId] = _sessions[item.SessionId] with { Summary = new TurnSummary("a", "b") { Say = "veut supprimer le dossier build." } };
-        _announcer.OnSummary(item.SessionId);
+        _announcer.OnSummary();
         var spoken = Assert.Single(_speech.Spoken);
         Assert.StartsWith("Chariot veut supprimer le dossier build", spoken);
         Assert.DoesNotContain("..", spoken);
