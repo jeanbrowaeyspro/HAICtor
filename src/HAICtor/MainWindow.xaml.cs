@@ -82,7 +82,7 @@ public partial class MainWindow : Window
             PauseAnimationsWhileMinimized();
         };
         SessionBar.DataContext = Sessions.Bar;
-        Statistics = new StatisticsService(paths, settings, Sessions.Usage, () => StatisticsOpener.ConfigDirectories(store), UsageHttp);
+        Statistics = new StatisticsService(paths, Sessions.Usage, () => StatisticsOpener.ConfigDirectories(store), UsageHttp);
         _statistics = new StatisticsOpener(Statistics, store, OpenStatisticsSession, themeManager);
         _contentSearch = new SidebarContentSearch(SidebarModel.Filter, text => Statistics.Database.SearchTexts(text));
         Statistics.Updated += (_, _) => _contentSearch.Refresh();
@@ -103,7 +103,6 @@ public partial class MainWindow : Window
             _usagePoller.RequestRefresh();
             Statistics.RequestScan();
         };
-        Updates.Checking += (_, _) => Statistics.RefreshExchangeRateAsync().Forget();
         Sessions.ShownSessionChanged += (_, _) =>
         {
             RefreshChangesTab();
@@ -557,7 +556,7 @@ public partial class MainWindow : Window
         var extensions = Extensions.ExtensionsView.CreateModel();
         extensions.PluginsChanged += (_, _) => Sessions.Plugins.ReloadAll();
         var content = new SettingsContent(_settings, new StartupRegistration(), _sync, reminders, extensions,
-            Statistics.ReadExchangeRateAsync, new Core.Chat.QuickActions.CustomCommandsViewModel(CreateCommandManager), accounts,
+            new Core.Chat.QuickActions.CustomCommandsViewModel(CreateCommandManager), accounts,
             SpeechDownload);
         content.PrerequisitesButton.Click += (_, _) =>
             Prerequisites.Show().Closed += (_, _) => content.RefreshPrerequisiteUpdatesBox();
@@ -579,7 +578,6 @@ public partial class MainWindow : Window
         _settings.Save(_paths);
         ClaudeApp.Refresh();
         Core.Sessions.ModelCatalog.SetDefault(_settings.NewSessionOptions.Model);
-        Statistics.OnRateChanged();
         ClaudeCodeWatch.OnSettingChangedAsync().Forget();
         WakeWord.Restart();
     }

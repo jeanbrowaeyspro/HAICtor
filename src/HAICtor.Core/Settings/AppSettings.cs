@@ -66,12 +66,6 @@ public sealed class AppSettings
     /// <summary>Onglet Modifications affiché dans le volet droit ; masqué, il ne lit plus rien.</summary>
     public bool ShowChangesTab { get; set; }
 
-    /// <summary>Taux dollar / euro du coût indicatif : euros pour un dollar.</summary>
-    public double EurosPerDollar { get; set; } = 0.92;
-
-    /// <summary>Jour du taux lu en ligne (BCE), null tant qu'il n'a jamais été lu.</summary>
-    public DateOnly? ExchangeRateDate { get; set; }
-
     /// <summary>Taille de la fenêtre Paramètres laissée par l'utilisateur, null tant qu'elle n'a pas été ouverte.</summary>
     public WindowSize? SettingsWindowSize { get; set; }
     public string? LastFolder { get; set; }

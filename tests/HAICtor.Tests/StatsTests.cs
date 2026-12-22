@@ -500,24 +500,3 @@ public class LimitEstimatorTests
         Assert.Equal("", bar.FiveHour.ReachedText);
     }
 }
-
-public class ExchangeRateClientTests
-{
-    [Fact]
-    public void Parse_inverts_the_dollar_rate()
-    {
-        const string xml = """
-            <?xml version="1.0" encoding="UTF-8"?>
-            <gesmes:Envelope xmlns:gesmes="http://www.gesmes.org/xml/2002-08-01" xmlns="http://www.ecb.int/vocabulary/2002-08-01/eurofxref">
-              <Cube><Cube time='2026-11-16'><Cube currency='USD' rate='1.0800'/><Cube currency='JPY' rate='160.1'/></Cube></Cube>
-            </gesmes:Envelope>
-            """;
-
-        var rate = ExchangeRateClient.Parse(xml)!;
-
-        Assert.Equal(0.9259, rate.EurosPerDollar);
-        Assert.Equal(new DateOnly(2026, 11, 16), rate.Date);
-        Assert.Null(ExchangeRateClient.Parse("<x/>"));
-        Assert.Null(ExchangeRateClient.Parse("pas du xml"));
-    }
-}

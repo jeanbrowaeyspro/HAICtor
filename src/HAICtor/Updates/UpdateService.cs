@@ -39,9 +39,6 @@ public sealed class UpdateService : INotifyPropertyChanged
         _waitTimer.Tick += OnWaitTick;
     }
 
-    /// <summary>Début d'une recherche de mise à jour (démarrage ou menu Aide) : le taux dollar / euro est relu en même temps.</summary>
-    public event EventHandler? Checking;
-
     /// <summary>Installeur téléchargé, lancé à la sortie de HAICtor.</summary>
     public static string? PendingInstaller { get; private set; }
 
@@ -55,7 +52,6 @@ public sealed class UpdateService : INotifyPropertyChanged
         // Mise à jour déjà téléchargée qui attend la fin des tâches : son bandeau est affiché.
         if (_busy || IsWaiting)
             return;
-        Checking?.Invoke(this, EventArgs.Empty);
         if (!_client.IsEnabled)
         {
             if (manual)

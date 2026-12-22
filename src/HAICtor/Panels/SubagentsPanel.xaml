@@ -202,7 +202,6 @@
                             <ItemsControl ItemsSource="{Binding Subagents}" ItemTemplate="{StaticResource StatsLineTemplate}" />
                         </StackPanel>
                         <TextBlock Text="{Binding GaugesText}" Margin="0,6,0,0" TextWrapping="Wrap" />
-                        <TextBlock Text="{Binding CostText}" Style="{StaticResource MutedSmallText}" />
                     </StackPanel>
                 </ScrollViewer>
                 <TextBlock Style="{StaticResource EmptyHint}" Tag="{Binding HasData}" Margin="12,0,12,8"

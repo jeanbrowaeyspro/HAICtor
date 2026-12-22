@@ -3,7 +3,7 @@ using HAICtor.Core.Localization;
 
 namespace HAICtor.Core.Stats;
 
-/// <summary>Écriture courte des nombres de tokens et des montants, dans la culture courante.</summary>
+/// <summary>Écriture courte des nombres de tokens et des pourcentages, dans la culture courante.</summary>
 public static class TokenFormat
 {
     /// <summary>"850", "12,3 k", "4,5 M", "1,2 Md".</summary>
@@ -19,10 +19,6 @@ public static class TokenFormat
         var number = value.ToString(Math.Abs(value) >= 100 || suffix.Length == 0 ? "N0" : "0.#", CultureInfo.CurrentCulture);
         return suffix.Length == 0 ? number : $"{number} {suffix}";
     }
-
-    /// <summary>Montant en euros au taux donné : "12,40 €".</summary>
-    public static string Euros(double dollars, double eurosPerDollar) =>
-        (dollars * eurosPerDollar).ToString("N2", CultureInfo.CurrentCulture) + " €";
 
     /// <summary>Pourcentage arrondi : "7 %", "< 1 %".</summary>
     public static string Percent(double percent) =>

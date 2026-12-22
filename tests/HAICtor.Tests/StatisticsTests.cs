@@ -171,7 +171,7 @@ public sealed class StatisticsTests : IDisposable
             using var theme = new ThemeManager(UiThread.Application);
             theme.Apply(ThemeChoice.Dark);
             using var http = new HttpClient();
-            using var statistics = new StatisticsService(paths, new AppSettings(), new UsageTracker(), () => [], http);
+            using var statistics = new StatisticsService(paths, new UsageTracker(), () => [], http);
             var window = new StatisticsWindow(statistics, Places, _ => { }, theme);
             try
             {

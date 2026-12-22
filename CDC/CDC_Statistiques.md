@@ -10,7 +10,7 @@ Montrer dans HAICtor ce que consomment les sessions : modèle, effort, tokens (e
 - Chaque réponse n'est comptée qu'une fois (dédoublonnage sur l'identifiant du message : une réponse s'écrit sur plusieurs lignes)
 - Statistiques de la session affichée : en bas du volet droit, à la place de la rubrique "Tâches" de l'onglet Sous-agents (les tâches restent affichées dans le chat)
 - Vue d'ensemble : fenêtre "Statistiques" indépendante (sans propriétaire, dans la barre des tâches, peut passer derrière la fenêtre principale ou aller sur un autre écran)
-- Les tokens priment. La "valeur API" (même travail facturé au tarif de l'API, en euros) est donnée à titre indicatif : ce n'est pas le prix payé avec l'abonnement
+- Seuls les tokens et les % des limites sont affichés, jamais un prix ni un montant : toujours faux avec un abonnement (Jean, 2026-12-22)
 - Les limites 5 h et semaine restent en %, comme dans l'application Claude, avec l'heure prévue d'atteinte de la limite 5 h quand elle tombe avant la remise à zéro. Pas de nombre de tokens (Jean, 2026-12-22)
 - Tout l'historique est compté : tous les `.jsonl` existants, y compris les sessions lancées hors de HAICtor, lus au premier lancement en tâche de fond
 
@@ -32,22 +32,19 @@ Panneau en bas du volet droit (onglet Sous-agents), à la place de la rubrique "
 - Tokens : entrée, cache lu, cache écrit, sortie, dont réflexion. Taux de lecture du cache (cache lu / entrée totale)
 - Modèle et effort : répartition des tokens par modèle et par effort quand ils ont changé en cours de session
 - Sous-agents : nombre, tokens et modèle de chacun, total ajouté à celui de la session
-- Part des jauges : % de la fenêtre 5 h et de la semaine attribués à la session (voir "Estimation des limites"), valeur API en euros
+- Part des jauges : % de la fenêtre 5 h et de la semaine attribués à la session (voir "Estimation des limites")
 
 ## Estimation des limites
 
 - Estimation mesurée : HAICtor rapproche le coût au tarif de l'API des réponses d'une période (une par remise à zéro) et la hausse du % de la jauge sur la même période, et en déduit des dollars par point de %. Plus fidèle à la montée de la jauge qu'une somme brute de tokens
 - L'estimation s'affine au fil des relevés. Elle sert à la part des jauges de chaque session et à la courbe de la fenêtre Statistiques, jamais affichée elle-même
 
-## Valeur API en euros
+## Tarifs des modèles
 
+- Ne servent qu'à l'estimation des limites et à la part des jauges d'une session
 - Tarifs de l'API par modèle et par type de token, relus en ligne une fois par jour dans la liste publique de LiteLLM (GitHub), modèles de Claude et de Mistral. La dernière liste lue est gardée sur le poste (`model-prices.json`), et un modèle qui en disparaît garde son dernier tarif
-- Secours : tarifs inscrits dans le code de HAICtor, hors ligne avant toute lecture ou pour un modèle absent de la liste. Modèle absent des deux : pas de coût affiché, tokens comptés quand même
-- Un tarif ajouté ou changé s'applique à tout l'historique, le coût étant calculé à l'affichage
-- Taux dollar / euro dans les paramètres de HAICtor, modifiable à la main, avec un bouton qui lit la valeur du jour en ligne (taux de référence de la BCE) et la remplace
-- Taux relu aussi en ligne à chaque recherche de mise à jour de HAICtor (`UpdateService.CheckAsync` : au démarrage et depuis le menu Aide). Échec (hors ligne) : dernier taux gardé, rien d'affiché
-- Valeur par défaut avant toute lecture : 0,92
-- Affiché en second, après les tokens
+- Secours : tarifs inscrits dans le code de HAICtor, hors ligne avant toute lecture ou pour un modèle absent de la liste. Modèle absent des deux : pas compté dans la part des jauges, tokens comptés quand même
+- Un tarif ajouté ou changé s'applique à tout l'historique, le coût étant calculé à la lecture
 
 ## Volet droit repliable
 
@@ -95,12 +92,10 @@ Ouverte par un clic sur les jauges en bas de la fenêtre et depuis le menu.
 
 - `HAICtor.Core/Stats` (nouveau) : lecture des réponses dans les `.jsonl` (réutilise `TranscriptJson`, `SubagentFiles`), base SQLite, requêtes de regroupement, table des tarifs, estimation de la limite, prévision 5 h
 - `UsageTracker` / `AccountUsagePoller` : chaque relevé enregistré dans la base
-- `UpdateService.CheckAsync` : relecture du taux dollar / euro
 - `SubagentsPanel` : rubrique "Tâches" remplacée par le panneau de statistiques de la session
 - `UsageBar` : prévision 5 h, clic qui ouvre la fenêtre Statistiques
 - Fenêtre `StatisticsWindow` (nouvelle) et entrée de menu
 - `MainWindow` : volet droit repliable, état gardé dans les réglages
-- Paramètres : taux dollar / euro et bouton de lecture en ligne
 - Traductions (`FrenchCatalog`) des nouveaux textes
 
 ## Décisions et questions ouvertes
@@ -109,11 +104,10 @@ Ouverte par un clic sur les jauges en bas de la fenêtre et depuis le menu.
 
 - Statistiques de session en bas du volet droit, à la place de "Tâches" : rubrique jamais utilisée, tâches déjà visibles dans le chat
 - Fenêtre "Statistiques" pour la vue d'ensemble : ne prend pas de place quand on ne s'en sert pas
-- Coût en euros indicatif : l'abonnement rend les dollars peu parlants, les tokens restent la mesure principale
+- "Valeur API" en euros et taux dollar / euro retirés (Jean, 2026-12-22)
 - Heure prévue d'atteinte de la limite 5 h affichée, nombres de tokens (limite et restants) retirés : moins parlants que le % (Jean, 2026-12-22)
 - Historique complet : les statistiques sont utiles dès le premier jour
-- Taux dollar / euro réglable, relu en ligne par un bouton et à chaque recherche de mise à jour de HAICtor : à jour sans appel réseau supplémentaire en continu
-- Panneau de session : tokens et cache, modèle et effort, sous-agents, part des jauges et coût
+- Panneau de session : tokens et cache, modèle et effort, sous-agents, part des jauges
 - Limite estimée par mesure en dollars par point de % (coût au tarif de l'API) : seule voie sans limite publiée, et la jauge suit le coût, pas le volume brut
 - Tarifs lus en ligne chaque jour (LiteLLM), table du code en secours : à jour dès la sortie d'un modèle, rien à régler (Jean, 2026-12-22). La page de tarifs d'Anthropic, officielle, n'a pas été retenue : tableau de documentation, sans Mistral
 - Fenêtre Statistiques : temps, arborescence, modèle et effort, sessions les plus lourdes, courbe des jauges
@@ -122,7 +116,6 @@ Ouverte par un clic sur les jauges en bas de la fenêtre et depuis le menu.
 - Sessions hors projet comptées sous "Autres dossiers", par dossier
 - Relevés des jauges détaillés 30 jours puis un par heure, tokens gardés sans limite
 - Bouton de repli au bout des onglets du volet droit, bande fine pour déplier
-- Taux dollar / euro lu sur le taux de référence quotidien de la BCE (gratuit, sans clé)
 - Graphique dans le temps en jetons bruts par modèle utilisé, une couleur mémorisée par modèle, plus de liste figée de familles ni de colonnes Équivalent / Valeur API dans le graphique (2.9.2, 2026-12-21). Couleurs distinctes dans un même graphique au-delà de 10 modèles rencontrés (revue de code, 2026-12-21)
 
 ### Questions ouvertes

@@ -11,7 +11,6 @@ public sealed record SessionStatsLine(string Label, string Value);
 public sealed record SessionStatsData(
     TokenCounts Tokens,
     long Responses,
-    double Cost,
     IReadOnlyList<(string Model, string Effort, TokenCounts Tokens, long Responses)> ModelEfforts,
     IReadOnlyList<(string? AgentType, int Count, TokenCounts Tokens, IReadOnlyList<string> Models)> Subagents,
     double? FiveHourPercent,
@@ -36,7 +35,7 @@ public sealed record SessionStatsData(
             .OrderByDescending(item => item.Item3.Total)
             .ToList();
         return new SessionStatsData(TokenCounts.Sum(byAgent.Select(row => row.Tokens)), byAgent.Sum(row => row.Responses),
-            byAgent.Sum(row => row.Cost ?? 0), modelEfforts, subagents, Share(fiveHour), Share(week));
+            modelEfforts, subagents, Share(fiveHour), Share(week));
 
         double? Share(LimitStatus? limit) => limit?.WindowStart is { } start
             ? limit.PercentOf(database.Cost(start, start + LimitStatus.Window(limit.Kind), sessionId))
@@ -46,9 +45,9 @@ public sealed record SessionStatsData(
 
 /// <summary>
 /// Statistiques de la session affichée, en bas de l'onglet Sous-agents : tokens par type et taux du cache, modèle et
-/// effort, sous-agents, part des jauges 5 h et semaine, coût indicatif en euros. Relues à chaque réponse.
+/// effort, sous-agents, part des jauges 5 h et semaine. Relues à chaque réponse.
 /// </summary>
-public sealed class SessionStatsViewModel(StatsDatabase database, UsageEstimates estimates, Func<double> eurosPerDollar) : ObservableObject
+public sealed class SessionStatsViewModel(StatsDatabase database, UsageEstimates estimates) : ObservableObject
 {
     private string? _sessionId;
     private SessionStatsData? _data;
@@ -82,8 +81,6 @@ public sealed class SessionStatsViewModel(StatsDatabase database, UsageEstimates
             return parts.Count == 0 ? "" : "≈ " + string.Join(", ", parts);
         }
     }
-
-    public string CostText => _data is null ? "" : Localizer.Instance.Format("API value {0}", TokenFormat.Euros(_data.Cost, eurosPerDollar()));
 
     /// <summary>Change de session (identifiant de session de Claude Code), null : panneau vide.</summary>
     public Task ShowAsync(string? sessionId)
@@ -144,7 +141,6 @@ public sealed class SessionStatsViewModel(StatsDatabase database, UsageEstimates
         OnPropertyChanged(nameof(Tokens));
         OnPropertyChanged(nameof(HasSubagents));
         OnPropertyChanged(nameof(GaugesText));
-        OnPropertyChanged(nameof(CostText));
     }
 
     private static void Replace(ObservableCollection<SessionStatsLine> target, IEnumerable<SessionStatsLine>? lines)

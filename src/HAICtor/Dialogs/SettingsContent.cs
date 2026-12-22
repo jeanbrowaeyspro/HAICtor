@@ -14,7 +14,6 @@ using HAICtor.Core.Reminders;
 using HAICtor.Core.Sessions;
 using HAICtor.Core.Speech;
 using HAICtor.Core.Settings;
-using HAICtor.Core.Stats;
 using HAICtor.Core.Sync;
 using HAICtor.Reminders;
 using HAICtor.Settings;
@@ -41,28 +40,21 @@ public sealed partial class SettingsContent
 
     private readonly CustomCommandsViewModel? _commands;
 
-    private readonly Func<Task<ExchangeRate?>>? _readExchangeRate;
-
     private readonly AccountsViewModel? _accounts;
-
-    /// <summary>Taux lu en ligne pendant l'ouverture des Paramètres, gardé avec sa date s'il n'est pas retouché.</summary>
-    private ExchangeRate? _onlineRate;
 
     /// <param name="sync">Synchronisation des réglages, null pour ne pas afficher son onglet.</param>
     /// <param name="reminders">Rappels programmés, null pour ne pas afficher leur onglet.</param>
     /// <param name="extensions">Plugins, skills et connecteurs, null pour ne pas afficher leur onglet.</param>
-    /// <param name="readExchangeRate">Lecture du taux dollar / euro du jour, null pour masquer le bouton.</param>
     /// <param name="commands">Commandes personnalisées de la session affichée, null pour ne pas afficher leur onglet.</param>
     /// <param name="accounts">Compte Claude de Claude Code, null pour ne pas afficher l'onglet Connexions.</param>
     /// <param name="speech">Fichiers vocaux et leur téléchargement, null pour désactiver "Écouter" et le téléchargement.</param>
     public SettingsContent(AppSettings settings, StartupRegistration startup, ConfigSyncViewModel? sync = null,
         RemindersViewModel? reminders = null, ExtensionsViewModel? extensions = null,
-        Func<Task<ExchangeRate?>>? readExchangeRate = null, CustomCommandsViewModel? commands = null,
+        CustomCommandsViewModel? commands = null,
         AccountsViewModel? accounts = null, SpeechDownload? speech = null)
     {
         _accounts = accounts;
         _commands = commands;
-        _readExchangeRate = readExchangeRate;
         _sync = sync;
         _reminders = reminders;
         _extensions = extensions;
@@ -134,7 +126,6 @@ public sealed partial class SettingsContent
         Panel.Children.Add(DictationSection());
         Panel.Children.Add(DashboardSection());
         Panel.Children.Add(AnnounceSection(speech));
-        Panel.Children.Add(ExchangeRateSection());
         Panel.Children.Add(PrerequisitesButton);
     }
 
@@ -216,57 +207,6 @@ public sealed partial class SettingsContent
         AddDashboardVoiceRows(grid);
         return grid;
     }
-
-    /// <summary>Rubrique "Statistiques" : taux dollar / euro du coût indicatif, saisi ou lu en ligne (BCE).</summary>
-    private StackPanel ExchangeRateSection()
-    {
-        var section = new StackPanel { Margin = new Thickness(0, 24, 0, 0) };
-        section.Children.Add(SectionTitle("Statistics"));
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-        row.Children.Add(new TextBlock { Text = Localizer.Instance["Euros per dollar"], VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) });
-        ExchangeRateBox = ShortBox(_settings.EurosPerDollar.ToString("0.0000", CultureInfo.CurrentCulture));
-        row.Children.Add(ExchangeRateBox);
-        ExchangeRateNote = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
-        ExchangeRateNote.SetResourceReference(TextBlock.ForegroundProperty, "HaictorMutedTextBrush");
-        ShowRateDate(_settings.ExchangeRateDate);
-        if (_readExchangeRate is not null)
-        {
-            ReadExchangeRateButton = new Button { Content = Localizer.Instance["Read online"], Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(8, 0, 0, 0) };
-            ReadExchangeRateButton.Click += async (_, _) => await ReadExchangeRateAsync();
-            row.Children.Add(ReadExchangeRateButton);
-        }
-        row.Children.Add(ExchangeRateNote);
-        section.Children.Add(row);
-        return section;
-    }
-
-    private async Task ReadExchangeRateAsync()
-    {
-        ReadExchangeRateButton!.IsEnabled = false;
-        var rate = await _readExchangeRate!();
-        ReadExchangeRateButton.IsEnabled = true;
-        if (rate is null)
-        {
-            ExchangeRateNote.Text = Localizer.Instance["Rate could not be read"];
-            return;
-        }
-        _onlineRate = rate;
-        ExchangeRateBox.Text = rate.EurosPerDollar.ToString("0.0000", CultureInfo.CurrentCulture);
-        ShowRateDate(rate.Date);
-    }
-
-    private void ShowRateDate(DateOnly? date) => ExchangeRateNote.Text = date is { } day
-        ? Localizer.Instance.Format("ECB rate of {0}", day.ToString("d", CultureInfo.CurrentCulture))
-        : "";
-
-    /// <summary>Taux dollar / euro (euros pour un dollar).</summary>
-    public TextBox ExchangeRateBox { get; private set; } = null!;
-
-    /// <summary>Date du taux de la BCE, ou échec de la lecture.</summary>
-    public TextBlock ExchangeRateNote { get; private set; } = null!;
-
-    /// <summary>Lecture du taux du jour, absent sans lecteur.</summary>
-    public Button? ReadExchangeRateButton { get; private set; }
 
     /// <summary>Titre de rubrique traduit.</summary>
     private static TextBlock SectionTitle(string key) => new() { Text = Localizer.Instance[key], FontWeight = FontWeights.SemiBold };
@@ -530,12 +470,6 @@ public sealed partial class SettingsContent
         };
         if (int.TryParse(AutoCompactThresholdBox.Text.Trim().TrimEnd('%'), NumberStyles.Integer, CultureInfo.CurrentCulture, out var threshold))
             _settings.AutoCompactThreshold = Math.Clamp(threshold, AutoCompactSettings.MinimumThreshold, AutoCompactSettings.MaximumThreshold);
-        if (double.TryParse(ExchangeRateBox.Text.Trim(), NumberStyles.Float, CultureInfo.CurrentCulture, out var rate) && rate > 0
-            && Math.Abs(rate - _settings.EurosPerDollar) > 0.00005)
-        {
-            _settings.EurosPerDollar = rate;
-            _settings.ExchangeRateDate = _onlineRate is { } online && Math.Abs(online.EurosPerDollar - rate) < 0.00005 ? online.Date : null;
-        }
         var startWithWindows = StartWithWindowsBox.IsChecked == true;
         if (startWithWindows || _startup.IsEnabled)
             _startup.Set(startWithWindows);
