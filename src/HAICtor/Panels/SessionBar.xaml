@@ -18,26 +18,18 @@
 
         <p:GroupedChoicesConverter x:Key="Grouped" />
 
-        <!-- Modèle : nom, pastille du modèle des nouvelles sessions, prix au bout de la ligne. Nom seul dans la liste fermée. -->
+        <!-- Modèle : nom, pastille du modèle des nouvelles sessions. Nom seul dans la liste fermée. -->
         <DataTemplate x:Key="ModelTemplate">
-            <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
-                            Visibility="{Binding Visibility, RelativeSource={RelativeSource AncestorType=ComboBoxItem}, FallbackValue=Collapsed}">
-                    <TextBlock x:Name="Price" Text="{Binding Price}" Margin="24,0,0,0" VerticalAlignment="Center"
-                               Foreground="{DynamicResource HaictorMutedTextBrush}"
-                               ToolTip="{l:Tr 'Price per million tokens: input / output'}" />
-                </StackPanel>
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="{l:TrData Label}" VerticalAlignment="Center" />
-                    <Grid Visibility="{Binding Visibility, RelativeSource={RelativeSource AncestorType=ComboBoxItem}, FallbackValue=Collapsed}">
-                        <Border x:Name="DefaultBadge" Margin="8,0,0,0" Padding="7,1" CornerRadius="8" VerticalAlignment="Center"
-                                Background="{DynamicResource HaictorBorderBrush}"
-                                Visibility="{Binding IsDefault, Converter={StaticResource Visible}}">
-                            <TextBlock Text="{l:Tr 'Default'}" FontSize="11" Foreground="{DynamicResource HaictorMutedTextBrush}" />
-                        </Border>
-                    </Grid>
-                </StackPanel>
-            </DockPanel>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{l:TrData Label}" VerticalAlignment="Center" />
+                <Grid Visibility="{Binding Visibility, RelativeSource={RelativeSource AncestorType=ComboBoxItem}, FallbackValue=Collapsed}">
+                    <Border x:Name="DefaultBadge" Margin="8,0,0,0" Padding="7,1" CornerRadius="8" VerticalAlignment="Center"
+                            Background="{DynamicResource HaictorBorderBrush}"
+                            Visibility="{Binding IsDefault, Converter={StaticResource Visible}}">
+                        <TextBlock Text="{l:Tr 'Default'}" FontSize="11" Foreground="{DynamicResource HaictorMutedTextBrush}" />
+                    </Border>
+                </Grid>
+            </StackPanel>
         </DataTemplate>
 
         <Style x:Key="ChoiceBox" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
@@ -114,11 +106,6 @@
                       ItemsSource="{Binding Current.ModelChoices, Converter={StaticResource Grouped}}" SelectedValue="{Binding Current.Model}"
                       IsSynchronizedWithCurrentItem="False"
                       ToolTip="{l:Tr 'Model'}">
-                <ComboBox.ItemContainerStyle>
-                    <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
-                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                    </Style>
-                </ComboBox.ItemContainerStyle>
                 <ComboBox.GroupStyle>
                     <GroupStyle>
                         <GroupStyle.HeaderTemplate>

@@ -1,3 +1,4 @@
+using HAICtor.Core.ClaudeCode;
 using HAICtor.Core.Model;
 using HAICtor.Core.Providers.Acp;
 using HAICtor.Core.Sessions;
@@ -21,23 +22,46 @@ public sealed class ModelCatalogTests : IDisposable
     {
         ModelCatalog.SetMistral([]);
         ModelCatalog.SetClaudeUsed([]);
+        ModelCatalog.SetClaudeListed([]);
         ModelCatalog.SetDefault("");
     }
 
-    /// <summary>Barre : modèle des nouvelles sessions marqué, prix, "Modèle par défaut" seulement s'il sert.</summary>
+    /// <summary>Famille inconnue de HAICtor trouvée dans .claude.json : proposée après les autres, lancée par son identifiant complet.</summary>
     [Fact]
-    public void BarChoices_MarkTheDefault_AndShowPrices()
+    public void NewClaudeFamily_ComesFromTheListOfClaudeCode()
+    {
+        using var temp = new TempDirectory();
+        var file = Path.Combine(temp.Path, ClaudeModelList.FileName);
+        Assert.Empty(ClaudeModelList.Read([temp.Path])!);
+        File.WriteAllText(file, """{"additionalModelCostsCache":{"claude-saga-1":{},"claude-opus-5-6":{},"claude-saga-1-2-20300101":{},"autre":{}}}""");
+
+        ModelCatalog.SetClaudeListed(ClaudeModelList.Read([temp.Path])!);
+
+        Assert.Equal(["", "fable", "opus", "sonnet", "haiku", "saga"], SessionCommands.Models.Select(model => model.Value));
+        Assert.Equal("Saga 1.2", SessionCommands.Models[^1].Label);
+        Assert.Equal("saga", SessionCommands.ForClaude(new SessionOptions { Model = "saga" }).Model);
+        Assert.Equal("/model claude-saga-1-2", SessionCommands.Model("saga"));
+        Assert.Equal("/model opus", SessionCommands.Model("opus"));
+        Assert.Equal("/model default", SessionCommands.Model(""));
+
+        // Champ absent ou d'une autre forme : les familles connues. Fichier en cours d'écriture : rien à changer.
+        File.WriteAllText(file, """{"additionalModelCostsCache":null}""");
+        Assert.Empty(ClaudeModelList.Read([temp.Path])!);
+        File.WriteAllText(file, """{"additionalModel""");
+        Assert.Null(ClaudeModelList.Read([temp.Path]));
+    }
+
+    /// <summary>Barre : modèle des nouvelles sessions marqué, "Modèle par défaut" seulement s'il sert.</summary>
+    [Fact]
+    public void BarChoices_MarkTheDefault()
     {
         Assert.Contains(ModelCatalog.ChoicesFor("opus"), choice => choice.Value == "");
 
         ModelCatalog.SetDefault("sonnet");
-        ModelCatalog.SetClaudeUsed(["claude-opus-5-6"]);
         var choices = ModelCatalog.ChoicesFor("opus");
 
         Assert.DoesNotContain(choices, choice => choice.Value == "");
         Assert.Equal("sonnet", Assert.Single(choices, choice => choice.IsDefault).Value);
-        Assert.Equal("$4 / $20", choices.Single(choice => choice.Value == "opus").Price);
-        Assert.NotNull(choices.Single(choice => choice.Value == "mistral-large-4-0").Price);
         Assert.Contains(ModelCatalog.ChoicesFor(""), choice => choice.Value == "");
     }
 

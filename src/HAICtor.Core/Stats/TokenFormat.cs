@@ -24,10 +24,6 @@ public static class TokenFormat
     public static string Euros(double dollars, double eurosPerDollar) =>
         (dollars * eurosPerDollar).ToString("N2", CultureInfo.CurrentCulture) + " €";
 
-    /// <summary>Prix d'un modèle par million de tokens, entrée puis sortie : "4 $ / 20 $".</summary>
-    public static string Price(ModelPrice price) => Localizer.Instance.Format("${0} / ${1}",
-        price.Input.ToString("0.###", CultureInfo.CurrentCulture), price.Output.ToString("0.###", CultureInfo.CurrentCulture));
-
     /// <summary>Pourcentage arrondi : "7 %", "< 1 %".</summary>
     public static string Percent(double percent) =>
         percent > 0 && percent < 1 ? Localizer.Instance["< 1%"] : Localizer.Instance.Format("{0}%", (int)Math.Round(percent, MidpointRounding.AwayFromZero));

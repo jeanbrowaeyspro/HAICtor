@@ -262,17 +262,15 @@ public sealed class MainWindowRenderTests
                 Assert.Equal(Visibility.Visible, bar.LoginBanner.Visibility);
                 Assert.Equal("Se connecter", bar.LoginButton.Content);
 
-                // Ligne de la liste des modèles : pastille du modèle par défaut à gauche, prix aligné à droite.
+                // Ligne de la liste des modèles : pastille du modèle par défaut, absente de la liste fermée.
                 var row = new ComboBoxItem
                 {
-                    Content = new SessionChoice<string>("sonnet", "Sonnet 5.6") { IsDefault = true, Price = "2 $ / 10 $" },
-                    ContentTemplate = bar.ModelBox.ItemTemplate, Style = bar.ModelBox.ItemContainerStyle,
+                    Content = new SessionChoice<string>("sonnet", "Sonnet 5.6") { IsDefault = true },
+                    ContentTemplate = bar.ModelBox.ItemTemplate,
                 };
                 UiThread.Render(row, 320, 36, png.Replace(".png", "-modele.png"));
-                var price = ChatViewRenderTests.Descendants<TextBlock>(row).Single(text => text.Text == "2 $ / 10 $");
-                Assert.True(price.TranslatePoint(new Point(price.ActualWidth, 0), row).X > 280, "prix à droite");
                 Assert.Contains(ChatViewRenderTests.Descendants<TextBlock>(row), text => text.Text == "Par défaut" && text.ActualWidth > 0);
-                Assert.DoesNotContain(ChatViewRenderTests.Descendants<TextBlock>(bar.ModelBox), text => text.Text.Contains('$') && text.ActualWidth > 0);
+                Assert.DoesNotContain(ChatViewRenderTests.Descendants<TextBlock>(bar.ModelBox), text => text.Text == "Par défaut" && text.ActualWidth > 0);
 
                 // Session arrêtée : même barre, Compacter et la bascule terminal grisés.
                 model.Current = SessionControls.Stopped(new SessionOptions { Model = "sonnet" });

@@ -94,6 +94,10 @@ public static partial class ModelPricing
             .FirstOrDefault();
     }
 
+    /// <summary>Famille d'un modèle de Claude ("opus" pour "claude-opus-5-6"), null pour un autre identifiant.</summary>
+    public static string? ClaudeFamily(string model) =>
+        ClaudeId().Match(BaseId(model)) is { Success: true } claude ? claude.Groups["family"].Value.ToLowerInvariant() : null;
+
     /// <summary>Nom dérivé d'un identifiant : famille et version d'un modèle de Claude, sinon mots capitalisés.</summary>
     private static string DerivedName(string id) =>
         ClaudeId().Match(id) is { Success: true } claude

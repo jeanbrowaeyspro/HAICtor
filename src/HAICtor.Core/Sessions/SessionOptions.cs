@@ -22,9 +22,6 @@ public sealed record SessionChoice<T>(T Value, string Label, string? Group = nul
 {
     /// <summary>Choix des nouvelles sessions (réglage général), marqué dans la liste.</summary>
     public bool IsDefault { get; init; }
-
-    /// <summary>Prix affiché au bout de la ligne, null s'il n'est pas connu.</summary>
-    public string? Price { get; init; }
 }
 
 /// <summary>Choix proposés par la barre de session et commandes tapées dans Claude Code pour les appliquer.</summary>
@@ -43,14 +40,11 @@ public static class SessionCommands
         new(PermissionMode.Auto, "Auto"),
     ];
 
-    /// <summary>Alias de modèle reconnus par Claude Code (--model, /model), avec la version connue de chacun ("Opus 5.6").</summary>
+    /// <summary>Modèles de Claude Code, un par famille, avec la version connue de chacun ("Opus 5.6").</summary>
     public static IReadOnlyList<SessionChoice<string>> Models =>
     [
         new("", "Default model"),
-        new("fable", ModelCatalog.ClaudeName("fable")),
-        new("opus", ModelCatalog.ClaudeName("opus")),
-        new("sonnet", ModelCatalog.ClaudeName("sonnet")),
-        new("haiku", ModelCatalog.ClaudeName("haiku")),
+        .. ModelCatalog.ClaudeModels,
     ];
 
     /// <summary>
@@ -82,7 +76,7 @@ public static class SessionCommands
     }
 
     /// <summary>Changement de modèle en cours de session ; vide : retour au modèle par défaut.</summary>
-    public static string Model(string model) => $"/model {Or(model, "default")}";
+    public static string Model(string model) => $"/model {Or(ModelCatalog.ClaudeArgument(model), "default")}";
 
     /// <summary>Changement d'effort en cours de session ; vide : retour au réglage automatique.</summary>
     public static string Effort(string effort) => $"/effort {Or(effort, "auto")}";

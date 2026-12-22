@@ -31,7 +31,7 @@ public sealed record BackgroundClaudeRequest(
         new(["-p", .. prompt, "--resume", sessionId.ToString("D"), .. ModelArguments(source.Model)], source.WorkingDirectory,
             source.Environment, timeout);
 
-    private static string[] ModelArguments(string? model) => string.IsNullOrEmpty(model) ? [] : ["--model", model];
+    private static string[] ModelArguments(string? model) => string.IsNullOrEmpty(model) ? [] : ["--model", Sessions.ModelCatalog.ClaudeArgument(model)];
 }
 
 /// <summary>Fin du lancement : code de sortie, sorties standard et d'erreur, dépassement du délai.</summary>

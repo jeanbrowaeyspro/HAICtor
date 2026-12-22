@@ -15,6 +15,9 @@ public static class ClaudeCodeFormat
     /// <summary>Points de suspension qui terminent un message en cours ("Cogitating…", "Running 1 shell command…").</summary>
     public const string Ellipsis = "…";
 
+    /// <summary>Champ de .claude.json : prix de chaque modèle connu de Claude Code, par identifiant complet.</summary>
+    public const string ModelCosts = "additionalModelCostsCache";
+
     /// <summary>Saisie et menus de l'écran.</summary>
     public static class Screen
     {

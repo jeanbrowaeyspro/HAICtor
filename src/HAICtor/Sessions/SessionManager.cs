@@ -198,7 +198,7 @@ internal sealed partial class SessionManager : IDisposable
             RemoteControl = info.RemoteControl,
             // Mode manuel (valeur par défaut de HAICtor) : pas d'option, Claude Code garde le defaultMode de ses réglages.
             PermissionMode = options.PermissionMode == PermissionMode.Manual ? null : PermissionModes.CliName(options.PermissionMode),
-            Model = options.Model,
+            Model = ModelCatalog.ClaudeArgument(options.Model),
             Effort = options.Effort,
             Settings = settings,
             Environment = info.EnvironmentVariables.ToDictionary(pair => pair.Key, pair => (string?)pair.Value),

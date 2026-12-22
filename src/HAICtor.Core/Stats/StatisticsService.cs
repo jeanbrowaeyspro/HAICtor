@@ -1,4 +1,5 @@
 using HAICtor.Core.Activity;
+using HAICtor.Core.ClaudeCode;
 using HAICtor.Core.Diagnostics;
 using HAICtor.Core.Localization;
 using HAICtor.Core.Sessions;
@@ -43,10 +44,13 @@ public sealed class StatisticsService : IDisposable
         _indexer = new StatsIndexer(Database, () => _directories);
         _indexer.Updated += (_, _) => _context.Post(OnCostsChanged);
         _prices = new ModelPriceUpdater(paths.ModelPricesFile, new ModelPriceClient(http));
-        _prices.Changed += (_, _) => _context.Post(OnPricesChanged);
+        _prices.Changed += (_, _) => _context.Post(OnCostsChanged);
         tracker.Changed += OnTrackerChanged;
         Estimates.Changed += OnEstimatesChanged;
         Localizer.Instance.PropertyChanged += OnLanguageChanged;
+        // Avant tout lancement : une session dont le modèle n'est pas dans la liste repasserait au modèle par défaut.
+        if (ClaudeModelList.Read(Directories()) is { } listed)
+            ModelCatalog.SetClaudeListed(listed);
     }
 
     public StatsDatabase Database { get; }
@@ -67,7 +71,6 @@ public sealed class StatisticsService : IDisposable
     {
         _directories = Directories();
         _prices.Start();
-        ModelCatalog.OnPricesChanged();
         RefreshModelNamesAsync().Forget();
         _indexer.Start();
     }
@@ -113,13 +116,14 @@ public sealed class StatisticsService : IDisposable
     private string[] Directories() =>
         _configDirectories().Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
-    /// <summary>Versions des modèles Claude affichées dans les listes, d'après les modèles qui ont répondu et les tarifs connus.</summary>
-    private async Task RefreshModelNamesAsync() => ModelCatalog.SetClaudeUsed(await Task.Run(Database.UsedModels));
-
-    private void OnPricesChanged()
+    /// <summary>Familles et versions des modèles Claude des listes, d'après ceux de Claude Code, ceux qui ont répondu et les tarifs connus.</summary>
+    private async Task RefreshModelNamesAsync()
     {
-        ModelCatalog.OnPricesChanged();
-        OnCostsChanged();
+        var directories = Directories();
+        var (used, listed) = await Task.Run(() => (Database.UsedModels(), ClaudeModelList.Read(directories)));
+        ModelCatalog.SetClaudeUsed(used);
+        if (listed is not null)
+            ModelCatalog.SetClaudeListed(listed);
     }
 
     private void OnCostsChanged()

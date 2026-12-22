@@ -325,8 +325,6 @@ public static class FrenchCatalog
         ["Model"] = "Modèle",
         ["Default model"] = "Modèle par défaut",
         ["Default"] = "Par défaut",
-        ["${0} / ${1}"] = "{0} $ / {1} $",
-        ["Price per million tokens: input / output"] = "Prix par million de jetons : entrée / sortie",
         ["Default effort"] = "Effort par défaut",
         ["Low"] = "Faible",
         ["Medium"] = "Moyen",

@@ -19,16 +19,21 @@ public static class ModelCatalog
     /// <summary>Niveaux de réflexion du plus faible au plus fort, pour choisir le plus proche chez l'autre fournisseur.</summary>
     private static readonly string[] EffortScale = ["off", "low", "medium", "high", "xhigh", "max"];
 
-    private static readonly string[] ClaudeFamilies = ["fable", "opus", "sonnet", "haiku"];
+    /// <summary>Familles dont l'alias est connu de Claude Code, toujours proposées, dans l'ordre de la liste.</summary>
+    private static readonly string[] KnownFamilies = ["fable", "opus", "sonnet", "haiku"];
 
     private static IReadOnlyList<AcpChoice> _mistral = [];
 
-    /// <summary>Identifiant complet de chaque alias de Claude Code ("claude-opus-5-6" pour "opus").</summary>
-    private static IReadOnlyDictionary<string, string> _claudeIds = ClaudeIds([]);
+    private static IReadOnlyList<string> _claudeUsed = [];
+
+    private static IReadOnlyList<string> _claudeListed = [];
+
+    /// <summary>Familles de Claude et identifiant complet de chacune ("claude-opus-5-6" pour "opus"), dans l'ordre de la liste.</summary>
+    private static IReadOnlyList<KeyValuePair<string, string>> _claude = ClaudeFamilies();
 
     private static string _default = "";
 
-    /// <summary>Liste des modèles Mistral, version d'un modèle Claude, prix ou modèle par défaut changé (fil quelconque).</summary>
+    /// <summary>Liste des modèles Mistral, famille ou version d'un modèle Claude, ou modèle par défaut changé (fil quelconque).</summary>
     public static event EventHandler? Changed;
 
     /// <summary>Tous les modèles : Claude puis Mistral, chaque modèle avec son groupe.</summary>
@@ -39,17 +44,13 @@ public static class ModelCatalog
     ];
 
     /// <summary>
-    /// Liste de la barre d'une session : chaque modèle avec son prix, celui des nouvelles sessions marqué. "Modèle par
+    /// Liste de la barre d'une session : modèle des nouvelles sessions marqué. "Modèle par
     /// défaut" (choix laissé à Claude Code) n'y est que s'il est celui de la session ou des nouvelles sessions.
     /// </summary>
     public static IReadOnlyList<SessionChoice<string>> ChoicesFor(string current) =>
     [
         .. Models.Where(choice => choice.Value.Length > 0 || current.Length == 0 || _default.Length == 0)
-            .Select(choice => choice with
-            {
-                IsDefault = choice.Value.Length > 0 && choice.Value == _default,
-                Price = ModelPricing.Find(_claudeIds.GetValueOrDefault(choice.Value, choice.Value)) is { } price ? TokenFormat.Price(price) : null,
-            }),
+            .Select(choice => choice with { IsDefault = choice.Value.Length > 0 && choice.Value == _default }),
     ];
 
     /// <summary>Modèle des nouvelles sessions (réglage général), vide : celui de Claude Code.</summary>
@@ -61,11 +62,20 @@ public static class ModelCatalog
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
-    /// <summary>Tarifs relus : les prix de la liste sont à refaire.</summary>
-    public static void OnPricesChanged() => Changed?.Invoke(null, EventArgs.Empty);
+    /// <summary>Modèles de Claude, une entrée par famille, avec sa version : "Opus 5.6" pour "opus".</summary>
+    public static IEnumerable<SessionChoice<string>> ClaudeModels =>
+        _claude.Select(family => new SessionChoice<string>(family.Key, ClaudeName(family.Key)));
 
-    /// <summary>Nom d'un alias de Claude Code avec sa version : "Opus 5.6" pour "opus".</summary>
-    public static string ClaudeName(string alias) => ModelPricing.DisplayName(_claudeIds[alias]);
+    /// <summary>Nom d'une famille de Claude avec sa version : "Opus 5.6" pour "opus".</summary>
+    public static string ClaudeName(string family) => ModelPricing.DisplayName(ClaudeId(family) ?? family);
+
+    /// <summary>
+    /// Modèle à transmettre à Claude Code : l'alias d'une famille connue, l'identifiant complet d'une famille trouvée dans
+    /// sa liste (la version installée peut ne pas en avoir l'alias).
+    /// </summary>
+    public static string ClaudeArgument(string model) => KnownFamilies.Contains(model) ? model : ClaudeId(model) ?? model;
+
+    private static string? ClaudeId(string family) => _claude.FirstOrDefault(claude => claude.Key == family).Value;
 
     /// <summary>
     /// Modèles qui ont répondu sur ce poste : la version la plus haute de chaque famille est celle que Claude Code donne à
@@ -73,15 +83,32 @@ public static class ModelCatalog
     /// </summary>
     public static void SetClaudeUsed(IReadOnlyList<string> models)
     {
-        var ids = ClaudeIds(models);
-        if (ClaudeFamilies.All(family => ids[family] == _claudeIds[family]))
+        _claudeUsed = models;
+        RefreshClaude();
+    }
+
+    /// <summary>Modèles que Claude Code connaît (<see cref="ClaudeCode.ClaudeModelList"/>) : leurs familles s'ajoutent à la liste.</summary>
+    public static void SetClaudeListed(IReadOnlyList<string> models)
+    {
+        _claudeListed = models;
+        RefreshClaude();
+    }
+
+    private static void RefreshClaude()
+    {
+        var families = ClaudeFamilies();
+        if (families.SequenceEqual(_claude))
             return;
-        _claudeIds = ids;
+        _claude = families;
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
-    private static Dictionary<string, string> ClaudeIds(IReadOnlyList<string> models) =>
-        ClaudeFamilies.ToDictionary(family => family, family => ModelPricing.LatestClaude(family, models) ?? family);
+    private static KeyValuePair<string, string>[] ClaudeFamilies() =>
+    [
+        .. KnownFamilies.Select(family => KeyValuePair.Create(family, ModelPricing.LatestClaude(family, _claudeUsed) ?? family)),
+        .. _claudeListed.Select(ModelPricing.ClaudeFamily).OfType<string>().Distinct().Except(KnownFamilies)
+            .Select(family => KeyValuePair.Create(family, ModelPricing.LatestClaude(family, _claudeUsed.Concat(_claudeListed)) ?? family)),
+    ];
 
     /// <summary>Modèles fournis par Vibe ; une liste identique ne change rien.</summary>
     public static void SetMistral(IReadOnlyList<AcpChoice> models)

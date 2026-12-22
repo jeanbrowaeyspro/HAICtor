@@ -13,7 +13,8 @@ rubrique et en reprend le texte comme notes de la Release.
 - Prérequis : une installation de Mistral Vibe dont le lanceur `vibe.exe` a disparu (mise à jour interrompue) est affichée "Installation incomplète" au lieu de "Absent", cochée d'office et réparée par Installer.
 - Statistiques : tarifs des modèles relus en ligne une fois par jour (liste publique de LiteLLM, Claude et Mistral), un nouveau modèle est donc chiffré sans attendre une version de HAICtor. Hors ligne, les derniers tarifs lus ou ceux de HAICtor servent. Opus 5.6 et Sonnet 5.6 ont maintenant un coût, sessions passées comprises, et la lecture du cache de Fable 5.1 et Mythos 5.2 est au bon tarif.
 - Modèles Claude affichés avec leur numéro de version ("Opus 5.6", "Sonnet 5.6"), comme ceux de Mistral, dans la barre de session, les Paramètres et les réglages d'un environnement. Le nom suit de lui-même la version utilisée par Claude Code.
-- Liste des modèles de la barre de session : pastille "Par défaut" sur le modèle des nouvelles sessions (Paramètres), prix par million de jetons (entrée / sortie) à droite de chaque modèle. "Opus (contexte 1M)" est retiré, comme dans Claude Code, et un réglage qui l'utilisait passe à Opus.
+- Liste des modèles de la barre de session : pastille "Par défaut" sur le modèle des nouvelles sessions (Paramètres). "Opus (contexte 1M)" est retiré, comme dans Claude Code, et un réglage qui l'utilisait passe à Opus.
+- Une nouvelle famille de modèles Claude (en plus de Fable, Opus, Sonnet et Haiku) apparaît d'elle-même dans les listes dès que Claude Code la connaît.
 - Jauge 5 h : heure prévue d'atteinte de la limite affichée à côté de la remise à zéro ("Limite atteinte vers 16:40"), au rythme de la dernière demi-heure. Rien ne s'affiche si la limite ne serait pas atteinte avant la remise à zéro.
 
 ## [2.9.6] - 2026-12-21
