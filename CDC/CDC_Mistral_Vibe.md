@@ -97,7 +97,8 @@ Ouvrir dans HAICtor des sessions Mistral Vibe à côté des sessions Claude Code
 
 ## Fonctions sans équivalent Vibe
 
-- Remote Control, groupe d'onglets Claude in Chrome, synchronisation avec l'application Claude : propres à Claude, absents des sessions Mistral.
+- Remote Control, groupe d'onglets Claude in Chrome, synchronisation avec l'application Claude, "Dupliquer ici", retour en arrière et déplacement vers un autre projet : propres à Claude, absents des sessions Mistral.
+- Communs aux deux agents : notifications, mise en veille, reprise après une mise à jour, tableau de bord.
 - Bascule de compactage, relais de hooks (`HAICtor.Relay`), lecture des menus à l'écran : non utilisés pour Mistral.
 - Archivage : propre à HAICtor pour les sessions Mistral (pas d'application à synchroniser).
 

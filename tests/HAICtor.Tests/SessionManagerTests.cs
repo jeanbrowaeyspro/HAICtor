@@ -26,7 +26,7 @@ namespace HAICtor.Tests;
 /// Sessions actives de la zone centrale, avec cmd.exe à la place de Claude Code. Rien n'est affiché :
 /// les contrôles restent hors de toute fenêtre, sur le thread STA des tests.
 /// </summary>
-public sealed class SessionManagerTests
+public sealed partial class SessionManagerTests
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
 
@@ -42,7 +42,7 @@ public sealed class SessionManagerTests
         public Fixture(Func<SessionLaunchInfo, TerminalLaunchSpec> createSpec, FakeBackgroundClaude? claude = null,
             ExternalSessionDetector? external = null, AutoCompactSettings? autoCompact = null, TranscriptMover? mover = null,
             TimeSpan? sleepAfter = null, Func<bool>? sleepSkipsRemoteControl = null, Func<long?>? sleepAboveMemory = null,
-            Func<long>? usedMemory = null)
+            Func<long>? usedMemory = null, Func<string?>? vibeAcp = null)
         {
             Store = new WorkspaceStore(new AppPaths(_temp.Path));
             Project = Store.AddProject(null, "Scierie", _temp.Path);
@@ -70,6 +70,7 @@ public sealed class SessionManagerTests
                 SleepSkipsRemoteControl = sleepSkipsRemoteControl ?? (() => false),
                 SleepAboveMemory = sleepAboveMemory ?? (() => null),
                 UsedMemory = usedMemory ?? (() => 0),
+                VibeAcp = vibeAcp ?? (() => null),
             };
         }
 

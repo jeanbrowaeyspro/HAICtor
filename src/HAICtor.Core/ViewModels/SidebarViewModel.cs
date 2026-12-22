@@ -630,7 +630,10 @@ public sealed class SidebarViewModel : ObservableObject, IDisposable
             IsOpen(session)
                 ? new(_text["Stop"], () => SessionStopRequested?.Invoke(this, session))
                 : new(_text[session.NeverStarted ? "Start" : "Resume"], () => SessionStartRequested?.Invoke(this, session)),
-            new(_text["Remote Control"], session.RemoteControl, enabled => _store.SetRemoteControl(session, enabled)),
+            // Pilotage depuis l'application Claude : sans objet pour un autre agent.
+            .. session.Provider == SessionProvider.Claude
+                ? [new(_text["Remote Control"], session.RemoteControl, enabled => _store.SetRemoteControl(session, enabled))]
+                : Array.Empty<MenuAction>(),
             .. session.ShownState() == SessionState.Finished
                 ? Array.Empty<MenuAction>()
                 : [new(_text["Mark as unread"], () => SetUnread(session, true))],

@@ -286,6 +286,21 @@ public sealed class SidebarFilterAndDropTests
     }
 
     [Fact]
+    public void MistralSession_HasNeitherRemoteControlNorMove()
+    {
+        using var fixture = new Fixture();
+        Assert.Contains(fixture.Node(fixture.Essai).Actions, action => action.Header == "Remote Control");
+
+        fixture.Store.SetProvider(fixture.Essai, SessionProvider.Mistral);
+        fixture.Sidebar.Rebuild();
+        var essai = fixture.Node(fixture.Essai);
+        Assert.DoesNotContain(essai.Actions, action => action.Header == "Remote Control");
+        Assert.Contains(essai.Actions, action => action.Header == "Rename");
+        Assert.False(fixture.Sidebar.CanDrop(essai, fixture.Node("Distant")));
+        Assert.False(fixture.Sidebar.CanDrop(essai, fixture.Node(fixture.Clients)));
+    }
+
+    [Fact]
     public void DropSession_ChoosesEnvironmentAndAsksConfirmation()
     {
         using var fixture = new Fixture();

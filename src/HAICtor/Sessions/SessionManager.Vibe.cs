@@ -104,13 +104,16 @@ internal sealed partial class SessionManager
 
     private VibeThreads? _vibeThreads;
 
+    /// <summary>Chemin de vibe-acp, null si Mistral Vibe n'est pas installé ; remplaçable pour les tests.</summary>
+    internal Func<string?> VibeAcp { get; init; } = () => ExternalTools.Shared.VibeAcp;
+
     /// <summary>
     /// Lance vibe-acp pour la session et l'affiche : nouvelle session Vibe, ou reprise (historique rejoué) si elle a déjà
     /// tourné. <paramref name="prompt"/> part dès que la session est ouverte.
     /// </summary>
     private void StartVibe(Session session, string? prompt)
     {
-        if (ExternalTools.Shared.VibeAcp is not { } executable)
+        if (VibeAcp() is not { } executable)
         {
             ShowHistory(session);
             _dialogs.ShowError(Localizer.Instance["Start"], Localizer.Instance["Mistral Vibe is not installed."]);
@@ -133,8 +136,6 @@ internal sealed partial class SessionManager
         }
         Log.Info($"Session Mistral \"{session.Name}\" lancée");
         _vibe.Add(session.Id, vibe);
-        if (_drafts.Remove(session.Id, out var draft) && prompt is null)
-            vibe.Chat.SetDraft(draft);
         vibe.Exited += (_, _) => EndVibe(vibe);
         vibe.StateChanged += (_, _) => RefreshVibeState(vibe);
         vibe.ShellRequested += (_, _) => ShellRequested?.Invoke(this, null);
@@ -153,7 +154,11 @@ internal sealed partial class SessionManager
         vibe.Chat.StopRequested += (_, _) => Stop(session);
         vibe.Chat.Starting(prompt);
         Show(session, vibe.View);
+        // Après l'affichage, qui garde la saisie du chat arrêté remplacé : sauf si c'est le message qui lance la session.
+        if (_drafts.Remove(session.Id, out var draft) && prompt is null)
+            vibe.Chat.SetDraft(draft);
         _memoryTimer.Start();
+        _sleepTimer.Start();
         RefreshVibeState(vibe);
         OpenVibeAsync(vibe, login: false).Forget();
     }
@@ -187,8 +192,8 @@ internal sealed partial class SessionManager
     }
 
     /// <summary>
-    /// État de la session Mistral vers la barre latérale et la barre de session : réponse finie pas encore vue tant que
-    /// la session n'est pas sous les yeux de l'utilisateur.
+    /// État de la session Mistral vers la barre latérale, la barre de session et les notifications : réponse finie pas
+    /// encore vue tant que la session n'est pas sous les yeux de l'utilisateur, ou marquée non vue.
     /// </summary>
     private void RefreshVibeState(VibeSession vibe)
     {
@@ -197,16 +202,18 @@ internal sealed partial class SessionManager
         var session = vibe.Session;
         var state = vibe.State;
         var seen = _shown == session && _host.Content == vibe.View && IsWindowActive();
-        if (state == SessionState.Idle && session.State is SessionState.Running or SessionState.Finished && !seen)
+        if (state == SessionState.Idle && (session.Unread || session.State == SessionState.Running && !seen))
             state = SessionState.Finished;
         if (state == SessionState.Running)
             session.NoteExchange(DateTimeOffset.Now);
+        vibe.IdleSince = state is SessionState.Idle or SessionState.Finished ? vibe.IdleSince ?? DateTimeOffset.Now : null;
         vibe.Controls.IsWorking = state == SessionState.Running;
         vibe.Controls.LastExchangeAt = session.LastExchangeAt;
         if (state == SessionState.Finished && session.State != SessionState.Finished)
             _sidebar.SetUnread(session, true);
         _sidebar.UpdateSessionState(session, state);
         _sidebar.UpdateSessionContext(session, vibe.Controls.ContextPercent);
+        ActivityChanged?.Invoke(this, vibe);
     }
 
     /// <summary>vibe-acp arrêté (de lui-même ou par l'utilisateur) : le chat reste affiché et la saisie relance la session.</summary>

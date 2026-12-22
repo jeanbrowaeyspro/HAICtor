@@ -160,7 +160,7 @@ public partial class MainWindow : Window
             else if (e.PropertyName is nameof(SidebarViewModel.Details) or nameof(SidebarViewModel.IsDashboardSelected))
                 RefreshDetails();
         };
-        SidebarModel.Dashboard.ChatOf = id => Sessions.Active.FirstOrDefault(a => a.Session.Id == id)?.Chat;
+        SidebarModel.Dashboard.ChatOf = id => Sessions.Running.FirstOrDefault(running => running.Session.Id == id)?.Chat;
         SidebarModel.Dashboard.WaitReminder = settings.GetNotifyAgainDelay;
         SidebarModel.Dashboard.BriefingModel = () => settings.TurnSummaryModel;
         SidebarModel.Dashboard.Ask = Sessions.AskAsync;

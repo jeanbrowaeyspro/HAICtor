@@ -914,8 +914,8 @@ internal sealed partial class SessionManager : IDisposable
             active.Chat.Ready();
     }
 
-    /// <summary>L'activité d'une session active a été relue (<see cref="ActiveSession.Activity"/>).</summary>
-    public event EventHandler<ActiveSession>? ActivityChanged;
+    /// <summary>L'état d'une session qui tourne a été relu, quel que soit son agent.</summary>
+    public event EventHandler<IRunningSession>? ActivityChanged;
 
     /// <summary>
     /// Sessions qui travaillent (réponse en cours, sous-agent, travail de fond), coupées net par une fermeture de
@@ -946,17 +946,19 @@ internal sealed partial class SessionManager : IDisposable
     {
         var now = DateTimeOffset.Now;
         var waiting = _active.Values
-            .Where(a => a.Activity.StateAt(now) == SessionState.WaitingForInput || a.Activity.AsksInTerminal).ToList();
-        foreach (var active in waiting)
-            active.Session.AskAgainAtStartup = true;
+            .Where(a => a.Activity.StateAt(now) == SessionState.WaitingForInput || a.Activity.AsksInTerminal)
+            .Select(a => a.Session)
+            .Concat(_vibe.Values.Where(v => v.State == SessionState.WaitingForInput).Select(v => v.Session)).ToList();
+        foreach (var session in waiting)
+            session.AskAgainAtStartup = true;
 
         var unsent = _drafts.ToDictionary(pair => pair.Key, pair => (Draft: (string?)pair.Value, Answer: (string?)null));
         if (_history is { } history && history.Chat.DraftMessage is { } shownDraft)
             unsent[history.Session.Id] = (shownDraft, null);
-        foreach (var active in _active.Values)
+        foreach (var running in Running)
         {
-            if (active.Chat.DraftMessage is not null || active.Chat.UnsentAnswer is not null)
-                unsent[active.Session.Id] = (active.Chat.DraftMessage, active.Chat.UnsentAnswer);
+            if (running.Chat.DraftMessage is not null || running.Chat.UnsentAnswer is not null)
+                unsent[running.Session.Id] = (running.Chat.DraftMessage, running.Chat.UnsentAnswer);
         }
         foreach (var session in _store.Sessions)
         {
@@ -973,8 +975,8 @@ internal sealed partial class SessionManager : IDisposable
         "HAICtor has just restarted for an update. Please ask your last question again, or restart the interrupted action.";
 
     /// <summary>
-    /// Démarrage de HAICtor : les sessions arrêtées sur une question par une mise à jour sont relancées, Claude y repose
-    /// sa question, et le texte non envoyé avant la fermeture revient dans sa session, sans être envoyé. À appeler
+    /// Démarrage de HAICtor : les sessions arrêtées sur une question par une mise à jour sont relancées, l'agent y
+    /// repose sa question, et le texte non envoyé avant la fermeture revient dans sa session, sans être envoyé. À appeler
     /// avant tout affichage de session : la zone centrale revient ensuite au texte d'attente.
     /// </summary>
     public void AskAgainAfterUpdate()
@@ -992,8 +994,8 @@ internal sealed partial class SessionManager : IDisposable
         }
         foreach (var session in unsent)
         {
-            if (Find(session) is { } active)
-                active.Chat.RestoreUnsent(session.UnsentDraft, session.UnsentAnswer);
+            if (FindRunning(session) is { } running)
+                running.Chat.RestoreUnsent(session.UnsentDraft, session.UnsentAnswer);
             else
                 _drafts[session.Id] = WithAnswer(session.UnsentDraft, session.UnsentAnswer);
             session.UnsentDraft = null;
@@ -1091,6 +1093,8 @@ internal sealed partial class SessionManager : IDisposable
     {
         if (Find(session) is { } active)
             RefreshState(active);
+        else if (FindVibe(session) is { } vibe)
+            RefreshVibeState(vibe);
     }
 
     /// <summary>Session sous les yeux de l'utilisateur (affichée, fenêtre active) ou qui reçoit un message : elle est vue.</summary>
@@ -1250,10 +1254,10 @@ internal sealed partial class SessionManager : IDisposable
     internal Func<string> DictationLanguage { get; init; } = () => "";
 
     /// <summary>
-    /// Mise en veille (minuterie, toutes les minutes) : Claude Code est arrêté dans les sessions inactives depuis
+    /// Mise en veille (minuterie, toutes les minutes) : l'agent est arrêté dans les sessions inactives depuis
     /// <see cref="SleepAfter"/> pour rendre leur mémoire. Avec un seuil (<see cref="SleepAboveMemory"/>), seulement
     /// tant que HAICtor et ses sessions le dépassent, les plus anciennement inactives d'abord. Leur historique reste
-    /// lisible et le premier message les reprend (--resume).
+    /// lisible et le premier message les reprend.
     /// </summary>
     internal void SleepIdleSessions()
     {
@@ -1264,35 +1268,42 @@ internal sealed partial class SessionManager : IDisposable
         if (used <= limit)
             return;
         var now = DateTimeOffset.Now;
-        foreach (var active in _active.Values.Where(active => CanSleep(active, now, delay)).OrderBy(active => active.IdleSince).ToList())
+        foreach (var running in Running.Where(running => CanSleep(running, now, delay)).OrderBy(running => running.IdleSince).ToList())
         {
             if (used <= limit)
                 break;
-            used -= active.MemoryBytes;
-            Log.Info($"Session \"{active.Session.Name}\" mise en veille après {delay.TotalMinutes:0} min d'inactivité");
-            var draft = active.Chat.DraftMessage;
-            End(active);
+            used -= running.MemoryBytes;
+            Log.Info($"Session \"{running.Session.Name}\" mise en veille après {delay.TotalMinutes:0} min d'inactivité");
+            var draft = running.Chat.DraftMessage;
+            Stop(running.Session);
             // Saisie non envoyée : elle revient dans le chat de l'historique, puis de la reprise.
             if (draft is not null)
-                _drafts[active.Session.Id] = draft;
+                _drafts[running.Session.Id] = draft;
         }
     }
 
     /// <summary>
     /// Session inactive (réponse finie, vue ou non, rien en cours ni en attente, aucun sous-agent ni travail de fond)
-    /// depuis au moins <paramref name="delay"/>, non affichée, sans commande dans son terminal, compactage ni
-    /// déplacement, et hors Remote Control si le réglage l'exclut. Une réponse non vue reste à lire (<see cref="End"/>).
+    /// depuis au moins <paramref name="delay"/>, non affichée, sans commande dans son terminal, compactage,
+    /// changement d'agent ni déplacement, et hors Remote Control (Claude) si le réglage l'exclut. Une réponse non vue
+    /// reste à lire (<see cref="MarkEnded"/>).
     /// </summary>
-    private bool CanSleep(ActiveSession active, DateTimeOffset now, TimeSpan delay) =>
-        active.IdleSince is { } since && now - since >= delay
-        && !(active.Session.RemoteControl && SleepSkipsRemoteControl())
-        && active.Session.State is SessionState.Idle or SessionState.Finished
-        && active.Activity.RunningSubagents == 0
-        && _shown != active.Session
-        && !active.Shell.IsRunning
-        && active.Controls.Compaction?.State != CompactionState.Running
-        && active.Session.PendingMoveFrom is null
-        && !Moves.IsMoving(active.Session);
+    private bool CanSleep(IRunningSession running, DateTimeOffset now, TimeSpan delay) =>
+        running.IdleSince is { } since && now - since >= delay
+        && running.Session.State is SessionState.Idle or SessionState.Finished
+        && _shown != running.Session
+        && !running.Shell.IsRunning
+        && running.Controls.SwitchDot is null
+        && running.Session.PendingMoveFrom is null
+        && !Moves.IsMoving(running.Session)
+        && running switch
+        {
+            ActiveSession active => !(active.Session.RemoteControl && SleepSkipsRemoteControl())
+                && active.Activity.RunningSubagents == 0
+                && active.Controls.Compaction?.State != CompactionState.Running,
+            VibeSession vibe => vibe.IsAtRest,
+            _ => false,
+        };
 
     /// <summary>Inactivité après laquelle la mémoire physique d'une session non affichée est vidée.</summary>
     internal static readonly TimeSpan TrimAfter = TimeSpan.FromMinutes(1);

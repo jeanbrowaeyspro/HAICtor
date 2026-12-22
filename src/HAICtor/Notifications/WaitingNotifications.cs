@@ -67,9 +67,9 @@ internal sealed class WaitingNotifications : IDisposable
     private bool IsInView(Guid sessionId) =>
         _window.IsActive && _window.WindowState != WindowState.Minimized && _sessions.ShownSession?.Session.Id == sessionId;
 
-    private void OnActivityChanged(object? sender, ActiveSession active)
+    private void OnActivityChanged(object? sender, IRunningSession running)
     {
-        Notifier.Update(active.Session.Id, _sidebar.PathOf(active.Session), active.Activity.State, active.Activity.WaitReason, _clock.GetUtcNow());
+        Notifier.Update(running.Session.Id, _sidebar.PathOf(running.Session), running.Session.State, running.WaitReason, _clock.GetUtcNow());
         Schedule();
     }
 

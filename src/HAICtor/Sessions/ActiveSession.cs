@@ -10,6 +10,7 @@ using HAICtor.Core.Diagnostics;
 using HAICtor.Core.Diff;
 using HAICtor.Core.Memory;
 using HAICtor.Core.Model;
+using HAICtor.Core.Notifications;
 using HAICtor.Core.Relay;
 using HAICtor.Core.Sessions;
 using HAICtor.Core.Transcripts;
@@ -252,8 +253,9 @@ internal sealed class ActiveSession : IRunningSession, ISessionConsole, IPermiss
     /// <summary>Suivi des fichiers écrits par HAICtor.Relay pour la session (hooks, barre d'état), arrêté avec elle.</summary>
     public RelayMonitor? Relay { get; private set; }
 
-    /// <summary>Session inactive sans interruption depuis cette heure (mise en veille) ; null tant qu'elle ne l'est pas.</summary>
     public DateTimeOffset? IdleSince { get; set; }
+
+    public WaitReason WaitReason => Activity.WaitReason;
 
     /// <summary>Activité de la session : hooks, barre d'état et fichier .jsonl lus jusqu'ici.</summary>
     public SessionActivity Activity { get; set; } = new();

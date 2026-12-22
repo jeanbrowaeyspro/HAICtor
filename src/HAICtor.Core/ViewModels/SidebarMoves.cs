@@ -119,10 +119,13 @@ internal sealed class SidebarMoves(SidebarViewModel sidebar, WorkspaceStore stor
 
     /// <summary>
     /// Projet et environnement d'arrivée d'une session. Sur un projet : l'environnement de même nom que l'actuel, sinon le
-    /// premier. Sur un groupe : ses sessions libres. Null si la cible n'en donne aucun ou si c'est l'environnement actuel.
+    /// premier. Sur un groupe : ses sessions libres. Null si la cible n'en donne aucun, si c'est l'environnement actuel, ou
+    /// si l'historique de la session n'est pas un .jsonl de Claude Code, seul à pouvoir suivre.
     /// </summary>
     public static (Project Project, EnvironmentProfile Environment)? SessionDestination(SessionNode session, TreeNode? target)
     {
+        if (session.Session.Provider != SessionProvider.Claude)
+            return null;
         var current = session.Environment;
         var destination = target switch
         {

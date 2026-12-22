@@ -8,6 +8,7 @@ using HAICtor.Core.Diagnostics;
 using HAICtor.Core.Diff;
 using HAICtor.Core.Memory;
 using HAICtor.Core.Model;
+using HAICtor.Core.Notifications;
 using HAICtor.Core.Providers.Acp;
 using HAICtor.Core.Providers.Vibe;
 using HAICtor.Core.Relay;
@@ -142,6 +143,16 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
     public SessionState State => Agent.Permissions.Count > 0 ? SessionState.WaitingForInput
         : Agent.IsRunning ? SessionState.Running
         : SessionState.Idle;
+
+    public DateTimeOffset? IdleSince { get; set; }
+
+    public WaitReason WaitReason => Agent.Permissions.Count > 0 ? WaitReason.Permission : WaitReason.Finished;
+
+    /// <summary>
+    /// Rien ne serait perdu à l'arrêt : session ouverte dans Vibe (sa reprise la retrouve), aucun tour, message ni
+    /// demande en attente, chat affiché et non l'interface texte.
+    /// </summary>
+    public bool IsAtRest => Agent.SessionId is not null && State == SessionState.Idle && !Chat.IsStarting && !_inTerminal;
 
     /// <summary>Un tour a commencé ou fini, une demande d'autorisation est arrivée ou partie (fil de l'interface).</summary>
     public event EventHandler? StateChanged;

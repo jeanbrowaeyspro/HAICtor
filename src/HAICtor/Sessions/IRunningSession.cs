@@ -3,6 +3,7 @@ using HAICtor.Core.Chat;
 using HAICtor.Core.Diff;
 using HAICtor.Core.Memory;
 using HAICtor.Core.Model;
+using HAICtor.Core.Notifications;
 using HAICtor.Core.Sessions;
 
 namespace HAICtor.Sessions;
@@ -28,6 +29,12 @@ internal interface IRunningSession : IDisposable
     Core.Preview.FilesViewModel Files { get; }
 
     CommandShell Shell { get; }
+
+    /// <summary>Session inactive sans interruption depuis cette heure (mise en veille) ; null tant qu'elle ne l'est pas.</summary>
+    DateTimeOffset? IdleSince { get; set; }
+
+    /// <summary>Ce que la session demande à l'utilisateur quand elle l'attend.</summary>
+    WaitReason WaitReason { get; }
 
     /// <summary>Mémoire vive de tous les processus de la session, terminal de commandes compris.</summary>
     long MemoryBytes { get; }
