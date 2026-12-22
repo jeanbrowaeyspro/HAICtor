@@ -156,6 +156,7 @@ public partial class FilesPanel : SessionPanel
             return ShowMessage(Localizer.Instance["The image could not be read."]);
         Picture.Source = bitmap;
         Picture.Tag = preview.Path;
+        ImageMenu.SetPath(Picture, preview.Path);
         return ImageView;
     }
 

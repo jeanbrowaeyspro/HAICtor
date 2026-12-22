@@ -85,7 +85,7 @@
                     <Button x:Name="RemoveButton" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="4,0,0,0"
                             Command="{Binding RemoveCommand}" ToolTip="{l:Tr 'Remove'}" Style="{StaticResource CloseGlyphButton}" />
                     <Image x:Name="Preview" Height="{DynamicResource AttachmentPreviewHeight}" MaxWidth="240" Stretch="Uniform"
-                           Cursor="Hand" MouseLeftButtonUp="OnAttachmentPreviewClick"
+                           Cursor="Hand" MouseLeftButtonUp="OnAttachmentPreviewClick" local:ImageMenu.Path="{Binding Path}"
                            Source="{Binding Path, Converter={x:Static local:ThumbnailConverter.Instance}}" />
                     <StackPanel x:Name="FileLabel" Orientation="Horizontal" VerticalAlignment="Center" Margin="2,0">
                         <TextBlock VerticalAlignment="Center" Margin="0,0,6,0" FontFamily="{StaticResource IconFont}"

@@ -142,6 +142,7 @@
 - Changement de thème : la page Markdown affichée n'est reprise dans le nouveau thème qu'à la relecture suivante (autre fichier, changement d'onglet).
 - Lien Markdown avec ancre (#section) vers un autre fichier : le fichier s'ouvre en haut.
 - Fenêtre du navigateur (WebView2) au-dessus des éléments WPF : masquée pendant la visionneuse d'images.
+- Clic droit "Copier" sur les images (fil, pièces jointes, résultats d'outils, visionneuse, onglet Fichiers) : copie en taille réelle. À valider par Jean à l'usage : ouverture du menu à la souris dans chacun de ces endroits, y compris sur une image prise dans une sélection de texte, puis collage dans un autre logiciel.
 
 ## Vue mémoire
 - Dossiers surveillés seulement s'ils existent à l'affichage ou à l'actualisation : un dossier `memory` créé ensuite n'est vu qu'à la relecture suivante (bouton Actualiser, ou changement d'un CLAUDE.md du projet).

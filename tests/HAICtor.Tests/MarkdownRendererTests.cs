@@ -145,6 +145,8 @@ public sealed class MarkdownRendererTests
             var inlines = ((Paragraph)viewer.Document.Blocks.FirstBlock).Inlines.ToList();
             var picture = (Image)((InlineUIContainer)inlines[0]).Child;
             Assert.Equal(image, picture.ToolTip);
+            Assert.Equal(image, ImageMenu.GetPath(picture));
+            Assert.NotNull(picture.ContextMenu);
             Assert.Equal(MarkdownRenderer.PictureMaxWidth, picture.ActualWidth, 0.01);
             // Fichier absent, autre type de fichier, adresse du web : le texte de remplacement.
             Assert.Equal(["absente", "notes", "web"],

@@ -43,6 +43,7 @@ public partial class ImageViewer : UserControl
     public ImageViewer()
     {
         InitializeComponent();
+        ImageMenu.Attach(Picture, Copy);
     }
 
     /// <summary>

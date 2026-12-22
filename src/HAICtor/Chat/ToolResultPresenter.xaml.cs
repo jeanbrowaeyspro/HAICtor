@@ -119,6 +119,9 @@ public partial class ToolResultPresenter : UserControl
                 HorizontalAlignment = HorizontalAlignment.Left,
             };
             picture.MouseLeftButtonUp += (_, _) => Open(picture, image);
+            // Copie en taille réelle, pas la vignette réduite.
+            ImageMenu.Attach(picture, () => ImageMenu.Copy(
+                BitmapFrame.Create(new MemoryStream(bytes), BitmapCreateOptions.None, BitmapCacheOption.OnLoad)));
             return picture;
         }
         catch (Exception exception) when (exception is FormatException or NotSupportedException or IOException)

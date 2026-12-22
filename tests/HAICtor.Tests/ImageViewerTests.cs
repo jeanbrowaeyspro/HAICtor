@@ -93,6 +93,21 @@ public sealed class ImageViewerTests
         });
     }
 
+    [Fact]
+    public void ImageMenu_CopiesOnClick()
+    {
+        UiThread.Run(() =>
+        {
+            var copies = 0;
+            var picture = new Image();
+            ImageMenu.Attach(picture, () => copies++);
+            var item = Assert.IsType<MenuItem>(Assert.Single(picture.ContextMenu!.Items));
+            item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Assert.Equal(1, copies);
+            Assert.NotNull(new ImageViewer().Picture.ContextMenu);
+        });
+    }
+
     private static string Png(TempDirectory temp, string name, int width, int height)
     {
         var path = Path.Combine(temp.Path, name);

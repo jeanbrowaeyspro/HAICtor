@@ -376,6 +376,7 @@ internal static class MarkdownRenderer
             e.Handled = true;
             ImageViewer.Request(picture, path);
         };
+        ImageMenu.SetPath(picture, path);
         return picture;
     }
 

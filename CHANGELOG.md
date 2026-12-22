@@ -4,6 +4,10 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 `## [X.Y.0]` (livraison). La publication (publier.cmd, script commun du skill publication-versions) vérifie la
 rubrique et en reprend le texte comme notes de la Release.
 
+## [2.9.9] - 2026-12-22
+
+- Images : clic droit puis "Copier" sur toute image affichée (réponses, pièces jointes, résultats d'outils, visionneuse, onglet Fichiers). L'image est copiée en taille réelle, même depuis une vignette.
+
 ## [2.9.8] - 2026-12-22
 
 - Dictée : le message d'écoute est lu aussi sous la saisie, en fin de ligne sous le trait du bas comme le fait Claude Code 2.1.355, plus seulement au-dessus du trait du haut.
