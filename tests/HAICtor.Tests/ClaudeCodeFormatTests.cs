@@ -96,6 +96,46 @@ public sealed class ClaudeCodeFormatTests
         Assert.Equal(0, withCode.FocusedOption);
     }
 
+    /// <summary>Écrans relevés sur Claude Code 2.1.355 : premier lancement dans l'ordre où il se déroule, /model et retour en arrière.</summary>
+    [Fact]
+    public void Terminal_screens_of_2_1_355_are_read()
+    {
+        static TerminalScreen Recent(string name) => Screen(Path.Combine("2.1.355", name));
+
+        // Écrans sans choix lisible : réponse attendue dans le terminal.
+        foreach (var name in new[] { "setup-theme.txt", "setup-login.txt", "setup-security.txt" })
+        {
+            var setup = Recent(name);
+            Assert.True(setup.Setup, name);
+            Assert.True(new SessionActivity { Screen = setup }.AsksInTerminal, name);
+        }
+
+        var key = Recent("menu-api-key.txt").Choices!;
+        Assert.Equal(["Yes", "No (recommended)"], key.OptionList);
+        Assert.Equal(1, key.Focused);
+
+        var trust = Recent("menu-trust.txt").Choices!;
+        Assert.Equal(["No, exit", "Yes, I trust this folder"], trust.OptionList);
+        Assert.Equal(0, trust.Focused);
+        Assert.StartsWith("Trust this folder?", trust.Text);
+
+        var server = Recent("menu-mcp-project.txt").Choices!;
+        Assert.Equal(3, server.OptionList.Count);
+        Assert.Equal((2, "Continue without using this MCP server"), (server.Focused, server.OptionList[2]));
+
+        var model = Recent("menu-model.txt").Choices!;
+        Assert.Equal((5, 0), (model.OptionList.Count, model.Focused));
+        Assert.StartsWith("Select model\n", model.Text);
+
+        var list = Recent("rewind-list.txt").Rewind!;
+        Assert.Equal((false, false, "(current)"), (list.Confirm, list.Empty, list.Focused));
+        Assert.True(Recent("rewind-empty.txt").Rewind!.Empty);
+
+        var confirmation = Recent("rewind-confirm.txt").Rewind!;
+        Assert.True(confirmation.Confirm);
+        Assert.Equal([ClaudeCodeFormat.Rewind.ConversationOption, "Summarize from here", "Summarize up to here", "Never mind"], confirmation.OptionList);
+    }
+
     [Fact]
     public void Command_outputs_are_read()
     {
