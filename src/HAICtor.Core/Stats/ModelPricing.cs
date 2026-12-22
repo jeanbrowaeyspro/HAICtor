@@ -78,10 +78,10 @@ public static partial class ModelPricing
     public static string DisplayName(string model) => BuiltIn(model)?.DisplayName ?? DerivedName(BaseId(model));
 
     /// <summary>
-    /// Nom de la version la plus haute d'une famille de Claude ("opus" donne "Opus 5.6") parmi <paramref name="models"/>,
+    /// Identifiant de la version la plus haute d'une famille de Claude ("opus" donne "claude-opus-5-6") parmi <paramref name="models"/>,
     /// ou parmi les modèles dont le tarif est connu s'il n'y en a aucune ; null si la famille est inconnue.
     /// </summary>
-    public static string? LatestClaudeName(string family, IEnumerable<string> models)
+    public static string? LatestClaude(string family, IEnumerable<string> models)
     {
         return Latest(models) ?? Latest(Prices.Select(p => p.Id).Concat(_online?.Keys ?? []));
 
@@ -90,7 +90,7 @@ public static partial class ModelPricing
             .Where(model => model.Match.Success && string.Equals(model.Match.Groups["family"].Value, family, StringComparison.OrdinalIgnoreCase))
             .Select(model => (model.Id, Version: model.Match.Groups["version"].Value.Split('-').Select(int.Parse).ToArray()))
             .OrderByDescending(model => model.Version[0]).ThenByDescending(model => model.Version.ElementAtOrDefault(1))
-            .Select(model => DisplayName(model.Id))
+            .Select(model => model.Id)
             .FirstOrDefault();
     }
 

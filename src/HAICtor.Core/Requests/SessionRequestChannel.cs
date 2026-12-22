@@ -302,7 +302,7 @@ public sealed class SessionRequestChannel
             return Refuse(Localizer.Instance["No folder in the request"]);
         if (!System.IO.Directory.Exists(folder))
             return Refuse(Localizer.Instance.Format("Folder not found on this computer: {0} (project on a disk of the virtual machine?)", folder == asked ? folder : $"{asked} -> {folder}"));
-        var knownModel = model.Length > 0 ? Known(ModelCatalog.Models, model) : null;
+        var knownModel = model.Length > 0 ? Known(ModelCatalog.Models, SessionCommands.CurrentModel(model)) : null;
         if (model.Length > 0 && knownModel is null)
             return Refuse(Localizer.Instance.Format("Unknown model: {0} (expected: {1})", model, List(ModelCatalog.Models)));
         // Sans modèle, l'effort se contrôle sur le modèle retenu pour la session, connu seulement de la cible.

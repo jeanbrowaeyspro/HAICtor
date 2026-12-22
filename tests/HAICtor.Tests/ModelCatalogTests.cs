@@ -21,6 +21,32 @@ public sealed class ModelCatalogTests : IDisposable
     {
         ModelCatalog.SetMistral([]);
         ModelCatalog.SetClaudeUsed([]);
+        ModelCatalog.SetDefault("");
+    }
+
+    /// <summary>Barre : modèle des nouvelles sessions marqué, prix, "Modèle par défaut" seulement s'il sert.</summary>
+    [Fact]
+    public void BarChoices_MarkTheDefault_AndShowPrices()
+    {
+        Assert.Contains(ModelCatalog.ChoicesFor("opus"), choice => choice.Value == "");
+
+        ModelCatalog.SetDefault("sonnet");
+        ModelCatalog.SetClaudeUsed(["claude-opus-5-6"]);
+        var choices = ModelCatalog.ChoicesFor("opus");
+
+        Assert.DoesNotContain(choices, choice => choice.Value == "");
+        Assert.Equal("sonnet", Assert.Single(choices, choice => choice.IsDefault).Value);
+        Assert.Equal("$4 / $20", choices.Single(choice => choice.Value == "opus").Price);
+        Assert.NotNull(choices.Single(choice => choice.Value == "mistral-large-4-0").Price);
+        Assert.Contains(ModelCatalog.ChoicesFor(""), choice => choice.Value == "");
+    }
+
+    /// <summary>"opus[1m]" enregistré par une version précédente : devient "opus".</summary>
+    [Fact]
+    public void RetiredOpus1M_BecomesOpus()
+    {
+        Assert.Equal("opus", new SessionOptions { Model = "opus[1m]" }.Model);
+        Assert.Equal("opus", System.Text.Json.JsonSerializer.Deserialize<SessionOptions>("""{"model":"opus[1m]"}""", JsonFile.Options)!.Model);
     }
 
     /// <summary>Version la plus haute utilisée sur le poste, sinon la plus haute au tarif connu ; un modèle plus ancien n'y change rien.</summary>
@@ -42,7 +68,7 @@ public sealed class ModelCatalogTests : IDisposable
 
         Assert.Equal(1, changes);
         var labels = ModelCatalog.Models.Where(model => model.Group == ModelCatalog.ClaudeGroup).Select(model => model.Label).ToList();
-        Assert.Equal(["Default model", "Fable 5.2", "Opus 9.10", "Opus 9.10 (1M)", "Sonnet 4.6", "Haiku 9"], labels);
+        Assert.Equal(["Default model", "Fable 5.2", "Opus 9.10", "Sonnet 4.6", "Haiku 9"], labels);
     }
 
     [Fact]
@@ -50,7 +76,7 @@ public sealed class ModelCatalogTests : IDisposable
     {
         var models = ModelCatalog.Models;
 
-        Assert.Equal(["", "fable", "opus", "opus[1m]", "sonnet", "haiku", "mistral-large-4-0", "zai-glm-5-3-flash"],
+        Assert.Equal(["", "fable", "opus", "sonnet", "haiku", "mistral-large-4-0", "zai-glm-5-3-flash"],
             models.Select(model => model.Value));
         Assert.Equal(["Claude", "Mistral"], models.Select(model => model.Group).Distinct());
         Assert.Equal(SessionProvider.Mistral, ModelCatalog.ProviderOf("mistral-large-4-0"));

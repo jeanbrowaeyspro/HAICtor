@@ -244,7 +244,7 @@ public sealed class MainWindowRenderTests
                 Assert.Equal(Visibility.Visible, bar.Root.Visibility);
                 Assert.True(UiThread.Luminance(bitmap, 450, 2) < 80, "le fond doit être sombre");
                 Assert.Equal(PermissionMode.AcceptEdits, bar.PermissionModeBox.SelectedValue);
-                Assert.Equal("opus[1m]", bar.ModelBox.SelectedValue);
+                Assert.Equal("opus", bar.ModelBox.SelectedValue);
                 Assert.Equal("high", bar.EffortBox.SelectedValue);
                 Assert.Equal(42, bar.ContextGauge.Value);
                 Assert.Equal("Contexte 42 %", bar.ContextLabel.Text);
@@ -261,6 +261,18 @@ public sealed class MainWindowRenderTests
                 UiThread.Render(bar, 900, 80);
                 Assert.Equal(Visibility.Visible, bar.LoginBanner.Visibility);
                 Assert.Equal("Se connecter", bar.LoginButton.Content);
+
+                // Ligne de la liste des modèles : pastille du modèle par défaut à gauche, prix aligné à droite.
+                var row = new ComboBoxItem
+                {
+                    Content = new SessionChoice<string>("sonnet", "Sonnet 5.6") { IsDefault = true, Price = "2 $ / 10 $" },
+                    ContentTemplate = bar.ModelBox.ItemTemplate, Style = bar.ModelBox.ItemContainerStyle,
+                };
+                UiThread.Render(row, 320, 36, png.Replace(".png", "-modele.png"));
+                var price = ChatViewRenderTests.Descendants<TextBlock>(row).Single(text => text.Text == "2 $ / 10 $");
+                Assert.True(price.TranslatePoint(new Point(price.ActualWidth, 0), row).X > 280, "prix à droite");
+                Assert.Contains(ChatViewRenderTests.Descendants<TextBlock>(row), text => text.Text == "Par défaut" && text.ActualWidth > 0);
+                Assert.DoesNotContain(ChatViewRenderTests.Descendants<TextBlock>(bar.ModelBox), text => text.Text.Contains('$') && text.ActualWidth > 0);
 
                 // Session arrêtée : même barre, Compacter et la bascule terminal grisés.
                 model.Current = SessionControls.Stopped(new SessionOptions { Model = "sonnet" });

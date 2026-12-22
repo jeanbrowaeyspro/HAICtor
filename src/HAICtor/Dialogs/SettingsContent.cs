@@ -90,7 +90,7 @@ public sealed partial class SettingsContent
         PermissionModeBox = ChoiceBox(SessionCommands.PermissionModes, options.PermissionMode);
         ModelBox = ChoiceBox(SessionCommands.Models, options.Model);
         EffortBox = ChoiceBox(SessionCommands.Efforts, options.Effort);
-        TurnSummaryModelBox = ChoiceBox(TurnSummarizer.ModelChoices, settings.TurnSummaryModel);
+        TurnSummaryModelBox = ChoiceBox(TurnSummarizer.ModelChoices, SessionCommands.CurrentModel(settings.TurnSummaryModel));
         WaitReminderBox = ShortBox(Math.Max(0, settings.NotifyAgainAfterMinutes).ToString(CultureInfo.InvariantCulture));
         SleepAfterBox = ShortBox(Math.Max(0, settings.SleepIdleSessionsAfterMinutes).ToString(CultureInfo.InvariantCulture));
         SleepAfterBox.Margin = new Thickness(8, 0, 4, 0);

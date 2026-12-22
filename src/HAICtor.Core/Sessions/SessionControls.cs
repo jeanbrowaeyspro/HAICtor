@@ -56,6 +56,7 @@ public sealed class SessionControls : ObservableObject
         _console = console;
         _permissionMode = _sentPermissionMode = options.PermissionMode;
         _model = options.Model;
+        _modelChoices = ModelCatalog.ChoicesFor(_model);
         _effort = options.Effort;
         _effortChoices = ModelCatalog.EffortsFor(_model);
         CompactCommand = new RelayCommand(Compact);
@@ -214,10 +215,10 @@ public sealed class SessionControls : ObservableObject
     /// <summary>Modèle de l'autre fournisseur choisi sur la session en cours : résumé puis bascule (SessionManager).</summary>
     public event EventHandler<string>? ProviderSwitchRequested;
 
-    /// <summary>Liste des modèles relue (liste Mistral arrivée ou changée), niveaux de réflexion du modèle en cours.</summary>
+    /// <summary>Liste des modèles relue (<see cref="ModelCatalog.Changed"/>), niveaux de réflexion du modèle en cours.</summary>
     public void RefreshModels()
     {
-        ModelChoices = ModelCatalog.Models;
+        ModelChoices = ModelCatalog.ChoicesFor(_model);
         EffortChoices = ModelCatalog.EffortsFor(_model);
     }
 
@@ -253,7 +254,7 @@ public sealed class SessionControls : ObservableObject
     }
 
     private IReadOnlyList<SessionChoice<PermissionMode>> _permissionModeChoices = SessionCommands.PermissionModes;
-    private IReadOnlyList<SessionChoice<string>> _modelChoices = ModelCatalog.Models;
+    private IReadOnlyList<SessionChoice<string>> _modelChoices;
     private IReadOnlyList<SessionChoice<string>> _effortChoices;
 
     /// <summary>

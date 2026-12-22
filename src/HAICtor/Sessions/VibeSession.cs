@@ -431,7 +431,7 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
         if (Agent.Options.FirstOrDefault(o => o.Id == VibeAgent.ModelConfigId) is { } model)
         {
             ModelCatalog.SetMistral(model.Choices);
-            Controls.ModelChoices = ModelCatalog.Models;
+            Controls.ModelChoices = ModelCatalog.ChoicesFor(Controls.Model);
         }
         // Bascule demandée : les niveaux affichés sont ceux du modèle choisi chez l'autre fournisseur.
         if (Controls.ModelBeforeSwitch is null && Agent.Options.FirstOrDefault(o => o.Id == VibeAgent.ThinkingConfigId) is { } thinking)

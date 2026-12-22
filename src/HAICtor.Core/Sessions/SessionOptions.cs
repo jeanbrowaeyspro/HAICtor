@@ -9,7 +9,7 @@ public sealed record SessionOptions
 {
     public PermissionMode PermissionMode { get; init; } = PermissionMode.Manual;
 
-    public string Model { get; init; } = "";
+    public string Model { get; init => field = SessionCommands.CurrentModel(value); } = "";
 
     public string Effort { get; init; } = "";
 }
@@ -18,7 +18,14 @@ public sealed record SessionOptions
 /// Entrée d'un sélecteur : valeur transmise à l'agent, libellé (clé de traduction) et groupe de la liste (fournisseur),
 /// null hors groupe.
 /// </summary>
-public sealed record SessionChoice<T>(T Value, string Label, string? Group = null);
+public sealed record SessionChoice<T>(T Value, string Label, string? Group = null)
+{
+    /// <summary>Choix des nouvelles sessions (réglage général), marqué dans la liste.</summary>
+    public bool IsDefault { get; init; }
+
+    /// <summary>Prix affiché au bout de la ligne, null s'il n'est pas connu.</summary>
+    public string? Price { get; init; }
+}
 
 /// <summary>Choix proposés par la barre de session et commandes tapées dans Claude Code pour les appliquer.</summary>
 public static class SessionCommands
@@ -42,10 +49,16 @@ public static class SessionCommands
         new("", "Default model"),
         new("fable", ModelCatalog.ClaudeName("fable")),
         new("opus", ModelCatalog.ClaudeName("opus")),
-        new("opus[1m]", $"{ModelCatalog.ClaudeName("opus")} (1M)"),
         new("sonnet", ModelCatalog.ClaudeName("sonnet")),
         new("haiku", ModelCatalog.ClaudeName("haiku")),
     ];
+
+    /// <summary>
+    /// Modèle à utiliser pour un réglage enregistré : "opus[1m]", retiré du menu de Claude Code depuis que la fenêtre de
+    /// 1M est celle d'Opus, devient "opus".
+    /// </summary>
+    public static string CurrentModel(string model) =>
+        string.Equals(model, "opus[1m]", StringComparison.OrdinalIgnoreCase) ? "opus" : model;
 
     /// <summary>Niveaux de --effort et /effort.</summary>
     public static IReadOnlyList<SessionChoice<string>> Efforts { get; } =

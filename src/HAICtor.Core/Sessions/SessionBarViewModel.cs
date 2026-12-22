@@ -22,7 +22,7 @@ public sealed class SessionBarViewModel : ObservableObject, IDisposable
         ModelCatalog.Changed += OnModelsChanged;
     }
 
-    /// <summary>Liste Mistral ou version d'un modèle Claude changée (fil de l'interface) : la barre affichée la reprend.</summary>
+    /// <summary>Liste des modèles changée (fil de l'interface) : la barre affichée la reprend.</summary>
     private void OnModelsChanged(object? sender, EventArgs e) => _current?.RefreshModels();
 
     public SessionControls? Current
@@ -100,7 +100,11 @@ public sealed class SessionBarViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(ActivityText));
     }
 
-    private void OnLanguageChanged(object? sender, PropertyChangedEventArgs e) => RefreshTexts();
+    private void OnLanguageChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        _current?.RefreshModels();
+        RefreshTexts();
+    }
 
     private void RefreshTexts()
     {

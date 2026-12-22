@@ -43,7 +43,7 @@ public sealed class StatisticsService : IDisposable
         _indexer = new StatsIndexer(Database, () => _directories);
         _indexer.Updated += (_, _) => _context.Post(OnCostsChanged);
         _prices = new ModelPriceUpdater(paths.ModelPricesFile, new ModelPriceClient(http));
-        _prices.Changed += (_, _) => _context.Post(OnCostsChanged);
+        _prices.Changed += (_, _) => _context.Post(OnPricesChanged);
         tracker.Changed += OnTrackerChanged;
         Estimates.Changed += OnEstimatesChanged;
         Localizer.Instance.PropertyChanged += OnLanguageChanged;
@@ -67,6 +67,7 @@ public sealed class StatisticsService : IDisposable
     {
         _directories = Directories();
         _prices.Start();
+        ModelCatalog.OnPricesChanged();
         RefreshModelNamesAsync().Forget();
         _indexer.Start();
     }
@@ -114,6 +115,12 @@ public sealed class StatisticsService : IDisposable
 
     /// <summary>Versions des modèles Claude affichées dans les listes, d'après les modèles qui ont répondu et les tarifs connus.</summary>
     private async Task RefreshModelNamesAsync() => ModelCatalog.SetClaudeUsed(await Task.Run(Database.UsedModels));
+
+    private void OnPricesChanged()
+    {
+        ModelCatalog.OnPricesChanged();
+        OnCostsChanged();
+    }
 
     private void OnCostsChanged()
     {

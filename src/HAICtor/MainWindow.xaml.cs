@@ -54,6 +54,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         var store = new WorkspaceStore(paths) { DefaultLaunchOptions = () => settings.NewSessionOptions };
         _store = store;
+        Core.Sessions.ModelCatalog.SetDefault(settings.NewSessionOptions.Model);
         if (store.RemoveSessionsWithoutTranscript(TranscriptLocator.ProjectsRoot) is > 0 and var lost)
             Log.Info($"{lost} session(s) retirée(s) : fichier .jsonl supprimé par Claude Code.");
         SidebarModel = new SidebarViewModel(store, settings, _dialogs, new WindowsRecycleBin());
@@ -577,6 +578,7 @@ public partial class MainWindow : Window
         }
         _settings.Save(_paths);
         ClaudeApp.Refresh();
+        Core.Sessions.ModelCatalog.SetDefault(_settings.NewSessionOptions.Model);
         Statistics.OnRateChanged();
         ClaudeCodeWatch.OnSettingChangedAsync().Forget();
         WakeWord.Restart();
@@ -700,6 +702,7 @@ public partial class MainWindow : Window
         _themeManager.Apply(_settings.Theme);
         Localizer.Instance.SetLanguage(_settings.Language);
         RefreshMenuChecks();
+        Core.Sessions.ModelCatalog.SetDefault(_settings.NewSessionOptions.Model);
         _settings.Save(_paths);
         WakeWord.Restart();
     }

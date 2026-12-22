@@ -23,20 +23,49 @@ public static class ModelCatalog
 
     private static IReadOnlyList<AcpChoice> _mistral = [];
 
-    private static IReadOnlyDictionary<string, string> _claudeNames = ClaudeNames([]);
+    /// <summary>Identifiant complet de chaque alias de Claude Code ("claude-opus-5-6" pour "opus").</summary>
+    private static IReadOnlyDictionary<string, string> _claudeIds = ClaudeIds([]);
 
-    /// <summary>Liste des modèles Mistral ou version d'un modèle Claude changée (fil quelconque).</summary>
+    private static string _default = "";
+
+    /// <summary>Liste des modèles Mistral, version d'un modèle Claude, prix ou modèle par défaut changé (fil quelconque).</summary>
     public static event EventHandler? Changed;
 
-    /// <summary>Liste de la barre : Claude puis Mistral, chaque modèle avec son groupe.</summary>
+    /// <summary>Tous les modèles : Claude puis Mistral, chaque modèle avec son groupe.</summary>
     public static IReadOnlyList<SessionChoice<string>> Models =>
     [
         .. SessionCommands.Models.Select(choice => choice with { Group = ClaudeGroup }),
         .. _mistral.Select(model => new SessionChoice<string>(model.Value, model.Name, MistralGroup)),
     ];
 
+    /// <summary>
+    /// Liste de la barre d'une session : chaque modèle avec son prix, celui des nouvelles sessions marqué. "Modèle par
+    /// défaut" (choix laissé à Claude Code) n'y est que s'il est celui de la session ou des nouvelles sessions.
+    /// </summary>
+    public static IReadOnlyList<SessionChoice<string>> ChoicesFor(string current) =>
+    [
+        .. Models.Where(choice => choice.Value.Length > 0 || current.Length == 0 || _default.Length == 0)
+            .Select(choice => choice with
+            {
+                IsDefault = choice.Value.Length > 0 && choice.Value == _default,
+                Price = ModelPricing.Find(_claudeIds.GetValueOrDefault(choice.Value, choice.Value)) is { } price ? TokenFormat.Price(price) : null,
+            }),
+    ];
+
+    /// <summary>Modèle des nouvelles sessions (réglage général), vide : celui de Claude Code.</summary>
+    public static void SetDefault(string model)
+    {
+        if (_default == model)
+            return;
+        _default = model;
+        Changed?.Invoke(null, EventArgs.Empty);
+    }
+
+    /// <summary>Tarifs relus : les prix de la liste sont à refaire.</summary>
+    public static void OnPricesChanged() => Changed?.Invoke(null, EventArgs.Empty);
+
     /// <summary>Nom d'un alias de Claude Code avec sa version : "Opus 5.6" pour "opus".</summary>
-    public static string ClaudeName(string alias) => _claudeNames[alias];
+    public static string ClaudeName(string alias) => ModelPricing.DisplayName(_claudeIds[alias]);
 
     /// <summary>
     /// Modèles qui ont répondu sur ce poste : la version la plus haute de chaque famille est celle que Claude Code donne à
@@ -44,15 +73,15 @@ public static class ModelCatalog
     /// </summary>
     public static void SetClaudeUsed(IReadOnlyList<string> models)
     {
-        var names = ClaudeNames(models);
-        if (ClaudeFamilies.All(family => names[family] == _claudeNames[family]))
+        var ids = ClaudeIds(models);
+        if (ClaudeFamilies.All(family => ids[family] == _claudeIds[family]))
             return;
-        _claudeNames = names;
+        _claudeIds = ids;
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
-    private static Dictionary<string, string> ClaudeNames(IReadOnlyList<string> models) =>
-        ClaudeFamilies.ToDictionary(family => family, family => ModelPricing.LatestClaudeName(family, models) ?? family);
+    private static Dictionary<string, string> ClaudeIds(IReadOnlyList<string> models) =>
+        ClaudeFamilies.ToDictionary(family => family, family => ModelPricing.LatestClaude(family, models) ?? family);
 
     /// <summary>Modèles fournis par Vibe ; une liste identique ne change rien.</summary>
     public static void SetMistral(IReadOnlyList<AcpChoice> models)

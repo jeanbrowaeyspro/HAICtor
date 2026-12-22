@@ -55,15 +55,15 @@ public sealed class SessionControlsTests
     {
         var (controls, console, saved) = Create(new SessionOptions { Effort = "high" });
 
-        controls.Model = "opus[1m]";
-        controls.Model = "opus[1m]";
+        controls.Model = "opus";
+        controls.Model = "opus";
         controls.Effort = "";
         controls.Model = "";
         controls.CompactCommand.Execute(null);
         await controls.Sending;
 
-        Assert.Equal([("/model opus[1m]", true), ("/effort auto", true), ("/model default", true), ("/compact", true)], console.Sent);
-        Assert.Equal(["/model opus[1m]", "/effort auto", "/model default"], console.Quiet);
+        Assert.Equal([("/model opus", true), ("/effort auto", true), ("/model default", true), ("/compact", true)], console.Sent);
+        Assert.Equal(["/model opus", "/effort auto", "/model default"], console.Quiet);
         Assert.Equal(new SessionOptions(), saved[^1]);
         Assert.Equal(3, saved.Count);
     }
