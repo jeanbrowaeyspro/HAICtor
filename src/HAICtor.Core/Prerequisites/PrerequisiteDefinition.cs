@@ -19,6 +19,15 @@ public sealed class PrerequisiteDefinition
     public List<string> Locations { get; set; } = [];
 
     /// <summary>
+    /// Autres programmes de l'outil : si l'un d'eux existe alors que le sien est introuvable, l'installation est
+    /// incomplète (ex. mise à jour interrompue) et non absente.
+    /// </summary>
+    public List<string> Traces { get; set; } = [];
+
+    /// <summary>Programme des sessions Mistral : elles sont arrêtées avant son installation ou sa mise à jour.</summary>
+    public bool UsedByMistralSessions { get; set; }
+
+    /// <summary>
     /// Adresse qui renvoie la dernière version, pour un outil installé hors winget (ex. Claude Code par le
     /// script d'Anthropic). Sans elle, la dernière version est celle du paquet winget.
     /// </summary>

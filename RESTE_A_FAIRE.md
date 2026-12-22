@@ -96,6 +96,7 @@
 - Git, Node.js et GitHub CLI s'installent pour la machine : la demande d'élévation de Windows (UAC) peut apparaître pendant l'installation.
 - Comparaison de versions : seuls les nombres présents dans les deux versions comptent (2.56.0 de `git --version` = 2.56.0.4 de winget).
 - Outil sans dernière version connue (ni winget ni adresse propre) : affiché "inconnue", état "Installé".
+- Mistral Vibe (2.9.7) : uv supprime une partie des lanceurs puis s'arrête si l'un d'eux tourne (cause supposée du `vibe.exe` disparu le 2026-12-21, non confirmée). HAICtor libère donc Vibe avant (`SessionManager.FreeVibeAsync`, `UpdateGate`). Une mise à jour lancée dans un terminal n'est pas protégée, l'état "Installation incomplète" la rattrape. À valider par Jean à l'usage : mise à jour de Vibe avec une session Mistral au repos ouverte, puis avec une session qui travaille (refus).
 
 ## Reprise des données de l'ancien nom HAIC (2.2.7, LegacyDataMigration)
 - Au démarrage, avant le journal : `%APPDATA%\HAIC` et `%LOCALAPPDATA%\HAIC` déplacés vers les dossiers HAICtor (fichier déjà présent côté HAICtor gardé, fichier verrouillé laissé pour le démarrage suivant), `haic-*.log` renommés `haictor-*.log`, `haic.vivant` supprimé, historique Claude Code des sessions libres des groupes (`projects\<chemin encodé>`) rattaché au nouveau dossier, dans le dossier de config de HAICtor et celui par défaut. Synchronisation : documents `haic/` du dépôt déplacés sous `haictor/`, base reportée.

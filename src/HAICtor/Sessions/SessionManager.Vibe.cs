@@ -119,6 +119,12 @@ internal sealed partial class SessionManager
             _dialogs.ShowError(Localizer.Instance["Start"], Localizer.Instance["Mistral Vibe is not installed."]);
             return;
         }
+        if (VibeGate.IsClosed)
+        {
+            ShowHistory(session);
+            _dialogs.ShowError(Localizer.Instance["Start"], Localizer.Instance["Mistral Vibe is being updated. Start the session again once the update is finished."]);
+            return;
+        }
         var info = _store.GetLaunchInfo(session);
         VibeSession vibe;
         try

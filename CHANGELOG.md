@@ -9,6 +9,8 @@ rubrique et en reprend le texte comme notes de la Release.
 - Sessions Mistral : notifications d'autorisation et de fin de tour, mise en veille des sessions inactives avec les mêmes réglages que les sessions Claude, reprise après une mise à jour (autorisation en attente redemandée, saisie non envoyée remise), réponse depuis le tableau de bord, "Marquer comme non lue". Remote Control et le déplacement vers un autre projet, propres à Claude, ne sont plus proposés.
 - Sessions Mistral : la saisie d'une session arrêtée n'est plus perdue quand elle est relancée par le menu.
 - Sessions Mistral : une session dont la création échoue ne laisse plus `vibe-acp` tourner, un message mal formé ou mal traité n'arrête plus la lecture des suivants, et une demande de l'agent reçoit toujours une réponse. Les tâches de fond arrêtées pendant une passe longue se terminent sans erreur.
+- Mise à jour de Mistral Vibe depuis les prérequis : les sessions Mistral au repos sont arrêtées avant (le message suivant les reprend) et aucune n'est lancée pendant. Si une session Mistral travaille ou si Vibe tourne hors de HAICtor, la mise à jour est refusée avec la raison, sans rien couper.
+- Prérequis : une installation de Mistral Vibe dont le lanceur `vibe.exe` a disparu (mise à jour interrompue) est affichée "Installation incomplète" au lieu de "Absent", cochée d'office et réparée par Installer.
 - Jauge 5 h : heure prévue d'atteinte de la limite affichée à côté de la remise à zéro ("Limite atteinte vers 16:40"), au rythme de la dernière demi-heure. Rien ne s'affiche si la limite ne serait pas atteinte avant la remise à zéro.
 
 ## [2.9.6] - 2026-12-21

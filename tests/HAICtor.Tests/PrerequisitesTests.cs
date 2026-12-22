@@ -85,7 +85,8 @@ public sealed class PrerequisitesTests
             shipped.Select(p => p.WingetId));
         var vibe = shipped.Single(p => p.Name == "Mistral Vibe");
         Assert.True(vibe.Optional);
-        Assert.Equal("uv tool install mistral-vibe", vibe.InstallCommand);
+        Assert.Equal("uv tool install --force mistral-vibe", vibe.InstallCommand);
+        Assert.True(vibe.UsedByMistralSessions);
         Assert.Equal("3.2.2", PrerequisiteDetector.LatestFrom("""{"info":{"classifiers":["Python :: 3.12"],"version":"3.2.2"}}""", vibe.LatestVersionJsonPath));
         Assert.All(shipped, p => Assert.False(string.IsNullOrWhiteSpace(p.RoleFr)));
         Assert.Equal("claude update", shipped[0].UpdateCommand);
@@ -246,6 +247,75 @@ public sealed class PrerequisitesTests
             .Where(r => r.Arguments.StartsWith("install") || r.Arguments.StartsWith("upgrade"))
             .Select(r => $"{Path.GetFileName(r.FileName)} {r.Arguments.Split(" --silent")[0]}");
         Assert.Equal(command is null ? [] : [command], actions);
+    }
+
+    /// <summary>
+    /// Mistral Vibe de la liste livrée, son lanceur supprimé par une mise à jour interrompue : installation incomplète,
+    /// cochée d'office et signalée, réparée une fois Vibe libéré ; rien n'est lancé s'il ne peut pas l'être.
+    /// </summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("utilisé")]
+    public async Task Vibe_IncompleteInstallation_RepairedOnceFreed(string? refusal)
+    {
+        string Expand(string path) => Environment.ExpandEnvironmentVariables(path);
+        var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            { Expand(@"%APPDATA%\uv\tools\mistral-vibe\Scripts\vibe.exe"), @"C:\Apps\uv.exe" };
+        var held = false;
+        var heldDuringInstall = false;
+        var runner = new FakeProcessRunner(r =>
+        {
+            if (Path.GetFileName(r.FileName) != "uv.exe")
+                return (0, "vibe 3.2.7\n");
+            heldDuringInstall = held;
+            files.Add(Expand(@"%USERPROFILE%\.local\bin\vibe.exe"));
+            return (0, "Installed 3 executables\n");
+        });
+        var vibe = PrerequisiteCatalog.Load(PrerequisiteCatalog.DefaultPath).Single(p => p.Name == "Mistral Vibe");
+        var model = new PrerequisitesViewModel([vibe], runner, new ExecutableLocator(() => @"C:\Apps", files.Contains),
+            (_, _) => Task.FromResult<string?>("""{"info":{"version":"3.2.7"}}"""),
+            () =>
+            {
+                held = refusal is null;
+                return Task.FromResult(new UpdateClearance(refusal, new Releaser(() => held = false)));
+            });
+
+        await model.DetectAsync();
+        var item = model.Items[0];
+        Assert.Equal((PrerequisiteState.Incomplete, "Incomplete installation", true, 1), (item.State, item.StateText, item.IsSelected, model.UpdateCount));
+
+        await model.InstallSelectedAsync();
+        Assert.Equal(refusal is null ? ["tool install --force mistral-vibe"] : [],
+            runner.Requests.Where(r => Path.GetFileName(r.FileName) == "uv.exe").Select(r => r.Arguments));
+        Assert.Equal((refusal is null, false, refusal is null), (heldDuringInstall, held, model.InstallSucceeded));
+        Assert.Equal(refusal is null ? PrerequisiteState.UpToDate : PrerequisiteState.Incomplete, item.State);
+        if (refusal is not null)
+            Assert.Contains(refusal, model.Output);
+    }
+
+    private sealed class Releaser(Action action) : IDisposable
+    {
+        public void Dispose() => action();
+    }
+
+    [Fact]
+    public async Task UpdateGate_UpdateAndUsesWaitForEachOther()
+    {
+        var gate = new UpdateGate();
+        var use = await gate.EnterAsync();
+        Assert.Null(await gate.CloseAsync(TimeSpan.Zero));
+        Assert.False(gate.IsClosed);
+
+        var closing = gate.CloseAsync(TimeSpan.FromSeconds(10));
+        var waiting = gate.EnterAsync();
+        Assert.Null(await gate.CloseAsync(TimeSpan.Zero));
+        Assert.False(closing.IsCompleted);
+        use.Dispose();
+        var update = await closing;
+        Assert.NotNull(update);
+        Assert.False(waiting.IsCompleted);
+        update.Dispose();
+        (await waiting.WaitAsync(TimeSpan.FromSeconds(10))).Dispose();
     }
 
     [Fact]

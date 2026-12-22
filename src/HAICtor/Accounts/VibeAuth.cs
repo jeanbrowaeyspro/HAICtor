@@ -55,6 +55,7 @@ internal sealed class VibeAuth : IMistralAuth
     {
         var tools = ExternalTools.Shared;
         var vibe = tools.Vibe ?? throw NotInstalled();
+        using var use = await VibeProcess.Gate.EnterAsync();
         var result = await tools.Runner.RunAsync(tools.Locator.Request(vibe, "logout", LogoutTimeout));
         if (!result.Succeeded)
             throw new InvalidOperationException(result.Output.Trim());

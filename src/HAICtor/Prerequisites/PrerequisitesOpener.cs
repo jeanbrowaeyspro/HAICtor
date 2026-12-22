@@ -12,8 +12,10 @@ namespace HAICtor.Prerequisites;
 /// Fenêtre des prérequis de la fenêtre principale : une seule à la fois, non modale, vérification au démarrage, et
 /// mises à jour trouvées signalées par l'entrée de menu <paramref name="updatesItem"/>.
 /// </summary>
+/// <param name="freeMistral">Libère Mistral Vibe avant son installation ou sa mise à jour.</param>
 /// <param name="notify">Notification Windows (titre, message) de la fin d'une installation dont la fenêtre est fermée.</param>
-internal sealed class PrerequisitesOpener(AppSettings settings, AppPaths paths, Window owner, UIElement updatesItem, Action<string, string> notify)
+internal sealed class PrerequisitesOpener(AppSettings settings, AppPaths paths, Window owner, UIElement updatesItem,
+    Func<Task<UpdateClearance>> freeMistral, Action<string, string> notify)
 {
     /// <summary>Fenêtre des prérequis ouverte, une seule à la fois.</summary>
     private HaictorDialog? _window;
@@ -43,7 +45,7 @@ internal sealed class PrerequisitesOpener(AppSettings settings, AppPaths paths, 
             model = running;
         else if (model is null)
         {
-            model = PrerequisitesViewModel.CreateDefault();
+            model = PrerequisitesViewModel.CreateDefault(freeMistral);
             detectOnOpen = true;
         }
         if (model != _model)
@@ -103,7 +105,7 @@ internal sealed class PrerequisitesOpener(AppSettings settings, AppPaths paths, 
         var firstLaunch = !settings.PrerequisitesOffered;
         if (!firstLaunch && !settings.CheckPrerequisiteUpdatesAtStartup)
             return;
-        model ??= PrerequisitesViewModel.CreateDefault();
+        model ??= PrerequisitesViewModel.CreateDefault(freeMistral);
         await model.DetectAsync(settings.CheckPrerequisiteUpdatesAtStartup);
         if (firstLaunch)
         {

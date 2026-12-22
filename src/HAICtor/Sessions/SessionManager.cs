@@ -1274,12 +1274,17 @@ internal sealed partial class SessionManager : IDisposable
                 break;
             used -= running.MemoryBytes;
             Log.Info($"Session \"{running.Session.Name}\" mise en veille après {delay.TotalMinutes:0} min d'inactivité");
-            var draft = running.Chat.DraftMessage;
-            Stop(running.Session);
-            // Saisie non envoyée : elle revient dans le chat de l'historique, puis de la reprise.
-            if (draft is not null)
-                _drafts[running.Session.Id] = draft;
+            StopKeepingDraft(running);
         }
+    }
+
+    /// <summary>Session non affichée arrêtée : sa saisie non envoyée revient dans le chat de l'historique, puis de la reprise.</summary>
+    private void StopKeepingDraft(IRunningSession running)
+    {
+        var draft = running.Chat.DraftMessage;
+        Stop(running.Session);
+        if (draft is not null)
+            _drafts[running.Session.Id] = draft;
     }
 
     /// <summary>
@@ -1292,14 +1297,21 @@ internal sealed partial class SessionManager : IDisposable
         running.IdleSince is { } since && now - since >= delay
         && running.Session.State is SessionState.Idle or SessionState.Finished
         && _shown != running.Session
-        && !running.Shell.IsRunning
+        && CanStop(running)
+        && !(running is ActiveSession && running.Session.RemoteControl && SleepSkipsRemoteControl());
+
+    /// <summary>
+    /// Rien ne serait perdu à l'arrêt de l'agent : aucun travail en cours ni en attente, aucune commande dans le
+    /// terminal, ni compactage, changement d'agent ou déplacement.
+    /// </summary>
+    private bool CanStop(IRunningSession running) =>
+        !running.Shell.IsRunning
         && running.Controls.SwitchDot is null
         && running.Session.PendingMoveFrom is null
         && !Moves.IsMoving(running.Session)
         && running switch
         {
-            ActiveSession active => !(active.Session.RemoteControl && SleepSkipsRemoteControl())
-                && active.Activity.RunningSubagents == 0
+            ActiveSession active => active.Activity.RunningSubagents == 0
                 && active.Controls.Compaction?.State != CompactionState.Running,
             VibeSession vibe => vibe.IsAtRest,
             _ => false,

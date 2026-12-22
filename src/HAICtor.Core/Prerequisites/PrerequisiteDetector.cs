@@ -1,7 +1,10 @@
 namespace HAICtor.Core.Prerequisites;
 
-/// <summary>Résultat de la détection locale : présent (version si elle a pu être lue, programme trouvé) ou absent.</summary>
-public sealed record DetectionResult(bool Present, string? Version = null, string? Executable = null)
+/// <summary>
+/// Résultat de la détection locale : présent (version si elle a pu être lue, programme trouvé), incomplet (programme
+/// introuvable, mais d'autres de l'outil sont là) ou absent.
+/// </summary>
+public sealed record DetectionResult(bool Present, string? Version = null, string? Executable = null, bool Incomplete = false)
 {
     public static DetectionResult Absent { get; } = new(false);
 }
@@ -65,7 +68,9 @@ public sealed class PrerequisiteDetector(
             if (result.Succeeded)
                 return new DetectionResult(true, VersionText.Parse(result.Output), file);
         }
-        return DetectionResult.Absent;
+        return candidates.Count == 0 && definition.Traces.Any(trace => locator.Find(trace) is not null)
+            ? new DetectionResult(false, Incomplete: true)
+            : DetectionResult.Absent;
     }
 
     /// <summary>

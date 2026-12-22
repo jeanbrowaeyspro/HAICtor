@@ -73,9 +73,14 @@
       "locations": [
         "%USERPROFILE%\\.local\\bin\\vibe.exe"
       ],
+      "traces": [
+        "%USERPROFILE%\\.local\\bin\\vibe-acp.exe",
+        "%APPDATA%\\uv\\tools\\mistral-vibe\\Scripts\\vibe.exe"
+      ],
+      "used_by_mistral_sessions": true,
       "latest_version_url": "https://pypi.org/pypi/mistral-vibe/json",
       "latest_version_json_path": "info.version",
-      "install_command": "uv tool install mistral-vibe",
+      "install_command": "uv tool install --force mistral-vibe",
       "update_command": "uv tool upgrade mistral-vibe",
       "role_en": "Mistral AI agent, optional (Mistral models)",
       "role_fr": "Agent IA de Mistral, facultatif (modèles Mistral)"

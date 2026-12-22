@@ -104,6 +104,14 @@ public static class FrenchCatalog
         ["Context {0}%"] = "Contexte {0} %",
         ["The agent could not be started: {0}"] = "Impossible de lancer l'agent : {0}",
         ["Mistral Vibe could not be started: {0}"] = "Impossible de lancer Mistral Vibe : {0}",
+        ["Mistral Vibe is being updated. Start the session again once the update is finished."] =
+            "Mistral Vibe est en cours de mise à jour. Relancez la session une fois la mise à jour terminée.",
+        ["Mistral Vibe is still answering HAICtor (account, models or plan). Try again in a moment."] =
+            "Mistral Vibe répond encore à HAICtor (compte, modèles ou forfait). Réessayez dans un instant.",
+        ["the session \"{0}\" is using Mistral Vibe. Wait until it has finished or stop it, then try again."] =
+            "la session \"{0}\" utilise Mistral Vibe. Attendez qu'elle ait fini ou arrêtez-la, puis réessayez.",
+        ["Mistral Vibe is running outside HAICtor. Close it, then try again."] =
+            "Mistral Vibe tourne hors de HAICtor. Fermez-le, puis réessayez.",
         ["Mistral Vibe is not installed."] = "Mistral Vibe n'est pas installé.",
         ["Mistral Vibe is not connected to your Mistral account."] = "Mistral Vibe n'est pas connecté à votre compte Mistral.",
         ["Vibe plan"] = "Forfait Vibe",
@@ -273,6 +281,7 @@ public static class FrenchCatalog
         ["Check for prerequisite updates at startup"] = "Vérifier les mises à jour des prérequis au démarrage",
         ["Checking..."] = "Vérification...",
         ["Missing"] = "Absent",
+        ["Incomplete installation"] = "Installation incomplète",
         ["Installed"] = "Installé",
         ["Up to date"] = "À jour",
         ["Update outside HAICtor"] = "À mettre à jour hors HAICtor",

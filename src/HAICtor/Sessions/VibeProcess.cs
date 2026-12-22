@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using HAICtor.Core.Diagnostics;
+using HAICtor.Core.Prerequisites;
 using HAICtor.Core.Providers.Acp;
 using HAICtor.Dialogs;
 using HAICtor.Terminal.Processes;
@@ -46,6 +47,9 @@ internal sealed class VibeProcess : IDisposable
         }
     }
 
+    /// <summary>Accès à Vibe, fermé pendant son installation ou sa mise à jour.</summary>
+    public static UpdateGate Gate { get; } = new();
+
     public AcpClient Client { get; }
 
     /// <summary>vibe-acp s'est arrêté ou sa sortie est fermée (fil quelconque, peut arriver deux fois).</summary>
@@ -58,10 +62,11 @@ internal sealed class VibeProcess : IDisposable
 
     /// <summary>
     /// vibe-acp lancé le temps de <paramref name="action"/> (client initialisé), dans le dossier de données de HAICtor,
-    /// puis arrêté.
+    /// puis arrêté. Attend la fin d'une mise à jour de Vibe.
     /// </summary>
     public static async Task<T> RunAsync<T>(string vibeAcp, string workingDirectory, string label, Func<AcpClient, Task<T>> action)
     {
+        using var use = await Gate.EnterAsync();
         Directory.CreateDirectory(workingDirectory);
         using var vibe = new VibeProcess(vibeAcp, workingDirectory, new Dictionary<string, string>(), label);
         await vibe.Client.InitializeAsync("HAICtor", AboutContent.Version);

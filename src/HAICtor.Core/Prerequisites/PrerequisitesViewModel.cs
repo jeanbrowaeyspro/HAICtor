@@ -11,6 +11,9 @@ public enum PrerequisiteState
     Checking,
     Missing,
 
+    /// <summary>Programme introuvable alors que d'autres de l'outil sont là : à réinstaller.</summary>
+    Incomplete,
+
     /// <summary>Présent, dernière version inconnue.</summary>
     Installed,
     UpToDate,
@@ -51,6 +54,7 @@ public sealed class PrerequisiteItem(PrerequisiteDefinition definition) : Observ
     public string StateText => Localizer.Instance[State switch
     {
         PrerequisiteState.Missing => "Missing",
+        PrerequisiteState.Incomplete => "Incomplete installation",
         PrerequisiteState.Installed => "Installed",
         PrerequisiteState.UpToDate => "Up to date",
         PrerequisiteState.UpdateAvailable when UpdateMethod == UpdateMethod.None => "Update outside HAICtor",
@@ -114,8 +118,8 @@ public sealed class PrerequisiteItem(PrerequisiteDefinition definition) : Observ
         }
     }
 
-    /// <summary>Case active : absent (installation) ou mise à jour possible par winget ou par la commande de l'outil.</summary>
-    public bool CanSelect => State == PrerequisiteState.Missing
+    /// <summary>Case active : absent ou incomplet (installation), ou mise à jour possible par winget ou par la commande de l'outil.</summary>
+    public bool CanSelect => State is PrerequisiteState.Missing or PrerequisiteState.Incomplete
                              || (State == PrerequisiteState.UpdateAvailable && UpdateMethod != UpdateMethod.None);
 
     public bool IsSelected
@@ -137,6 +141,7 @@ public sealed class PrerequisitesViewModel : ObservableObject
     private readonly IProcessRunner _runner;
     private readonly ExecutableLocator _locator;
     private readonly PrerequisiteDetector _detector;
+    private readonly Func<Task<UpdateClearance>>? _freeMistral;
     private readonly SynchronizationContext? _context = SynchronizationContext.Current;
     private readonly StringBuilder _output = new();
     private bool _isBusy;
@@ -146,12 +151,15 @@ public sealed class PrerequisitesViewModel : ObservableObject
     private int _installTotal;
     private double? _currentFraction;
 
+    /// <param name="freeMistral">Libère Mistral Vibe (sessions arrêtées) avant son installation ou sa mise à jour, ou la refuse.</param>
     public PrerequisitesViewModel(
         IReadOnlyList<PrerequisiteDefinition> definitions,
         IProcessRunner runner,
         ExecutableLocator locator,
-        Func<string, CancellationToken, Task<string?>>? fetchText = null)
+        Func<string, CancellationToken, Task<string?>>? fetchText = null,
+        Func<Task<UpdateClearance>>? freeMistral = null)
     {
+        _freeMistral = freeMistral;
         _runner = runner;
         _locator = locator;
         _detector = new PrerequisiteDetector(runner, locator, fetchText);
@@ -159,8 +167,9 @@ public sealed class PrerequisitesViewModel : ObservableObject
     }
 
     /// <summary>Modèle de l'application : liste livrée (Ressources\prerequisites.json), vrais processus, PATH du registre.</summary>
-    public static PrerequisitesViewModel CreateDefault() =>
-        new(PrerequisiteCatalog.Load(PrerequisiteCatalog.DefaultPath), ExternalTools.Shared.Runner, ExternalTools.Shared.Locator);
+    public static PrerequisitesViewModel CreateDefault(Func<Task<UpdateClearance>>? freeMistral = null) =>
+        new(PrerequisiteCatalog.Load(PrerequisiteCatalog.DefaultPath), ExternalTools.Shared.Runner, ExternalTools.Shared.Locator,
+            freeMistral: freeMistral);
 
     public ObservableCollection<PrerequisiteItem> Items { get; }
 
@@ -168,7 +177,8 @@ public sealed class PrerequisitesViewModel : ObservableObject
 
     public bool HasMissing => Items.Any(i => i.State == PrerequisiteState.Missing && !i.Definition.Optional);
 
-    public int UpdateCount => Items.Count(i => i.State == PrerequisiteState.UpdateAvailable);
+    /// <summary>Outils à mettre à jour ou à réparer.</summary>
+    public int UpdateCount => Items.Count(i => i.State is PrerequisiteState.UpdateAvailable or PrerequisiteState.Incomplete);
 
     public bool IsBusy
     {
@@ -260,7 +270,9 @@ public sealed class PrerequisitesViewModel : ObservableObject
         item.InstalledVersion = local.Version;
         item.Executable = local.Executable;
         item.UpdateMethod = UpdateMethod.None;
-        item.State = local.Present ? PrerequisiteState.Installed : PrerequisiteState.Missing;
+        item.State = local.Present ? PrerequisiteState.Installed
+            : local.Incomplete ? PrerequisiteState.Incomplete
+            : PrerequisiteState.Missing;
         Preselect(item);
         if (!checkLatest)
             return;
@@ -328,7 +340,7 @@ public sealed class PrerequisitesViewModel : ObservableObject
         OnPropertyChanged(nameof(WindowTitle));
     }
 
-    /// <summary>Commande d'installation (absent) ou de mise à jour (winget ou commande de l'outil). Null si impossible.</summary>
+    /// <summary>Commande d'installation (absent ou incomplet) ou de mise à jour (winget ou commande de l'outil). Null si impossible.</summary>
     internal ProcessRequest? Request(PrerequisiteItem item, string? winget)
     {
         var id = item.Definition.WingetId;
@@ -350,13 +362,22 @@ public sealed class PrerequisitesViewModel : ObservableObject
             ? _locator.Request(file, arguments, WingetCommand.InstallTimeout)
             : null;
 
-    /// <summary>Lance l'installation ou la mise à jour d'un élément ; vrai si elle a réussi.</summary>
+    /// <summary>
+    /// Lance l'installation ou la mise à jour d'un élément, une fois son programme libéré ; vrai si elle a réussi.
+    /// </summary>
     private async Task<bool> RunAsync(PrerequisiteItem item, ProcessRequest request)
     {
         var update = item.State == PrerequisiteState.UpdateAvailable;
         item.State = PrerequisiteState.Installing;
         ProgressText = Localizer.Instance.Format(update ? "Updating {0}..." : "Installing {0}...", item.Name);
         AppendLine(ProgressText);
+        using var clearance = item.Definition.UsedByMistralSessions && _freeMistral is not null ? await _freeMistral() : null;
+        if (clearance?.Refusal is { } refusal)
+        {
+            AppendLine($"{item.Name}: {refusal}");
+            AppendLine("");
+            return false;
+        }
         var index = _installDone;
         var result = await _runner.RunAsync(request, line => OnOutputLine(line, index));
         AppendLine(result.ExitCode switch

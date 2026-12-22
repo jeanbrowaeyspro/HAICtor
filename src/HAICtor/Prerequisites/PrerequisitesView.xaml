@@ -64,6 +64,9 @@
                                                 <DataTrigger Binding="{Binding State}" Value="Missing">
                                                     <Setter Property="Foreground" Value="{DynamicResource HaictorStateWaitingBrush}" />
                                                 </DataTrigger>
+                                                <DataTrigger Binding="{Binding State}" Value="Incomplete">
+                                                    <Setter Property="Foreground" Value="{DynamicResource HaictorStateWaitingBrush}" />
+                                                </DataTrigger>
                                                 <DataTrigger Binding="{Binding State}" Value="UpdateAvailable">
                                                     <Setter Property="Foreground" Value="{DynamicResource HaictorStateRunningBrush}" />
                                                 </DataTrigger>

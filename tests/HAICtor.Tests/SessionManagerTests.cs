@@ -42,7 +42,7 @@ public sealed partial class SessionManagerTests
         public Fixture(Func<SessionLaunchInfo, TerminalLaunchSpec> createSpec, FakeBackgroundClaude? claude = null,
             ExternalSessionDetector? external = null, AutoCompactSettings? autoCompact = null, TranscriptMover? mover = null,
             TimeSpan? sleepAfter = null, Func<bool>? sleepSkipsRemoteControl = null, Func<long?>? sleepAboveMemory = null,
-            Func<long>? usedMemory = null, Func<string?>? vibeAcp = null)
+            Func<long>? usedMemory = null, Func<string?>? vibeAcp = null, Func<IReadOnlyList<int>>? vibeProcessIds = null)
         {
             Store = new WorkspaceStore(new AppPaths(_temp.Path));
             Project = Store.AddProject(null, "Scierie", _temp.Path);
@@ -71,6 +71,8 @@ public sealed partial class SessionManagerTests
                 SleepAboveMemory = sleepAboveMemory ?? (() => null),
                 UsedMemory = usedMemory ?? (() => 0),
                 VibeAcp = vibeAcp ?? (() => null),
+                VibeGate = new Core.Prerequisites.UpdateGate(),
+                VibeProcessIds = vibeProcessIds ?? (() => []),
             };
         }
 

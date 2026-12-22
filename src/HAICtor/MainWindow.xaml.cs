@@ -118,7 +118,8 @@ public partial class MainWindow : Window
             new PiperSpeech(SpeechFiles, () => SpeechFiles.VoiceFor(settings.AnnounceVoice), () => settings.AnnounceVolume, Dispatcher));
         SessionRequests = new SessionRequestService(paths, settings, store, SidebarModel, Sessions, Dispatcher, AboutContent.Version,
             (id, message) => Notifications.ShowMessage("HAICtor", message, id), () => this.BringToFront());
-        Prerequisites = new PrerequisitesOpener(settings, paths, this, PrerequisiteUpdatesItem, (title, message) => Notifications.ShowMessage(title, message));
+        Prerequisites = new PrerequisitesOpener(settings, paths, this, PrerequisiteUpdatesItem, Sessions.FreeVibeAsync,
+            (title, message) => Notifications.ShowMessage(title, message));
         Reminders = new ReminderScheduler(new ReminderStore(paths.RemindersFile));
         ReminderBanner.Scheduler = Reminders;
         ClaudeCodeWatch = CreateClaudeCodeWatch();
