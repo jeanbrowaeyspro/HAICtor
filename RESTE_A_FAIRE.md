@@ -272,7 +272,7 @@
 - Curseur non clignotant.
 
 ## Statistiques d'utilisation
-- Table des tarifs (`ModelPricing`) à tenir à jour à chaque nouveau modèle.
+- Tarifs lus chaque jour dans la liste de LiteLLM (depuis 2.9.7). La table de `ModelPricing` ne sert plus que de secours, à compléter de temps en temps.
 
 ## Journal (%LOCALAPPDATA%\HAICtor\logs)
 - Tâches lancées sans attente : passées par `Forget()` (`src\HAICtor.Core\Diagnostics\TaskLogging.cs`), qui note leur échec dès qu'il se produit ("Tâche de fond en échec", au nom de l'appelant). Une annulation n'est pas notée.

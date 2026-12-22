@@ -49,6 +49,9 @@ public sealed class AppPaths
     /// <summary>Base des statistiques d'utilisation (tokens par réponse, relevés des jauges), propre au poste.</summary>
     public string StatsDatabaseFile => Path.Combine(LocalDataDirectory, "stats.db");
 
+    /// <summary>Derniers tarifs des modèles lus en ligne (<see cref="Stats.ModelPriceUpdater"/>).</summary>
+    public string ModelPricesFile => Path.Combine(LocalDataDirectory, "model-prices.json");
+
     /// <summary>Demandes de session d'autres logiciels et réponses de HAICtor, signe de vie compris.</summary>
     public string SessionRequestsDirectory => Path.Combine(LocalDataDirectory, "Echanges", "Sessions");
 

@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace HAICtor.Core.Stats;
 
 /// <summary>Tarif de l'API d'un modèle, en dollars par million de tokens.</summary>
@@ -18,22 +20,25 @@ public sealed record ModelPrice(string DisplayName, double Input, double Output,
 }
 
 /// <summary>
-/// Tarifs de l'API par modèle, inscrits dans HAICtor et mis à jour avec ses versions. Un identifiant est rapproché du
-/// préfixe connu le plus long (suffixe de date ou "[1m]" ignorés). Modèle inconnu : pas de tarif, tokens comptés quand même.
+/// Tarifs de l'API par modèle : ceux lus en ligne chaque jour (<see cref="ModelPriceUpdater"/>), sinon ceux inscrits dans
+/// HAICtor (hors ligne, modèle absent de la liste). Suffixe de date et "[1m]" d'un identifiant ignorés. Modèle inconnu des
+/// deux : pas de tarif, tokens comptés quand même.
 /// </summary>
-public static class ModelPricing
+public static partial class ModelPricing
 {
-    private static readonly (string Prefix, ModelPrice Price)[] Prices =
+    private static readonly (string Id, ModelPrice Price)[] Prices =
     [
         ("claude-fable-5-2", new("Fable 5.2", 8, 40, 0.20)),
-        ("claude-mythos-5-2", new("Mythos 5.2", 8, 40, 0.80)),
-        ("claude-fable-5-1", new("Fable 5.1", 10, 50, 1)),
+        ("claude-mythos-5-2", new("Mythos 5.2", 8, 40, 0.20)),
+        ("claude-fable-5-1", new("Fable 5.1", 10, 50, 0.25)),
         ("claude-fable-5", new("Fable 5", 10, 50, 1)),
+        ("claude-opus-5-6", new("Opus 5.6", 4, 20, 0.20)),
         ("claude-opus-5-5", new("Opus 5.5", 4, 20, 0.20)),
         ("claude-opus-5", new("Opus 5", 5, 25, 0.50)),
         ("claude-opus-4-8", new("Opus 4.8", 5, 25, 0.50)),
         ("claude-opus-4-7", new("Opus 4.7", 5, 25, 0.50)),
         ("claude-opus-4-6", new("Opus 4.6", 5, 25, 0.50)),
+        ("claude-sonnet-5-6", new("Sonnet 5.6", 2, 10, 0.10)),
         ("claude-sonnet-5-5", new("Sonnet 5.5", 2, 10, 0.10)),
         ("claude-sonnet-5", new("Sonnet 5", 2, 10, 0.20)),
         ("claude-sonnet-4-6", new("Sonnet 4.6", 3, 15, 0.30)),
@@ -48,40 +53,47 @@ public static class ModelPricing
         .. Same(new("DeepSeek V4.1 Flash", 0.30, 1.20, 0.007), "deepseek-v4-1-flash-1017", "deepseek-v4-1-flash"),
     ];
 
+    private static volatile IReadOnlyDictionary<string, ModelPrice>? _online;
+
+    /// <summary>Applique les tarifs lus en ligne, prioritaires sur ceux de HAICtor ; null : tarifs de HAICtor seuls.</summary>
+    public static void UseOnline(IReadOnlyDictionary<string, ModelPrice>? prices) =>
+        _online = prices is null ? null : new Dictionary<string, ModelPrice>(prices, StringComparer.OrdinalIgnoreCase);
+
     private static IEnumerable<(string, ModelPrice)> Same(ModelPrice price, params string[] ids) => ids.Select(id => (id, price));
 
     /// <summary>Tarif du modèle, null s'il est inconnu.</summary>
     public static ModelPrice? Find(string? model) =>
-        string.IsNullOrEmpty(model) ? null : Prices.FirstOrDefault(p => Matches(model, p.Prefix)).Price;
+        string.IsNullOrEmpty(model) ? null : _online?.GetValueOrDefault(BaseId(model)) ?? BuiltIn(model);
+
+    /// <summary>Tarif inscrit dans HAICtor, null si le modèle n'y est pas.</summary>
+    private static ModelPrice? BuiltIn(string model) =>
+        Prices.FirstOrDefault(p => string.Equals(p.Id, BaseId(model), StringComparison.OrdinalIgnoreCase)).Price;
 
     /// <summary>
-    /// Nom court du modèle ("Opus 5.5"), dérivé de l'identifiant s'il est inconnu ("mistral-5-flash" donne
-    /// "Mistral 5 Flash") : les variantes d'un même modèle (suffixe de date, "[1m]", alias) partagent le même nom.
+    /// Nom court du modèle ("Opus 5.5"), dérivé de l'identifiant s'il n'est pas inscrit dans HAICtor ("claude-opus-6-1"
+    /// donne "Opus 6.1", "mistral-5-flash" donne "Mistral 5 Flash") : les variantes d'un même modèle (suffixe de date, "[1m]", alias) partagent le même nom.
     /// </summary>
-    public static string DisplayName(string model) => Find(model)?.DisplayName ?? DerivedName(model);
+    public static string DisplayName(string model) => BuiltIn(model)?.DisplayName ?? DerivedName(BaseId(model));
 
-    /// <summary>Nom dérivé d'un identifiant inconnu : "[1m]" et suffixe de date ignorés, mots capitalisés.</summary>
-    private static string DerivedName(string model)
-    {
-        var name = model;
-        var bracket = name.IndexOf('[');
-        if (bracket >= 0)
-            name = name[..bracket];
-        if (name.Length >= 9 && name[^9] == '-' && name[^8..].All(char.IsDigit))
-            name = name[..^9];
-        return string.Join(' ', name.Split('-', StringSplitOptions.RemoveEmptyEntries)
-            .Select(word => char.ToUpperInvariant(word[0]) + word[1..]));
-    }
+    /// <summary>Nom dérivé d'un identifiant : famille et version d'un modèle de Claude, sinon mots capitalisés.</summary>
+    private static string DerivedName(string id) =>
+        ClaudeId().Match(id) is { Success: true } claude
+            ? $"{Capitalized(claude.Groups["family"].Value)} {claude.Groups["version"].Value.Replace('-', '.')}"
+            : string.Join(' ', id.Split('-', StringSplitOptions.RemoveEmptyEntries).Select(Capitalized));
+
+    private static string Capitalized(string word) => char.ToUpperInvariant(word[0]) + word[1..];
+
+    [GeneratedRegex(@"^claude-(?<family>[a-z]+)-(?<version>\d+(-\d+)?)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ClaudeId();
 
     /// <summary>Coût en dollars, null si le modèle est inconnu.</summary>
     public static double? Cost(string model, TokenCounts tokens, bool fast = false) => Find(model)?.Cost(tokens, fast);
 
-    /// <summary>Identifiant égal au préfixe, ou suivi seulement d'un "[1m]" ou d'une date.</summary>
-    private static bool Matches(string model, string prefix) =>
-        model.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
-        && (model.Length == prefix.Length || model[prefix.Length] == '[' || IsDateSuffix(model, prefix.Length));
-
-    /// <summary>Suffixe "-AAAAMMJJ" juste après le préfixe (claude-haiku-4-5-20251001).</summary>
-    private static bool IsDateSuffix(string model, int index) =>
-        model.Length >= index + 9 && model[index] == '-' && model.Substring(index + 1, 8).All(char.IsDigit);
+    /// <summary>Identifiant sans "[1m]" ni suffixe de date "-AAAAMMJJ" (claude-haiku-4-5-20251001).</summary>
+    private static string BaseId(string model)
+    {
+        var bracket = model.IndexOf('[');
+        var id = bracket >= 0 ? model[..bracket] : model;
+        return id.Length > 9 && id[^9] == '-' && id[^8..].All(char.IsDigit) ? id[..^9] : id;
+    }
 }

@@ -1,3 +1,4 @@
+using System.Net.Http;
 using HAICtor.Core.Usage;
 using HAICtor.Core.Activity;
 using HAICtor.Core.Stats;
@@ -6,27 +7,51 @@ using Microsoft.Data.Sqlite;
 
 namespace HAICtor.Tests;
 
-public class ModelPricingTests
+public sealed class ModelPricingTests : IDisposable
 {
+    private readonly TempDirectory _temp = new();
+
+    /// <summary>Tarifs en ligne retirés : ils valent pour toute l'application.</summary>
+    public void Dispose()
+    {
+        ModelPricing.UseOnline(null);
+        _temp.Dispose();
+    }
+
+    /// <summary>Extrait de la liste de LiteLLM : prix par token, autres fournisseurs, modèle sans prix.</summary>
+    private const string OnlineList = """
+        {"sample_spec":{"input_cost_per_token":0,"output_cost_per_token":0,"mode":"chat"},
+         "claude-opus-6-1":{"input_cost_per_token":3e-06,"output_cost_per_token":1.5e-05,"cache_read_input_token_cost":1.5e-07,"litellm_provider":"anthropic"},
+         "claude-opus-5-5":{"input_cost_per_token":3.5e-06,"output_cost_per_token":1.8e-05,"cache_read_input_token_cost":1e-07,"litellm_provider":"anthropic"},
+         "mistral/mistral-9-flash":{"input_cost_per_token":2.1e-07,"output_cost_per_token":6e-07,"cache_read_input_token_cost":2.5e-08},
+         "mistral/labs-gratuit":{"input_cost_per_token":0,"output_cost_per_token":0},
+         "bedrock/claude-opus-6-1":{"input_cost_per_token":9e-06,"output_cost_per_token":9e-05}}
+        """;
+
+    private static Dictionary<string, ModelPrice>? Parse(string json) => ModelPriceClient.Parse(System.Text.Encoding.UTF8.GetBytes(json));
+
     [Theory]
     [InlineData("claude-opus-5-5", "Opus 5.5")]
     [InlineData("claude-opus-5-5[1m]", "Opus 5.5")]
     [InlineData("claude-opus-5", "Opus 5")]
     [InlineData("claude-haiku-4-5-20251001", "Haiku 4.5")]
     [InlineData("claude-sonnet-5-5", "Sonnet 5.5")]
+    [InlineData("claude-opus-5-6", "Opus 5.6")]
+    [InlineData("claude-sonnet-5-6[1m]", "Sonnet 5.6")]
     public void Find_matches_known_models(string model, string name) => Assert.Equal(name, ModelPricing.Find(model)?.DisplayName);
 
     [Theory]
     [InlineData("mistral-5-flash", "Mistral 5 Flash")]
     [InlineData("mistral-5-nano", "Mistral 5 Nano")]
     [InlineData("mistral-5-flash[1m]", "Mistral 5 Flash")]
-    [InlineData("claude-opus-5-6", "Claude Opus 5 6")]
+    [InlineData("claude-opus-6-1", "Opus 6.1")]
+    [InlineData("claude-opus-6-20270101", "Opus 6")]
     [InlineData("foo-20251001", "Foo")]
     public void DisplayName_derives_unknown_models(string model, string name) =>
         Assert.Equal(name, ModelPricing.DisplayName(model));
 
     [Theory]
-    [InlineData("claude-opus-5-6")]
+    [InlineData("claude-opus-6-1")]
     [InlineData("<synthetic>")]
     [InlineData("")]
     public void Find_returns_null_for_unknown_models(string model) => Assert.Null(ModelPricing.Find(model));
@@ -39,6 +64,68 @@ public class ModelPricingTests
         // 4 + 0,20 + 5 + 8 + 20
         Assert.Equal(37.2, price.Cost(tokens), 6);
         Assert.Equal(74.4, price.Cost(tokens, fast: true), 6);
+    }
+
+    [Fact]
+    public void Online_list_keeps_priced_claude_and_mistral_models()
+    {
+        var prices = Parse(OnlineList)!;
+
+        Assert.Equal(["claude-opus-5-5", "claude-opus-6-1", "mistral-9-flash"], prices.Keys.Order());
+        Assert.Equal(new ModelPrice("Opus 6.1", 3, 15, 0.15), prices["claude-opus-6-1"]);
+        Assert.Equal(new ModelPrice("Mistral 9 Flash", 0.21, 0.6, 0.025), prices["mistral-9-flash"]);
+        Assert.Null(Parse("{}"));
+        Assert.Null(Parse("[]"));
+        Assert.Null(Parse("pas du json"));
+    }
+
+    [Fact]
+    public void Online_prices_come_first_and_built_in_ones_remain()
+    {
+        ModelPricing.UseOnline(Parse(OnlineList));
+
+        Assert.Equal(3, ModelPricing.Find("claude-opus-6-1[1m]")!.Input);
+        Assert.Equal(3.5, ModelPricing.Find("claude-opus-5-5-20260901")!.Input);
+        Assert.Equal(5, ModelPricing.Find("claude-opus-5")!.Input);
+        Assert.Null(ModelPricing.Find("inconnu"));
+    }
+
+    [Fact]
+    public async Task Updater_reads_once_a_day_and_keeps_the_last_prices()
+    {
+        var file = Path.Combine(_temp.Path, "model-prices.json");
+        var now = new DateTimeOffset(2026, 12, 22, 10, 0, 0, TimeSpan.Zero);
+        string? body = OnlineList;
+        var handler = new FakeHttpHandler(_ => body is null ? new(System.Net.HttpStatusCode.ServiceUnavailable) : FakeHttpHandler.Json(body));
+        using var http = new HttpClient(handler);
+        using var updater = new ModelPriceUpdater(file, new ModelPriceClient(http), () => now);
+        var changes = 0;
+        updater.Changed += (_, _) => changes++;
+
+        await updater.StepAsync(default);
+        now += TimeSpan.FromHours(23);
+        await updater.StepAsync(default);
+        Assert.Equal((1, 1), (handler.Requests.Count, changes));
+
+        // Hors ligne le lendemain : tarifs gardés, nouvel essai à la passe suivante.
+        now += TimeSpan.FromHours(2);
+        body = null;
+        await updater.StepAsync(default);
+        Assert.Equal(3, ModelPricing.Find("claude-opus-6-1")!.Input);
+
+        // Modèle retiré de la liste : dernier tarif gardé, l'autre mis à jour.
+        body = """{"claude-opus-5-5":{"input_cost_per_token":2e-06,"output_cost_per_token":1e-05}}""";
+        await updater.StepAsync(default);
+        Assert.Equal((3, 2), (handler.Requests.Count, changes));
+
+        // Redémarrage : tarifs repris du fichier, sans nouvelle lecture.
+        ModelPricing.UseOnline(null);
+        using var restarted = new ModelPriceUpdater(file, new ModelPriceClient(http), () => now);
+        restarted.LoadSaved();
+        await restarted.StepAsync(default);
+        Assert.Equal(3, handler.Requests.Count);
+        Assert.Equal(new ModelPrice("Opus 5.5", 2, 10, 2), ModelPricing.Find("claude-opus-5-5"));
+        Assert.Equal(new ModelPrice("Opus 6.1", 3, 15, 0.15), ModelPricing.Find("claude-opus-6-1"));
     }
 }
 

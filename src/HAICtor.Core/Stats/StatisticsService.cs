@@ -10,7 +10,7 @@ namespace HAICtor.Core.Stats;
 
 /// <summary>
 /// Statistiques d'utilisation de la fenêtre principale : base, indexation des .jsonl en tâche de fond, relevés des
-/// jauges, limites estimées, panneau de la session affichée et taux dollar / euro. Créé sur le fil de l'interface :
+/// jauges, limites estimées, panneau de la session affichée, tarifs des modèles et taux dollar / euro. Créé sur le fil de l'interface :
 /// tout ce qu'il signale y revient.
 /// </summary>
 public sealed class StatisticsService : IDisposable
@@ -22,6 +22,7 @@ public sealed class StatisticsService : IDisposable
     private readonly UsageTracker _tracker;
     private readonly GaugeRecorder _gauges;
     private readonly StatsIndexer _indexer;
+    private readonly ModelPriceUpdater _prices;
     private readonly SynchronizationContext? _context;
     private volatile string[] _directories = [];
 
@@ -39,7 +40,9 @@ public sealed class StatisticsService : IDisposable
         Estimates = new UsageEstimates(Database, tracker);
         Session = new SessionStatsViewModel(Database, Estimates, () => _settings.EurosPerDollar);
         _indexer = new StatsIndexer(Database, () => _directories);
-        _indexer.Updated += (_, _) => _context.Post(OnIndexed);
+        _indexer.Updated += (_, _) => _context.Post(OnCostsChanged);
+        _prices = new ModelPriceUpdater(paths.ModelPricesFile, new ModelPriceClient(http));
+        _prices.Changed += (_, _) => _context.Post(OnCostsChanged);
         tracker.Changed += OnTrackerChanged;
         Estimates.Changed += OnEstimatesChanged;
         Localizer.Instance.PropertyChanged += OnLanguageChanged;
@@ -52,16 +55,17 @@ public sealed class StatisticsService : IDisposable
     /// <summary>Statistiques de la session affichée.</summary>
     public SessionStatsViewModel Session { get; }
 
-    /// <summary>Fin d'une indexation qui a ajouté des réponses, sur le fil de l'interface.</summary>
+    /// <summary>Réponses ajoutées par une indexation ou tarifs changés, sur le fil de l'interface.</summary>
     public event EventHandler? Updated;
 
     /// <summary>Taux euro / dollar changé (en ligne ou dans les Paramètres) : les coûts affichés sont à refaire.</summary>
     public event EventHandler? RateChanged;
 
-    /// <summary>Lance l'indexation (tout l'historique la première fois, puis toutes les 30 s).</summary>
+    /// <summary>Lance l'indexation (tout l'historique la première fois, puis toutes les 30 s) et la lecture quotidienne des tarifs.</summary>
     public void Start()
     {
         _directories = Directories();
+        _prices.Start();
         _indexer.Start();
     }
 
@@ -99,13 +103,14 @@ public sealed class StatisticsService : IDisposable
         _tracker.Changed -= OnTrackerChanged;
         Estimates.Changed -= OnEstimatesChanged;
         _gauges.Dispose();
+        _prices.Dispose();
         _indexer.Dispose();
     }
 
     private string[] Directories() =>
         _configDirectories().Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
-    private void OnIndexed()
+    private void OnCostsChanged()
     {
         Estimates.RefreshAsync().Forget();
         Session.RefreshAsync().Forget();

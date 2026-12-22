@@ -192,8 +192,12 @@ public partial class MainWindow : Window
         ContentRendered += OnContentRendered;
     }
 
-    /// <summary>Client HTTP du service d'utilisation du compte, partagé le temps de l'application.</summary>
-    private static readonly HttpClient UsageHttp = new() { Timeout = TimeSpan.FromSeconds(20) };
+    /// <summary>
+    /// Client HTTP du service d'utilisation du compte, du taux de change et des tarifs des modèles (6 Mo, 10 fois moins
+    /// compressés), partagé le temps de l'application.
+    /// </summary>
+    private static readonly HttpClient UsageHttp =
+        new(new SocketsHttpHandler { AutomaticDecompression = System.Net.DecompressionMethods.All }) { Timeout = TimeSpan.FromSeconds(20) };
 
     /// <summary>Téléchargement des fichiers vocaux (Piper, voix, Vosk) : plusieurs dizaines de Mo.</summary>
     private static readonly HttpClient SpeechHttp = new() { Timeout = TimeSpan.FromMinutes(30) };

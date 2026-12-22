@@ -41,7 +41,9 @@ Panneau en bas du volet droit (onglet Sous-agents), à la place de la rubrique "
 
 ## Valeur API en euros
 
-- Tarifs de l'API par modèle et par type de token, inscrits dans le code de HAICtor et mis à jour avec ses versions. Modèle absent de la table : pas de coût affiché, tokens comptés quand même
+- Tarifs de l'API par modèle et par type de token, relus en ligne une fois par jour dans la liste publique de LiteLLM (GitHub), modèles de Claude et de Mistral. La dernière liste lue est gardée sur le poste (`model-prices.json`), et un modèle qui en disparaît garde son dernier tarif
+- Secours : tarifs inscrits dans le code de HAICtor, hors ligne avant toute lecture ou pour un modèle absent de la liste. Modèle absent des deux : pas de coût affiché, tokens comptés quand même
+- Un tarif ajouté ou changé s'applique à tout l'historique, le coût étant calculé à l'affichage
 - Taux dollar / euro dans les paramètres de HAICtor, modifiable à la main, avec un bouton qui lit la valeur du jour en ligne (taux de référence de la BCE) et la remplace
 - Taux relu aussi en ligne à chaque recherche de mise à jour de HAICtor (`UpdateService.CheckAsync` : au démarrage et depuis le menu Aide). Échec (hors ligne) : dernier taux gardé, rien d'affiché
 - Valeur par défaut avant toute lecture : 0,92
@@ -113,7 +115,7 @@ Ouverte par un clic sur les jauges en bas de la fenêtre et depuis le menu.
 - Taux dollar / euro réglable, relu en ligne par un bouton et à chaque recherche de mise à jour de HAICtor : à jour sans appel réseau supplémentaire en continu
 - Panneau de session : tokens et cache, modèle et effort, sous-agents, part des jauges et coût
 - Limite estimée par mesure en dollars par point de % (coût au tarif de l'API) : seule voie sans limite publiée, et la jauge suit le coût, pas le volume brut
-- Tarifs dans le code de HAICtor : rien à régler pour l'utilisateur
+- Tarifs lus en ligne chaque jour (LiteLLM), table du code en secours : à jour dès la sortie d'un modèle, rien à régler (Jean, 2026-12-22). La page de tarifs d'Anthropic, officielle, n'a pas été retenue : tableau de documentation, sans Mistral
 - Fenêtre Statistiques : temps, arborescence, modèle et effort, sessions les plus lourdes, courbe des jauges
 - Relevés des jauges gardés, courbe et prévision de l'heure d'atteinte de la limite 5 h
 - SQLite : regroupements rapides sur des mois d'historique
