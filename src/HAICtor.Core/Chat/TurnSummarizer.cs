@@ -57,7 +57,7 @@ public sealed class TurnSummarizer(IBackgroundClaude claude, Func<string> model,
     }
 
     /// <summary>Choix du réglage : aucun résumé, puis les modèles de la barre de session sauf "modèle par défaut".</summary>
-    public static IReadOnlyList<SessionChoice<string>> ModelChoices { get; } =
+    public static IReadOnlyList<SessionChoice<string>> ModelChoices =>
         [new("", "None (no summary)"), .. SessionCommands.Models.Where(choice => choice.Value.Length > 0)];
 
     private readonly Dictionary<Guid, CancellationTokenSource> _running = [];

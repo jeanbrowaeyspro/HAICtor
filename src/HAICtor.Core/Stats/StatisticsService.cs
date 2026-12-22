@@ -1,6 +1,7 @@
 using HAICtor.Core.Activity;
 using HAICtor.Core.Diagnostics;
 using HAICtor.Core.Localization;
+using HAICtor.Core.Sessions;
 using HAICtor.Core.Settings;
 using HAICtor.Core.Storage;
 using HAICtor.Core.Threading;
@@ -66,6 +67,7 @@ public sealed class StatisticsService : IDisposable
     {
         _directories = Directories();
         _prices.Start();
+        RefreshModelNamesAsync().Forget();
         _indexer.Start();
     }
 
@@ -110,8 +112,12 @@ public sealed class StatisticsService : IDisposable
     private string[] Directories() =>
         _configDirectories().Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
+    /// <summary>Versions des modèles Claude affichées dans les listes, d'après les modèles qui ont répondu et les tarifs connus.</summary>
+    private async Task RefreshModelNamesAsync() => ModelCatalog.SetClaudeUsed(await Task.Run(Database.UsedModels));
+
     private void OnCostsChanged()
     {
+        RefreshModelNamesAsync().Forget();
         Estimates.RefreshAsync().Forget();
         Session.RefreshAsync().Forget();
         Updated?.Invoke(this, EventArgs.Empty);

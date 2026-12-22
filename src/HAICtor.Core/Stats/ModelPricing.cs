@@ -75,6 +75,23 @@ public static partial class ModelPricing
     /// </summary>
     public static string DisplayName(string model) => BuiltIn(model)?.DisplayName ?? DerivedName(BaseId(model));
 
+    /// <summary>
+    /// Nom de la version la plus haute d'une famille de Claude ("opus" donne "Opus 5.6") parmi <paramref name="models"/>,
+    /// ou parmi les modèles dont le tarif est connu s'il n'y en a aucune ; null si la famille est inconnue.
+    /// </summary>
+    public static string? LatestClaudeName(string family, IEnumerable<string> models)
+    {
+        return Latest(models) ?? Latest(Prices.Select(p => p.Id).Concat(_online?.Keys ?? []));
+
+        string? Latest(IEnumerable<string> ids) => ids.Select(BaseId)
+            .Select(id => (Id: id, Match: ClaudeId().Match(id)))
+            .Where(model => model.Match.Success && string.Equals(model.Match.Groups["family"].Value, family, StringComparison.OrdinalIgnoreCase))
+            .Select(model => (model.Id, Version: model.Match.Groups["version"].Value.Split('-').Select(int.Parse).ToArray()))
+            .OrderByDescending(model => model.Version[0]).ThenByDescending(model => model.Version.ElementAtOrDefault(1))
+            .Select(model => DisplayName(model.Id))
+            .FirstOrDefault();
+    }
+
     /// <summary>Nom dérivé d'un identifiant : famille et version d'un modèle de Claude, sinon mots capitalisés.</summary>
     private static string DerivedName(string id) =>
         ClaudeId().Match(id) is { Success: true } claude
@@ -83,7 +100,7 @@ public static partial class ModelPricing
 
     private static string Capitalized(string word) => char.ToUpperInvariant(word[0]) + word[1..];
 
-    [GeneratedRegex(@"^claude-(?<family>[a-z]+)-(?<version>\d+(-\d+)?)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^claude-(?<family>[a-z]+)-(?<version>\d{1,3}(-\d{1,3})?)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ClaudeId();
 
     /// <summary>Coût en dollars, null si le modèle est inconnu.</summary>

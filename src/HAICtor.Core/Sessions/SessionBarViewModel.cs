@@ -22,7 +22,7 @@ public sealed class SessionBarViewModel : ObservableObject, IDisposable
         ModelCatalog.Changed += OnModelsChanged;
     }
 
-    /// <summary>Liste Mistral arrivée ou changée (fil de l'interface) : la barre affichée la reprend.</summary>
+    /// <summary>Liste Mistral ou version d'un modèle Claude changée (fil de l'interface) : la barre affichée la reprend.</summary>
     private void OnModelsChanged(object? sender, EventArgs e) => _current?.RefreshModels();
 
     public SessionControls? Current

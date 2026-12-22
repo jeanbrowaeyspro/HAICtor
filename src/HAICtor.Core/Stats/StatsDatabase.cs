@@ -387,6 +387,18 @@ public sealed class StatsDatabase
         }
     }
 
+    /// <summary>Identifiants des modèles qui ont répondu au moins une fois.</summary>
+    public IReadOnlyList<string> UsedModels()
+    {
+        var models = new List<string>();
+        using var connection = Open();
+        using var command = Command(connection, "SELECT DISTINCT model FROM responses");
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+            models.Add(reader.GetString(0));
+        return models;
+    }
+
     /// <summary>Sessions connues parmi <paramref name="sessionIds"/>.</summary>
     public IReadOnlyDictionary<string, SessionRow> Sessions(IEnumerable<string> sessionIds)
     {

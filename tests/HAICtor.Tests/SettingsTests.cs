@@ -137,7 +137,7 @@ public sealed class SettingsTests
                 Assert.Equal(expected, AppSettings.Load(paths).NewSessionOptions);
                 var reopened = new SettingsContent(AppSettings.Load(paths), new StartupRegistration(TestKey));
                 Assert.Equal("Auto", ((ComboBoxItem)reopened.PermissionModeBox.SelectedItem).Content);
-                Assert.Equal("Opus", ((ComboBoxItem)reopened.ModelBox.SelectedItem).Content);
+                Assert.Equal(ModelCatalog.ClaudeName("opus"), ((ComboBoxItem)reopened.ModelBox.SelectedItem).Content);
 
                 // Réglage partagé entre les postes par la synchronisation.
                 var shared = new AppSettings();

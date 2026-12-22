@@ -324,7 +324,6 @@ public static class FrenchCatalog
         ["Accept edits"] = "Accepter les modifications",
         ["Model"] = "Modèle",
         ["Default model"] = "Modèle par défaut",
-        ["Opus (1M context)"] = "Opus (contexte 1M)",
         ["Default effort"] = "Effort par défaut",
         ["Low"] = "Faible",
         ["Medium"] = "Moyen",

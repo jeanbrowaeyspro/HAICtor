@@ -36,15 +36,15 @@ public static class SessionCommands
         new(PermissionMode.Auto, "Auto"),
     ];
 
-    /// <summary>Alias de modèle reconnus par Claude Code (--model, /model).</summary>
-    public static IReadOnlyList<SessionChoice<string>> Models { get; } =
+    /// <summary>Alias de modèle reconnus par Claude Code (--model, /model), avec la version connue de chacun ("Opus 5.6").</summary>
+    public static IReadOnlyList<SessionChoice<string>> Models =>
     [
         new("", "Default model"),
-        new("fable", "Fable"),
-        new("opus", "Opus"),
-        new("opus[1m]", "Opus (1M context)"),
-        new("sonnet", "Sonnet"),
-        new("haiku", "Haiku"),
+        new("fable", ModelCatalog.ClaudeName("fable")),
+        new("opus", ModelCatalog.ClaudeName("opus")),
+        new("opus[1m]", $"{ModelCatalog.ClaudeName("opus")} (1M)"),
+        new("sonnet", ModelCatalog.ClaudeName("sonnet")),
+        new("haiku", ModelCatalog.ClaudeName("haiku")),
     ];
 
     /// <summary>Niveaux de --effort et /effort.</summary>

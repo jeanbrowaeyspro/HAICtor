@@ -23,6 +23,7 @@ Choisir le modèle d'une session dans une seule liste, modèles Claude et Mistra
 ## Liste des modèles
 
 - Une seule liste, groupée par fournisseur : Claude (modèle par défaut, Fable, Opus, Opus 1M, Sonnet, Haiku), puis Mistral (modèles fournis par Vibe).
+- Modèles Claude affichés avec leur version ("Opus 5.6"), comme ceux de Mistral (Jean, 2026-12-22). Claude Code ne reçoit que l'alias (`opus`) et choisit lui-même la version : HAICtor affiche la plus haute qui a déjà répondu sur le poste, sinon la plus haute de la liste des tarifs. Après une mise à jour de Claude Code qui change de version, le nom suit à la première réponse du nouveau modèle.
 - Modèles Mistral proposés seulement si Vibe est installé.
 - Liste Mistral lue au démarrage de HAICtor : Vibe lancé en arrière-plan, sans fenêtre, le temps d'une `session/new` dans le dossier de données de HAICtor (seule réponse qui donne les modèles), session supprimée aussitôt (pour qu'elle n'apparaisse ni dans Vibe ni dans l'arborescence), puis Vibe arrêté. Compte Mistral non connecté ou échec : aucun modèle Mistral proposé, rien d'affiché (Jean, 2026-12-10).
 - Liste des niveaux de réflexion : celle du fournisseur du modèle choisi.

@@ -56,7 +56,7 @@ public sealed class ItemDetailsTests
         var environmentSection = details.Sections[1];
         Assert.Equal("Environment: Scierie", environmentSection.Title);
         Assert.Equal("Accept edits", Value(environmentSection, "Permission mode"));
-        Assert.Equal("Opus", Value(environmentSection, "Model"));
+        Assert.Equal(ModelCatalog.ClaudeName("opus"), Value(environmentSection, "Model"));
         Assert.Equal("Extra high", Value(environmentSection, "Effort"));
         Assert.Equal("No variable", Value(environmentSection, "Variables"));
         Assert.Empty(environmentSection.Actions);
@@ -131,12 +131,12 @@ public sealed class ItemDetailsTests
         var section = details.Sections[1];
         var model = Field(section, "Model").Choice!;
         var effort = Field(section, "Effort").Choice!;
-        Assert.Equal("General setting (Sonnet)", model.Options[0]);
+        Assert.Equal($"General setting ({ModelCatalog.ClaudeName("sonnet")})", model.Options[0]);
         Assert.Equal(0, model.SelectedIndex);
         effort.SelectedIndex = effort.Options.ToList().IndexOf("High");
         Assert.Equal(new SessionOptions { Model = "sonnet", Effort = "high" }, environment.LaunchOptions);
-        Assert.Equal("Sonnet", Value(section, "Model"));
-        model.SelectedIndex = model.Options.ToList().IndexOf("Opus");
+        Assert.Equal(ModelCatalog.ClaudeName("sonnet"), Value(section, "Model"));
+        model.SelectedIndex = model.Options.ToList().IndexOf(ModelCatalog.ClaudeName("opus"));
         Assert.Equal(new SessionOptions { Model = "opus", Effort = "high" }, store.LaunchOptionsOf(environment));
 
         // "Réglage général" remet tous les réglages de l'environnement à ceux des Paramètres.

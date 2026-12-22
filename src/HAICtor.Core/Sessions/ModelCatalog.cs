@@ -1,5 +1,6 @@
 using HAICtor.Core.Model;
 using HAICtor.Core.Providers.Acp;
+using HAICtor.Core.Stats;
 
 namespace HAICtor.Core.Sessions;
 
@@ -18,9 +19,13 @@ public static class ModelCatalog
     /// <summary>Niveaux de réflexion du plus faible au plus fort, pour choisir le plus proche chez l'autre fournisseur.</summary>
     private static readonly string[] EffortScale = ["off", "low", "medium", "high", "xhigh", "max"];
 
+    private static readonly string[] ClaudeFamilies = ["fable", "opus", "sonnet", "haiku"];
+
     private static IReadOnlyList<AcpChoice> _mistral = [];
 
-    /// <summary>Liste des modèles Mistral changée (fil quelconque).</summary>
+    private static IReadOnlyDictionary<string, string> _claudeNames = ClaudeNames([]);
+
+    /// <summary>Liste des modèles Mistral ou version d'un modèle Claude changée (fil quelconque).</summary>
     public static event EventHandler? Changed;
 
     /// <summary>Liste de la barre : Claude puis Mistral, chaque modèle avec son groupe.</summary>
@@ -29,6 +34,25 @@ public static class ModelCatalog
         .. SessionCommands.Models.Select(choice => choice with { Group = ClaudeGroup }),
         .. _mistral.Select(model => new SessionChoice<string>(model.Value, model.Name, MistralGroup)),
     ];
+
+    /// <summary>Nom d'un alias de Claude Code avec sa version : "Opus 5.6" pour "opus".</summary>
+    public static string ClaudeName(string alias) => _claudeNames[alias];
+
+    /// <summary>
+    /// Modèles qui ont répondu sur ce poste : la version la plus haute de chaque famille est celle que Claude Code donne à
+    /// l'alias. Famille jamais utilisée : version la plus haute dont le tarif est connu.
+    /// </summary>
+    public static void SetClaudeUsed(IReadOnlyList<string> models)
+    {
+        var names = ClaudeNames(models);
+        if (ClaudeFamilies.All(family => names[family] == _claudeNames[family]))
+            return;
+        _claudeNames = names;
+        Changed?.Invoke(null, EventArgs.Empty);
+    }
+
+    private static Dictionary<string, string> ClaudeNames(IReadOnlyList<string> models) =>
+        ClaudeFamilies.ToDictionary(family => family, family => ModelPricing.LatestClaudeName(family, models) ?? family);
 
     /// <summary>Modèles fournis par Vibe ; une liste identique ne change rien.</summary>
     public static void SetMistral(IReadOnlyList<AcpChoice> models)

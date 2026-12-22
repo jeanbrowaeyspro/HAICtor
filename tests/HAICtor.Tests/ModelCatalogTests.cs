@@ -17,7 +17,33 @@ public sealed class ModelCatalogTests : IDisposable
 
     public ModelCatalogTests() => ModelCatalog.SetMistral(Vibe);
 
-    public void Dispose() => ModelCatalog.SetMistral([]);
+    public void Dispose()
+    {
+        ModelCatalog.SetMistral([]);
+        ModelCatalog.SetClaudeUsed([]);
+    }
+
+    /// <summary>Version la plus haute utilisée sur le poste, sinon la plus haute au tarif connu ; un modèle plus ancien n'y change rien.</summary>
+    [Fact]
+    public void ClaudeModels_ShowTheVersionInUse()
+    {
+        var changes = 0;
+        void Count(object? sender, EventArgs e) => changes++;
+        ModelCatalog.Changed += Count;
+        try
+        {
+            ModelCatalog.SetClaudeUsed(["claude-opus-9-10[1m]", "claude-opus-9-9", "claude-sonnet-4-6", "claude-haiku-9-20300101", "mistral-large-4-0", "<synthetic>"]);
+            ModelCatalog.SetClaudeUsed(["claude-opus-9-10", "claude-sonnet-4-6", "claude-haiku-9"]);
+        }
+        finally
+        {
+            ModelCatalog.Changed -= Count;
+        }
+
+        Assert.Equal(1, changes);
+        var labels = ModelCatalog.Models.Where(model => model.Group == ModelCatalog.ClaudeGroup).Select(model => model.Label).ToList();
+        Assert.Equal(["Default model", "Fable 5.2", "Opus 9.10", "Opus 9.10 (1M)", "Sonnet 4.6", "Haiku 9"], labels);
+    }
 
     [Fact]
     public void Models_ListClaudeThenMistral_WithTheirProvider()

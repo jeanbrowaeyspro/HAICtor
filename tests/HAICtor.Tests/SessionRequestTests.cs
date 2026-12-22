@@ -393,7 +393,7 @@ public sealed class SessionRequestTests : IDisposable
             Assert.Equal("", root.GetProperty("defaultModel").GetString());
             Assert.Equal("", root.GetProperty("defaultEffort").GetString());
             var sonnet = root.GetProperty("models").EnumerateArray().First(model => model.GetProperty("id").GetString() == "sonnet");
-            Assert.Equal("Sonnet", sonnet.GetProperty("label").GetString());
+            Assert.Equal(ModelCatalog.ClaudeName("sonnet"), sonnet.GetProperty("label").GetString());
             Assert.Equal("Claude", sonnet.GetProperty("provider").GetString());
             Assert.Contains(sonnet.GetProperty("efforts").EnumerateArray(), effort => effort.GetProperty("id").GetString() == "high");
         }
