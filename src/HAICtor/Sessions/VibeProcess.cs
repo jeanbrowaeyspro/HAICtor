@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
 using HAICtor.Core.Diagnostics;
@@ -31,20 +30,20 @@ internal sealed class VibeProcess : IDisposable
         try
         {
             _job.AddProcess(_process);
+            _process.Exited += (_, _) => Exited?.Invoke(this, EventArgs.Empty);
+            DrainErrors(_process.StandardError).Forget();
+            var connection = new AcpConnection(_process.StandardOutput, _process.StandardInput);
+            connection.Closed += _ => Exited?.Invoke(this, EventArgs.Empty);
+            Client = new AcpClient(connection);
+            connection.Start();
         }
-        catch (Win32Exception)
+        catch
         {
             _process.Kill(entireProcessTree: true);
             _job.Dispose();
             _process.Dispose();
             throw;
         }
-        _process.Exited += (_, _) => Exited?.Invoke(this, EventArgs.Empty);
-        DrainErrors(_process.StandardError).Forget();
-        var connection = new AcpConnection(_process.StandardOutput, _process.StandardInput);
-        connection.Closed += _ => Exited?.Invoke(this, EventArgs.Empty);
-        Client = new AcpClient(connection);
-        connection.Start();
     }
 
     public AcpClient Client { get; }

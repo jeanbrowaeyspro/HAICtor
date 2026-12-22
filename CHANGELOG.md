@@ -4,6 +4,10 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 `## [X.Y.0]` (livraison). La publication (publier.cmd, script commun du skill publication-versions) vérifie la
 rubrique et en reprend le texte comme notes de la Release.
 
+## [2.9.7] - 2026-12-22
+
+- Sessions Mistral : une session dont la création échoue ne laisse plus `vibe-acp` tourner, un message mal formé ou mal traité n'arrête plus la lecture des suivants, et une demande de l'agent reçoit toujours une réponse. Les tâches de fond arrêtées pendant une passe longue se terminent sans erreur.
+
 ## [2.9.6] - 2026-12-21
 
 - Commandes de pilotage et demandes de session : messages de refus traduits, session désignée par son titre cherchée parmi les sessions de l'arbre (archivées exclues), `SendPrompt` refusé sur une session archivée et sans toucher à la saisie affichée, dernier message lu sans figer l'interface. `OpenSession` sans `model` contrôle `effort` sur le modèle retenu pour la session. Catalogue des modèles réécrit s'il a disparu. Une réponse restée plus de 2 min dans le dossier d'échange (demandeur parti) est supprimée, et une commande de pilotage qui ne peut pas écrire sa demande l'imprime sur la console au lieu de s'arrêter en erreur.

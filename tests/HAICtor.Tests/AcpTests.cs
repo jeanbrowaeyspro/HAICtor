@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using System.Threading.Channels;
 using HAICtor.Core.Chat;
 using HAICtor.Core.Compaction;
+using HAICtor.Core.Diagnostics;
 using HAICtor.Core.Providers.Acp;
 using HAICtor.Core.Providers.Vibe;
 using HAICtor.Core.Sessions;
@@ -87,6 +88,43 @@ public class AcpTests
         var answer = await agent.AskAsync("fs/read_text_file", new JsonObject()).WaitAsync(Timeout);
 
         Assert.Equal(-32601, answer["error"]!["code"]!.GetValue<int>());
+    }
+
+    [Theory]
+    [InlineData("\"Refus\"", 0, "Refus")]
+    [InlineData("{\"code\":1.5,\"message\":{\"text\":\"x\"}}", 0, "")]
+    [InlineData("{\"code\":-32000,\"message\":\"Connexion\"}", -32000, "Connexion")]
+    public async Task Malformed_error_still_ends_the_request(string error, int code, string message)
+    {
+        using var agent = new FakeAgent();
+        using var client = agent.Client();
+
+        var asked = client.NewSessionAsync("C:\\Projet");
+        agent.Send("{\"jsonrpc\":\"2.0\",\"id\":1.5,\"result\":{}}");
+        agent.Send("{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":12}");
+        agent.Send("{\"jsonrpc\":\"2.0\",\"id\":1,\"error\":" + error + "}");
+        var refused = await Assert.ThrowsAsync<AcpException>(() => asked.WaitAsync(Timeout));
+
+        Assert.Equal(code, refused.Code);
+        Assert.Equal(message, refused.Message);
+    }
+
+    [Fact]
+    public async Task Failing_subscriber_does_not_stop_the_reading()
+    {
+        using var agent = new FakeAgent();
+        using var connection = agent.Connection();
+        connection.Notification += (_, _) => throw new InvalidOperationException("abonné en échec");
+        connection.RequestHandler = (_, _) => throw new InvalidOperationException("gestionnaire en échec");
+        agent.Answer("initialize", _ => new JsonObject { ["protocolVersion"] = 1 });
+        connection.Start().Forget();
+
+        agent.Notify("session/update", new JsonObject());
+        var answer = await agent.AskAsync("session/request_permission", new JsonObject()).WaitAsync(Timeout);
+        var result = await connection.RequestAsync("initialize", null).WaitAsync(Timeout);
+
+        Assert.Equal(-32603, answer["error"]!["code"]!.GetValue<int>());
+        Assert.Equal(1, result.GetProperty("protocolVersion").GetInt32());
     }
 
     [Fact]
@@ -738,11 +776,17 @@ public class AcpTests
 
         public AcpClient Client()
         {
-            var connection = new AcpConnection(new ChannelReader(_toClient.Reader), new ChannelWriter(_fromClient.Writer));
+            var connection = Connection();
             var client = new AcpClient(connection);
             connection.Start();
             return client;
         }
+
+        /// <summary>Liaison seule, lecture pas encore lancée.</summary>
+        public AcpConnection Connection() => new(new ChannelReader(_toClient.Reader), new ChannelWriter(_fromClient.Writer));
+
+        /// <summary>Ligne envoyée telle quelle au client.</summary>
+        public void Send(string line) => _toClient.Writer.TryWrite(line);
 
         public Task<JsonNode> AskAsync(string method, JsonNode? parameters)
         {

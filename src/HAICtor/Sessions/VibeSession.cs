@@ -60,48 +60,57 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
         _variables = variables;
         _dispatcher = dispatcher;
         _vibe = StartVibe();
-        Agent = new VibeAgent(_vibe.Client, workingDirectory, action => dispatcher.BeginInvoke(action),
-            imageDirectory: pastedImages?.Directory);
+        try
+        {
+            Agent = new VibeAgent(_vibe.Client, workingDirectory, action => dispatcher.BeginInvoke(action),
+                imageDirectory: pastedImages?.Directory);
 
-        Shell = new CommandShell(createShellSpec, palette);
-        Console = new CommandShell(ConsoleSpec, palette);
-        Controls = new SessionControls(this, options)
-        {
-            Provider = SessionProvider.Mistral,
-            PermissionModeChoices = [],
-            LoginMessageKey = "Mistral Vibe is not connected to your Mistral account.",
-        };
-        Changes = new DiffViewModel(workingDirectory, text => SendTextAsync(text, submit: true));
-        Memory = new MemoryViewModel(MemoryScope.ForProject(workingDirectory, TranscriptLocator.ProjectsRoot()), ShellLauncher.Open);
-        Files = new Core.Preview.FilesViewModel(workingDirectory, ShellLauncher.Open);
-        Chat = new ChatViewModel(this, this, pastedImages) { HasTerminal = false };
-        Chat.Input.Controls = Controls;
-        Chat.Input.SetProject(workingDirectory, TranscriptLocator.ConfigDirectory());
-        Chat.Input.AgentCommands = [];
-        View = new SessionView(Chat, null, RunInShellAsync) { LaunchesTerminal = true };
-        Console.StateChanged += (_, _) =>
-        {
-            if (Console.HasStopped && Chat.IsTerminalShown)
-                Chat.IsTerminalShown = false;
-        };
-        // Fil gardé par HAICtor affiché tout de suite, remplacé par celui que Vibe rejoue à l'ouverture.
-        if (session.VibeSessionId is { } saved)
-        {
-            _thread = [.. threads.Read(saved)];
-            Chat.Apply(_thread, restarted: false);
+            Shell = new CommandShell(createShellSpec, palette);
+            Console = new CommandShell(ConsoleSpec, palette);
+            Controls = new SessionControls(this, options)
+            {
+                Provider = SessionProvider.Mistral,
+                PermissionModeChoices = [],
+                LoginMessageKey = "Mistral Vibe is not connected to your Mistral account.",
+            };
+            Changes = new DiffViewModel(workingDirectory, text => SendTextAsync(text, submit: true));
+            Memory = new MemoryViewModel(MemoryScope.ForProject(workingDirectory, TranscriptLocator.ProjectsRoot()), ShellLauncher.Open);
+            Files = new Core.Preview.FilesViewModel(workingDirectory, ShellLauncher.Open);
+            Chat = new ChatViewModel(this, this, pastedImages) { HasTerminal = false };
+            Chat.Input.Controls = Controls;
+            Chat.Input.SetProject(workingDirectory, TranscriptLocator.ConfigDirectory());
+            Chat.Input.AgentCommands = [];
+            View = new SessionView(Chat, null, RunInShellAsync) { LaunchesTerminal = true };
+            Console.StateChanged += (_, _) =>
+            {
+                if (Console.HasStopped && Chat.IsTerminalShown)
+                    Chat.IsTerminalShown = false;
+            };
+            // Fil gardé par HAICtor affiché tout de suite, remplacé par celui que Vibe rejoue à l'ouverture.
+            if (session.VibeSessionId is { } saved)
+            {
+                _thread = [.. threads.Read(saved)];
+                Chat.Apply(_thread, restarted: false);
+            }
+            Chat.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(ChatViewModel.IsTerminalShown))
+                    OnViewSwitched();
+            };
+            Agent.Changed += (_, _) => OnAgentChanged();
+            Agent.OptionsChanged += (_, _) => OnOptionsChanged();
+            Agent.Transcript.UsageChanged += (_, _) => Controls.ContextPercent = Agent.Transcript.Usage?.ContextPercent;
+            Agent.Transcript.CommandsChanged += (_, _) => Chat.Input.AgentCommands = Agent.Transcript.Commands
+                .Select(command => new Core.Chat.Input.CompletionItem("/" + command.Name, command.Description,
+                    command.Name.Contains(':') ? Core.Chat.Input.CompletionKind.Skill : Core.Chat.Input.CompletionKind.Command))
+                .ToList();
         }
-        Chat.PropertyChanged += (_, e) =>
+        catch
         {
-            if (e.PropertyName == nameof(ChatViewModel.IsTerminalShown))
-                OnViewSwitched();
-        };
-        Agent.Changed += (_, _) => OnAgentChanged();
-        Agent.OptionsChanged += (_, _) => OnOptionsChanged();
-        Agent.Transcript.UsageChanged += (_, _) => Controls.ContextPercent = Agent.Transcript.Usage?.ContextPercent;
-        Agent.Transcript.CommandsChanged += (_, _) => Chat.Input.AgentCommands = Agent.Transcript.Commands
-            .Select(command => new Core.Chat.Input.CompletionItem("/" + command.Name, command.Description,
-                command.Name.Contains(':') ? Core.Chat.Input.CompletionKind.Skill : Core.Chat.Input.CompletionKind.Command))
-            .ToList();
+            // Personne ne pourra arrêter cette session : vibe-acp ne doit pas lui survivre.
+            _vibe.Dispose();
+            throw;
+        }
     }
 
     public Session Session { get; }

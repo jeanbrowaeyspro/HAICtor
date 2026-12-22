@@ -119,7 +119,7 @@ public sealed class AcpConnection : IDisposable
                     continue;
                 }
                 using (document)
-                    Dispatch(document.RootElement.Clone());
+                    TryDispatch(document.RootElement.Clone());
             }
         }
         catch (Exception exception) when (exception is IOException or ObjectDisposedException)
@@ -129,12 +129,25 @@ public sealed class AcpConnection : IDisposable
         Close(error);
     }
 
+    /// <summary>Un message dont le traitement échoue est écarté : la lecture des suivants continue.</summary>
+    private void TryDispatch(JsonElement message)
+    {
+        try
+        {
+            Dispatch(message);
+        }
+        catch (Exception exception)
+        {
+            Log.Error("Message ACP non traité", exception);
+        }
+    }
+
     private void Dispatch(JsonElement message)
     {
         if (message.ValueKind != JsonValueKind.Object)
             return;
         var hasId = message.TryGetProperty("id", out var id);
-        if (message.TryGetProperty("method", out var methodElement) && methodElement.GetString() is { } method)
+        if (message.TryGetProperty("method", out var methodElement) && Text(methodElement) is { } method)
         {
             var parameters = message.TryGetProperty("params", out var p) ? p : default;
             if (hasId)
@@ -143,15 +156,25 @@ public sealed class AcpConnection : IDisposable
                 Notification?.Invoke(method, parameters);
             return;
         }
-        if (!hasId || id.ValueKind != JsonValueKind.Number || !_pending.TryRemove(id.GetInt64(), out var pending))
+        if (!hasId || id.ValueKind != JsonValueKind.Number || !id.TryGetInt64(out var number)
+            || !_pending.TryRemove(number, out var pending))
             return;
         if (message.TryGetProperty("error", out var error))
-            pending.TrySetException(new AcpException(
-                error.TryGetProperty("code", out var code) && code.ValueKind == JsonValueKind.Number ? code.GetInt32() : 0,
-                error.TryGetProperty("message", out var text) ? text.GetString() ?? "" : ""));
+            pending.TrySetException(Error(error));
         else
             pending.TrySetResult(message.TryGetProperty("result", out var result) ? result : default);
     }
+
+    /// <summary>Erreur de l'agent, code 0 et message vide pour ce qui manque ou n'a pas la forme prévue.</summary>
+    private static AcpException Error(JsonElement error)
+    {
+        if (error.ValueKind != JsonValueKind.Object)
+            return new AcpException(0, Text(error) ?? "");
+        var code = error.TryGetProperty("code", out var c) && c.ValueKind == JsonValueKind.Number && c.TryGetInt32(out var value) ? value : 0;
+        return new AcpException(code, error.TryGetProperty("message", out var text) ? Text(text) ?? "" : "");
+    }
+
+    private static string? Text(JsonElement element) => element.ValueKind == JsonValueKind.String ? element.GetString() : null;
 
     private async Task AnswerAsync(JsonElement id, string method, JsonElement parameters)
     {
@@ -167,6 +190,12 @@ public sealed class AcpConnection : IDisposable
         catch (AcpException exception)
         {
             answer["error"] = new JsonObject { ["code"] = exception.Code, ["message"] = exception.Message };
+        }
+        catch (Exception exception)
+        {
+            // Sans réponse, l'agent attendrait sans fin.
+            Log.Error($"Requête ACP {method} en échec", exception);
+            answer["error"] = new JsonObject { ["code"] = -32603, ["message"] = "Internal error" };
         }
         await WriteAsync(answer);
     }

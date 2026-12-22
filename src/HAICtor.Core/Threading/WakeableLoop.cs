@@ -11,6 +11,7 @@ public sealed class WakeableLoop : IDisposable
     private readonly SemaphoreSlim _wake = new(0, 1);
     private readonly CancellationTokenSource _stop = new();
     private Task? _loop;
+    private bool _disposed;
 
     /// <param name="step">Une passe ; rend l'attente avant la suivante.</param>
     /// <param name="stopWait">Durée maximale d'attente de la fin de la passe en cours à l'arrêt.</param>
@@ -20,8 +21,12 @@ public sealed class WakeableLoop : IDisposable
         _stopWait = stopWait;
     }
 
-    /// <summary>Lance la boucle en tâche de fond (la première passe tout de suite) ; sans effet si elle tourne déjà.</summary>
-    public void Start() => _loop ??= Task.Run(RunAsync);
+    /// <summary>Lance la boucle en tâche de fond (la première passe tout de suite) ; sans effet si elle tourne déjà ou est arrêtée.</summary>
+    public void Start()
+    {
+        if (!_disposed)
+            _loop ??= Task.Run(RunAsync);
+    }
 
     /// <summary>Passe anticipée : la boucle n'attend plus.</summary>
     public void Wake()
@@ -36,8 +41,15 @@ public sealed class WakeableLoop : IDisposable
         }
     }
 
+    /// <summary>
+    /// Annule la boucle et attend la fin de la passe en cours, au plus la durée d'arrêt. Une passe plus longue garde ses
+    /// signaux, libérés à sa fin réelle.
+    /// </summary>
     public void Dispose()
     {
+        if (_disposed)
+            return;
+        _disposed = true;
         _stop.Cancel();
         try
         {
@@ -46,6 +58,14 @@ public sealed class WakeableLoop : IDisposable
         catch (AggregateException)
         {
         }
+        if (_loop is { IsCompleted: false } running)
+            running.ContinueWith(_ => ReleaseSignals(), TaskScheduler.Default);
+        else
+            ReleaseSignals();
+    }
+
+    private void ReleaseSignals()
+    {
         _stop.Dispose();
         _wake.Dispose();
     }
