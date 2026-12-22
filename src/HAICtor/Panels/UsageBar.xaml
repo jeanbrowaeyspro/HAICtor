@@ -14,7 +14,7 @@
             </Style.Triggers>
         </Style>
 
-        <!-- Une jauge : libellé, barre, pourcentage et heure de remise à zéro. -->
+        <!-- Une jauge : libellé, barre, pourcentage, heure de remise à zéro et heure prévue d'atteinte de la limite. -->
         <DataTemplate x:Key="GaugeTemplate">
             <StackPanel Orientation="Horizontal" Margin="0,0,24,0"
                         Visibility="{Binding IsVisible, Converter={StaticResource Visible}}">
@@ -37,6 +37,7 @@
                 </ProgressBar>
                 <TextBlock Text="{Binding PercentText}" VerticalAlignment="Center" Margin="6,0,0,0" />
                 <TextBlock Text="{Binding ResetText}" Style="{StaticResource UsageNote}" />
+                <TextBlock Text="{Binding ReachedText}" Style="{StaticResource UsageNote}" />
             </StackPanel>
         </DataTemplate>
     </UserControl.Resources>

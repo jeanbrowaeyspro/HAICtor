@@ -4,7 +4,7 @@ namespace HAICtor.Core.Stats;
 
 /// <summary>
 /// Garde dans la base chaque relevé des jauges lu sur le service d'utilisation du compte (toutes les 60 s), pour la
-/// courbe, l'estimation des limites en tokens et la prévision 5 h. Les valeurs de la barre d'état, de secours, ne sont
+/// courbe, l'estimation des limites et la prévision 5 h. Les valeurs de la barre d'état, de secours, ne sont
 /// pas gardées. Les relevés anciens sont ramenés à un par heure au démarrage.
 /// </summary>
 public sealed class GaugeRecorder : IDisposable

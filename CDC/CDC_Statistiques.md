@@ -11,7 +11,7 @@ Montrer dans HAICtor ce que consomment les sessions : modèle, effort, tokens (e
 - Statistiques de la session affichée : en bas du volet droit, à la place de la rubrique "Tâches" de l'onglet Sous-agents (les tâches restent affichées dans le chat)
 - Vue d'ensemble : fenêtre "Statistiques" indépendante (sans propriétaire, dans la barre des tâches, peut passer derrière la fenêtre principale ou aller sur un autre écran)
 - Les tokens priment. La "valeur API" (même travail facturé au tarif de l'API, en euros) est donnée à titre indicatif : ce n'est pas le prix payé avec l'abonnement
-- Les limites 5 h et semaine sont exprimées aussi en tokens pour que les chiffres parlent
+- Les limites 5 h et semaine restent en %, comme dans l'application Claude, avec l'heure prévue d'atteinte de la limite 5 h quand elle tombe avant la remise à zéro. Pas de nombre de tokens (Jean, 2026-12-22)
 - Tout l'historique est compté : tous les `.jsonl` existants, y compris les sessions lancées hors de HAICtor, lus au premier lancement en tâche de fond
 
 ## Existant
@@ -32,13 +32,12 @@ Panneau en bas du volet droit (onglet Sous-agents), à la place de la rubrique "
 - Tokens : entrée, cache lu, cache écrit, sortie, dont réflexion. Taux de lecture du cache (cache lu / entrée totale)
 - Modèle et effort : répartition des tokens par modèle et par effort quand ils ont changé en cours de session
 - Sous-agents : nombre, tokens et modèle de chacun, total ajouté à celui de la session
-- Part des jauges : % de la fenêtre 5 h et de la semaine attribués à la session (voir "Limites en tokens"), valeur API en euros
+- Part des jauges : % de la fenêtre 5 h et de la semaine attribués à la session (voir "Estimation des limites"), valeur API en euros
 
-## Limites en tokens
+## Estimation des limites
 
-- Estimation mesurée : HAICtor rapproche le coût au tarif de l'API des réponses d'une période (une par remise à zéro) et la hausse du % de la jauge sur la même période, et en déduit des dollars par point de %. Traduit en tokens équivalents du modèle le plus employé : "≈ X M tokens pour 100 %"
-- L'estimation s'affine au fil des relevés. Affichée avec "≈" sous chaque jauge, avec les tokens restants
-- Tokens pondérés au tarif de l'API ("tokens équivalents") : chaque type compte selon son prix rapporté au prix de l'entrée du modèle (cache lu, cache écrit, sortie). Plus fidèle à la montée de la jauge qu'une somme brute
+- Estimation mesurée : HAICtor rapproche le coût au tarif de l'API des réponses d'une période (une par remise à zéro) et la hausse du % de la jauge sur la même période, et en déduit des dollars par point de %. Plus fidèle à la montée de la jauge qu'une somme brute de tokens
+- L'estimation s'affine au fil des relevés. Elle sert à la part des jauges de chaque session et à la courbe de la fenêtre Statistiques, jamais affichée elle-même
 
 ## Valeur API en euros
 
@@ -70,8 +69,8 @@ Ouverte par un clic sur les jauges en bas de la fenêtre et depuis le menu.
 
 - Chaque relevé du service d'utilisation (toutes les 60 s) est gardé : heure, %, heure de remise à zéro
 - Courbes de la fenêtre Statistiques coupées quand deux relevés sont à plus de 15 min (65 min au-delà de 30 jours, où il ne reste qu'un relevé par heure), relevé isolé marqué d'un point
-- Prévision sous la jauge 5 h, au rythme de la dernière demi-heure : "limite atteinte vers 16 h 40", masquée si elle tombe après la remise à zéro
-- Ces relevés servent aussi à l'estimation de la limite en tokens et à la part de chaque session
+- Prévision à côté de la jauge 5 h (barre du bas), au rythme de la dernière demi-heure : "Limite atteinte vers 16:40", masquée si elle tombe après la remise à zéro. Les relevés seuls suffisent, sans attendre l'estimation en dollars
+- Ces relevés servent aussi à l'estimation des limites et à la part de chaque session
 
 ## Stockage et rattachement
 
@@ -86,8 +85,8 @@ Ouverte par un clic sur les jauges en bas de la fenêtre et depuis le menu.
 ## Risques
 
 - Format des `.jsonl` non documenté par Anthropic : peut changer avec une version de Claude Code. Champ absent : compté à 0, jamais d'erreur
-- Limite en tokens estimée : imprécise les premiers jours, et fausse si Anthropic change le calcul des jauges. Toujours affichée avec "≈"
-- Part des jauges d'une session : approchée quand plusieurs sessions tournent en même temps (répartie au prorata des tokens pondérés)
+- Limite estimée en dollars par point de % : imprécise les premiers jours, et fausse si Anthropic change le calcul des jauges
+- Part des jauges d'une session : approchée quand plusieurs sessions tournent en même temps (répartie au prorata du coût au tarif de l'API)
 - Sessions de l'application Claude ou d'un autre poste : elles font monter la jauge sans `.jsonl` sur ce poste, l'estimation en tient compte mal
 
 ## Modifications prévues
@@ -96,7 +95,7 @@ Ouverte par un clic sur les jauges en bas de la fenêtre et depuis le menu.
 - `UsageTracker` / `AccountUsagePoller` : chaque relevé enregistré dans la base
 - `UpdateService.CheckAsync` : relecture du taux dollar / euro
 - `SubagentsPanel` : rubrique "Tâches" remplacée par le panneau de statistiques de la session
-- `UsageBar` : limite estimée en tokens, tokens restants, prévision 5 h, clic qui ouvre la fenêtre Statistiques
+- `UsageBar` : prévision 5 h, clic qui ouvre la fenêtre Statistiques
 - Fenêtre `StatisticsWindow` (nouvelle) et entrée de menu
 - `MainWindow` : volet droit repliable, état gardé dans les réglages
 - Paramètres : taux dollar / euro et bouton de lecture en ligne
@@ -109,12 +108,11 @@ Ouverte par un clic sur les jauges en bas de la fenêtre et depuis le menu.
 - Statistiques de session en bas du volet droit, à la place de "Tâches" : rubrique jamais utilisée, tâches déjà visibles dans le chat
 - Fenêtre "Statistiques" pour la vue d'ensemble : ne prend pas de place quand on ne s'en sert pas
 - Coût en euros indicatif : l'abonnement rend les dollars peu parlants, les tokens restent la mesure principale
-- Limites exprimées en tokens : un pourcentage seul ne dit pas combien il reste
+- Heure prévue d'atteinte de la limite 5 h affichée, nombres de tokens (limite et restants) retirés : moins parlants que le % (Jean, 2026-12-22)
 - Historique complet : les statistiques sont utiles dès le premier jour
-- Limite en tokens estimée par mesure (tokens comptés / hausse du %), par modèle : seule voie sans limite publiée
 - Taux dollar / euro réglable, relu en ligne par un bouton et à chaque recherche de mise à jour de HAICtor : à jour sans appel réseau supplémentaire en continu
 - Panneau de session : tokens et cache, modèle et effort, sous-agents, part des jauges et coût
-- Limite estimée en dollars par point de % (coût au tarif de l'API), affichée en tokens équivalents : la jauge suit le coût, pas le volume brut
+- Limite estimée par mesure en dollars par point de % (coût au tarif de l'API) : seule voie sans limite publiée, et la jauge suit le coût, pas le volume brut
 - Tarifs dans le code de HAICtor : rien à régler pour l'utilisateur
 - Fenêtre Statistiques : temps, arborescence, modèle et effort, sessions les plus lourdes, courbe des jauges
 - Relevés des jauges gardés, courbe et prévision de l'heure d'atteinte de la limite 5 h

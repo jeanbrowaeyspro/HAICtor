@@ -1,4 +1,7 @@
+using HAICtor.Core.Usage;
+using HAICtor.Core.Activity;
 using HAICtor.Core.Stats;
+using HAICtor.Core.ViewModels;
 using Microsoft.Data.Sqlite;
 
 namespace HAICtor.Tests;
@@ -367,6 +370,46 @@ public class LimitEstimatorTests
         // 10 points en 30 min : les 50 restants en 150 min.
         Assert.Equal(Start.AddMinutes(180), LimitEstimator.Forecast(Readings(Start.AddHours(4)), now, span));
         Assert.Null(LimitEstimator.Forecast(Readings(Start.AddHours(2)), now, span));
+    }
+
+    [Fact]
+    public void Forecast_only_counts_readings_since_the_last_reset()
+    {
+        var reset = Start.AddHours(5);
+        GaugeReading[] readings =
+        [
+            new(Start, 1, Start.AddMinutes(5)), new(Start.AddMinutes(10), 20, reset), new(Start.AddMinutes(30), 40, reset),
+        ];
+
+        // 20 points en 20 min depuis la remise à zéro : les 60 restants en 60 min.
+        Assert.Equal(Start.AddMinutes(90), LimitEstimator.Forecast(readings, Start.AddMinutes(30), LimitEstimator.ForecastSpan));
+    }
+
+    [Fact]
+    public async Task Usage_bar_shows_when_the_limit_will_be_reached()
+    {
+        using var temp = new TempDirectory();
+        var database = new StatsDatabase(Path.Combine(temp.Path, "stats.db"));
+        var now = Start.AddMinutes(30);
+        var reset = Start.AddHours(4);
+        database.AddGauge(GaugeKind.FiveHour, new GaugeReading(Start, 40, reset));
+        database.AddGauge(GaugeKind.FiveHour, new GaugeReading(now, 50, reset));
+        var tracker = new UsageTracker();
+        var estimates = new UsageEstimates(database, tracker, () => now);
+        using var bar = new UsageBarViewModel(tracker, () => now, estimates);
+        tracker.UpdateAccount(new AccountUsage(new UsageGauge(50, reset), new UsageGauge(10, Start.AddDays(3))), now);
+        Assert.Equal("", bar.FiveHour.ReachedText);
+
+        // Aucune réponse comptée : pas d'estimation en dollars, la prévision s'affiche quand même.
+        await estimates.RefreshAsync();
+        Assert.Null(estimates.FiveHour);
+        Assert.Contains(UsageGaugeViewModel.TimeText(Start.AddMinutes(180), now), bar.FiveHour.ReachedText);
+        Assert.Equal("", bar.SevenDay.ReachedText);
+
+        // Heure passée sans nouvelle prévision : plus rien.
+        now = Start.AddMinutes(181);
+        bar.Refresh();
+        Assert.Equal("", bar.FiveHour.ReachedText);
     }
 }
 

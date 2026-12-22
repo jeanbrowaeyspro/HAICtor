@@ -412,6 +412,7 @@ public static class FrenchCatalog
         ["Week"] = "Semaine",
         ["{0}%"] = "{0} %",
         ["Resets {0}"] = "Remise à zéro {0}",
+        ["Limit reached around {0}"] = "Limite atteinte vers {0}",
         ["Usage limits of the account, read at {0}"] = "Limites d'utilisation du compte, lues à {0}",
         ["Usage limits of the account, read at {0} in the Claude Code status line"] =
             "Limites d'utilisation du compte, lues à {0} dans la barre d'état de Claude Code",

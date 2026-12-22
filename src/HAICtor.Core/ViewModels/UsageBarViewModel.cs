@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using HAICtor.Core.Activity;
 using HAICtor.Core.Localization;
+using HAICtor.Core.Stats;
 
 namespace HAICtor.Core.ViewModels;
 
@@ -14,6 +15,7 @@ public sealed class UsageGaugeViewModel(string labelKey, bool dateOnly = false) 
 {
     private UsageGauge? _gauge;
     private DateTimeOffset _now;
+    private DateTimeOffset? _reachedAt;
 
     public string Label => Localizer.Instance[labelKey];
 
@@ -42,6 +44,11 @@ public sealed class UsageGaugeViewModel(string labelKey, bool dateOnly = false) 
         ? Localizer.Instance.Format("Resets {0}", dateOnly ? resetsAt.ToLocalTime().ToString("d", CultureInfo.CurrentCulture) : TimeText(resetsAt, _now))
         : "";
 
+    /// <summary>"Limite atteinte vers 16:40", vide sans prévision, une fois l'heure passée ou si la remise à zéro arrive avant.</summary>
+    public string ReachedText => _reachedAt is { } reachedAt && reachedAt > _now && reachedAt < _gauge?.ResetsAt
+        ? Localizer.Instance.Format("Limit reached around {0}", TimeText(reachedAt, _now))
+        : "";
+
     /// <summary>Heure locale de remise à zéro : l'heure seule le jour même, sinon le jour et l'heure (culture courante).</summary>
     public static string TimeText(DateTimeOffset at, DateTimeOffset now)
     {
@@ -50,9 +57,11 @@ public sealed class UsageGaugeViewModel(string labelKey, bool dateOnly = false) 
         return local.ToString(format, CultureInfo.CurrentCulture);
     }
 
-    public void Update(UsageGauge? gauge, DateTimeOffset now)
+    /// <param name="reachedAt">Heure prévue d'atteinte de la limite, null si elle n'est pas connue.</param>
+    public void Update(UsageGauge? gauge, DateTimeOffset now, DateTimeOffset? reachedAt = null)
     {
         _gauge = gauge;
+        _reachedAt = reachedAt;
         _now = now;
         Refresh();
     }
@@ -66,23 +75,29 @@ public sealed class UsageGaugeViewModel(string labelKey, bool dateOnly = false) 
         OnPropertyChanged(nameof(Level));
         OnPropertyChanged(nameof(PercentText));
         OnPropertyChanged(nameof(ResetText));
+        OnPropertyChanged(nameof(ReachedText));
     }
 }
 
 /// <summary>
 /// Barre d'état en bas de la fenêtre : jauges des limites de 5 h et de la semaine (<see cref="UsageTracker"/>),
-/// mises à jour à chaque lecture des limites, par <see cref="Refresh"/> (remise à zéro passée) et au changement de langue.
+/// mises à jour à chaque lecture des limites et à chaque prévision, par <see cref="Refresh"/> (remise à zéro passée) et au changement de langue.
 /// </summary>
 public sealed class UsageBarViewModel : ObservableObject, IDisposable
 {
     private readonly UsageTracker _tracker;
     private readonly Func<DateTimeOffset> _clock;
+    private readonly UsageEstimates? _estimates;
 
-    public UsageBarViewModel(UsageTracker tracker, Func<DateTimeOffset>? clock = null)
+    /// <param name="estimates">Prévision de la limite 5 h, null pour ne pas l'afficher.</param>
+    public UsageBarViewModel(UsageTracker tracker, Func<DateTimeOffset>? clock = null, UsageEstimates? estimates = null)
     {
         _tracker = tracker;
+        _estimates = estimates;
         _clock = clock ?? (() => DateTimeOffset.Now);
-        _tracker.Changed += OnTrackerChanged;
+        _tracker.Changed += OnUsageChanged;
+        if (_estimates is not null)
+            _estimates.Changed += OnUsageChanged;
         Localizer.Instance.PropertyChanged += OnLanguageChanged;
         Refresh();
     }
@@ -153,7 +168,7 @@ public sealed class UsageBarViewModel : ObservableObject, IDisposable
     {
         var now = _clock();
         var current = _tracker.Current(now);
-        FiveHour.Update(current?.FiveHour, now);
+        FiveHour.Update(current?.FiveHour, now, _estimates?.FiveHourReachedAt);
         SevenDay.Update(current?.SevenDay, now);
         MistralPlan.Refresh();
         ToolTipText = current is null ? ""
@@ -167,11 +182,13 @@ public sealed class UsageBarViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
-        _tracker.Changed -= OnTrackerChanged;
+        _tracker.Changed -= OnUsageChanged;
+        if (_estimates is not null)
+            _estimates.Changed -= OnUsageChanged;
         Localizer.Instance.PropertyChanged -= OnLanguageChanged;
     }
 
-    private void OnTrackerChanged(object? sender, EventArgs e) => Refresh();
+    private void OnUsageChanged(object? sender, EventArgs e) => Refresh();
 
     private void OnLanguageChanged(object? sender, PropertyChangedEventArgs e) => Refresh();
 }

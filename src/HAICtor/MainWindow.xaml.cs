@@ -85,7 +85,7 @@ public partial class MainWindow : Window
         _statistics = new StatisticsOpener(Statistics, store, OpenStatisticsSession, themeManager);
         _contentSearch = new SidebarContentSearch(SidebarModel.Filter, text => Statistics.Database.SearchTexts(text));
         Statistics.Updated += (_, _) => _contentSearch.Refresh();
-        UsageModel = new UsageBarViewModel(Sessions.Usage);
+        UsageModel = new UsageBarViewModel(Sessions.Usage, estimates: Statistics.Estimates);
         UsageBar.DataContext = UsageModel;
         Sessions.MistralPlanUsageChanged += (_, _) => UsageModel.UpdateMistralPlan(Sessions.MistralPlanUsage);
         UsageBar.StatisticsRequested += (_, _) => _statistics.Show();

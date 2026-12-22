@@ -3,11 +3,13 @@ namespace HAICtor.Core.Stats;
 /// <summary>
 /// Estimation des limites 5 h et semaine, qu'Anthropic ne publie pas : les relevés des jauges sont découpés en périodes
 /// (une par remise à zéro), et le coût au tarif de l'API des réponses comptées sur chaque période est rapporté à la
-/// hausse du % sur la même période. Le résultat, en dollars par point de %, se traduit en tokens équivalents de
-/// n'importe quel modèle (<see cref="ModelPrice.TokensFor"/>).
+/// hausse du % sur la même période. Le résultat, en dollars par point de %, donne la part de jauge d'une session.
 /// </summary>
 public static class LimitEstimator
 {
+    /// <summary>Durée sur laquelle se calcule la prévision 5 h.</summary>
+    public static readonly TimeSpan ForecastSpan = TimeSpan.FromMinutes(30);
+
     /// <summary>Historique pris en compte pour chaque jauge.</summary>
     public static TimeSpan History(GaugeKind kind) => kind == GaugeKind.FiveHour ? TimeSpan.FromDays(14) : TimeSpan.FromDays(56);
 
@@ -59,14 +61,14 @@ public static class LimitEstimator
 
     /// <summary>
     /// Heure prévue d'atteinte de 100 % au rythme des relevés de la dernière <paramref name="span"/>, null si la jauge ne
-    /// monte pas, si les relevés couvrent moins d'un tiers de la durée, ou si l'heure tombe après la remise à zéro.
+    /// monte pas, si les relevés depuis la dernière remise à zéro couvrent moins d'un tiers de la durée, ou si l'heure tombe après la remise à zéro.
     /// </summary>
     public static DateTimeOffset? Forecast(IReadOnlyList<GaugeReading> readings, DateTimeOffset now, TimeSpan span)
     {
         var recent = readings.Where(r => r.At >= now - span && r.At <= now).ToList();
         if (recent.Count < 2)
             return null;
-        var (first, last) = (recent[0], recent[^1]);
+        var (first, last) = Periods(recent).Last();
         var elapsed = last.At - first.At;
         if (elapsed < span / 3 || last.Percent <= first.Percent || last.Percent >= 100 || last.ResetsAt is not { } reset)
             return null;

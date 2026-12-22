@@ -15,9 +15,6 @@ public sealed record ModelPrice(string DisplayName, double Input, double Output,
          + tokens.CacheWrite5m * Input * CacheWrite5mFactor
          + tokens.CacheWrite1h * Input * CacheWrite1hFactor
          + tokens.Output * Output) / 1_000_000 * (fast ? FastFactor : 1);
-
-    /// <summary>Tokens équivalents de ce modèle pour un montant en dollars.</summary>
-    public double TokensFor(double dollars) => dollars * 1_000_000 / Input;
 }
 
 /// <summary>

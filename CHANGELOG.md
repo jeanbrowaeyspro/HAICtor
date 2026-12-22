@@ -7,6 +7,7 @@ rubrique et en reprend le texte comme notes de la Release.
 ## [2.9.7] - 2026-12-22
 
 - Sessions Mistral : une session dont la création échoue ne laisse plus `vibe-acp` tourner, un message mal formé ou mal traité n'arrête plus la lecture des suivants, et une demande de l'agent reçoit toujours une réponse. Les tâches de fond arrêtées pendant une passe longue se terminent sans erreur.
+- Jauge 5 h : heure prévue d'atteinte de la limite affichée à côté de la remise à zéro ("Limite atteinte vers 16:40"), au rythme de la dernière demi-heure. Rien ne s'affiche si la limite ne serait pas atteinte avant la remise à zéro.
 
 ## [2.9.6] - 2026-12-21
 
