@@ -4,6 +4,10 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 `## [X.Y.0]` (livraison). La publication (publier.cmd, script commun du skill publication-versions) vérifie la
 rubrique et en reprend le texte comme notes de la Release.
 
+## [2.9.8] - 2026-12-22
+
+- Dictée : le message d'écoute est lu aussi sous la saisie, en fin de ligne sous le trait du bas comme le fait Claude Code 2.1.355, plus seulement au-dessus du trait du haut.
+
 ## [2.9.7] - 2026-12-22
 
 - Sessions Mistral : notifications d'autorisation et de fin de tour, mise en veille des sessions inactives avec les mêmes réglages que les sessions Claude, reprise après une mise à jour (autorisation en attente redemandée, saisie non envoyée remise), réponse depuis le tableau de bord, "Marquer comme non lue". Remote Control et le déplacement vers un autre projet, propres à Claude, ne sont plus proposés.
