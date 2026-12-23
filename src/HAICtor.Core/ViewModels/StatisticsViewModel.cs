@@ -46,7 +46,8 @@ public sealed class StatisticsViewModel(StatsDatabase database, Func<StatsPlaces
         private set => SetField(ref _report, value);
     }
 
-    public bool HasData => _report is { Tokens: > 0 };
+    public bool HasData => _report is { Tokens: > 0 } or { FiveHour.Count: > 0 } or { Week.Count: > 0 }
+        or { CodexFiveHour.Count: > 0 } or { CodexWeek.Count: > 0 };
 
     /// <summary>"12,3 M tokens".</summary>
     public string TotalText => _report is null ? "" : Localizer.Instance.Format("{0} tokens", TokenFormat.Short(_report.Tokens));

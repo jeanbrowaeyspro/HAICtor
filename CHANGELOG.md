@@ -4,6 +4,10 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 `## [X.Y.0]` (livraison). La publication (publier.cmd, script commun du skill publication-versions) vérifie la
 rubrique et en reprend le texte comme notes de la Release.
 
+## [2.9.12] - 2026-12-23
+
+- Dans les statistiques, les graphiques 5 h et semaine affichent chacun les courbes de Claude et de ChatGPT. L'historique ChatGPT commence au premier relevé de cette version.
+
 ## [2.9.11] - 2026-12-23
 
 - Source commune des agents (Paramètres, onglet Synchronisation) : consignes générales et règles écrites une seule fois dans `.haictor`, lues par Claude Code, Codex et Mistral Vibe. Un agent propose le découpage des consignes existantes, rien ne change avant validation, et la désactivation rétablit les fichiers d'origine.

@@ -19,7 +19,7 @@ Montrer dans HAICtor ce que consomment les sessions : modèle, effort, tokens (e
 - Lecture des fichiers de session : `HAICtor.Core/Transcripts` (`TranscriptMonitor`, `TranscriptTailReader`, `TranscriptLocator`). Emplacement : `<config>\projects\<dossier encodé>\<id>.jsonl`, `<config>` = `CLAUDE_CONFIG_DIR` de la session, sinon `%USERPROFILE%\.claude`
 - Sous-agents : `<id session>\subagents\agent-<id>.jsonl` et `.meta.json` (type d'agent, modèle), `SubagentFiles`
 - Chaque réponse du `.jsonl` porte : `model`, `usage.input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`, `output_tokens`, `output_tokens_details.thinking_tokens`, `service_tier`, `speed`. L'effort n'est pas sur la réponse : il est pris sur la ligne `api-request` qui la précède (`output_config.effort`)
-- Jauges 5 h et semaine : `UsageTracker` (HAICtor.Core/Activity), service d'utilisation du compte interrogé toutes les 60 s (`AccountUsagePoller`), barre d'état en secours. Aucune valeur n'est gardée dans le temps
+- Jauges 5 h et semaine de Claude lues toutes les 60 s par `AccountUsagePoller` et celles de ChatGPT toutes les 5 min par `CodexReading` et sur notification des sessions Codex
 - Affichage des jauges : `UsageBar` (HAICtor/Panels)
 - Volet droit : `TabControl RightPanel` (MainWindow.xaml), onglets Sous-agents, Commandes, Changements, Mémoire, Terminal. Largeur réglable par séparateur, jamais repliable
 - Onglet Sous-agents (`SubagentsPanel`) : liste des sous-agents, puis rubrique "Tâches" en bas, presque toujours vide ("Aucune tâche."). Les mêmes tâches s'affichent déjà dans le chat (`ChatTaskList`)
@@ -58,7 +58,7 @@ Panneau en bas du volet droit (onglet Sous-agents), à la place de la rubrique "
 Ouverte par un clic sur les jauges en bas de la fenêtre et depuis le menu.
 
 - Dans le temps : 30 jours, 12 semaines ou 12 mois, barres empilées en jetons bruts par modèle utilisé (nom affiché dérivé de l'identifiant, tarif connu ou non), rangés du plus consommé au moins consommé. Couleur mémorisée par modèle dans la base (`model_colors`) et gardée d'un affichage à l'autre, sauf si un modèle plus consommé de la même période l'a déjà : deux modèles d'un même graphique n'ont la même couleur que s'il en compte plus que les 10 de la palette
-- Courbe de la jauge 5 h sur 1, 3 ou 7 jours (boutons propres), courbe de la jauge semaine à part sur la période du haut (4 semaines glissantes au moins, 12 semaines, 12 mois), remises à zéro marquées d'un trait pointillé (voir ci-dessous)
+- Deux graphiques avec chacun une courbe Claude et une courbe ChatGPT. Le graphique 5 h porte sur 1, 3 ou 7 jours (boutons propres). Celui de la semaine suit la période du haut (30 jours, 12 semaines, 12 mois) et marque les remises à zéro de chaque forfait dans sa couleur. Au survol, chaque valeur est accompagnée de son heure de relevé
 - Rubrique "Détail", repliée par défaut :
   - Par groupe / projet / environnement, selon l'arborescence de HAICtor
   - Par modèle et par effort : répartition des tokens, tokens de sortie moyens par tour pour chaque niveau d'effort
@@ -66,10 +66,10 @@ Ouverte par un clic sur les jauges en bas de la fenêtre et depuis le menu.
 
 ## Historique des jauges 5 h et semaine
 
-- Chaque relevé du service d'utilisation (toutes les 60 s) est gardé : heure, %, heure de remise à zéro
+- Chaque jauge reçue est enregistrée séparément avec le fournisseur, l'heure, le pourcentage consommé et l'heure de remise à zéro. Une notification partielle de Codex ne redonne pas de date aux anciennes valeurs
 - Courbes de la fenêtre Statistiques coupées quand deux relevés sont à plus de 15 min (65 min au-delà de 30 jours, où il ne reste qu'un relevé par heure), relevé isolé marqué d'un point
 - Prévision à côté de la jauge 5 h (barre du bas), au rythme de la dernière demi-heure : "Limite atteinte vers 16:40", masquée si elle tombe après la remise à zéro. Les relevés seuls suffisent, sans attendre l'estimation en dollars
-- Ces relevés servent aussi à l'estimation des limites et à la part de chaque session
+- Seuls les relevés Claude servent aux estimations en pointillés, à la prévision et à la part de chaque session. L'historique ChatGPT commence au premier relevé enregistré
 
 ## Stockage et rattachement
 

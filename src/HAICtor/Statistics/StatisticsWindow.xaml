@@ -28,6 +28,26 @@
                 <Setter Property="VerticalAlignment" Value="Center" />
             </Style>
 
+            <Style x:Key="ChartLegend" TargetType="ItemsControl" BasedOn="{StaticResource {x:Type ItemsControl}}">
+                <Setter Property="ItemsPanel">
+                    <Setter.Value>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Setter Property="ItemTemplate">
+                    <Setter.Value>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,16,0">
+                                <Border Style="{StaticResource LegendSwatch}" Background="{Binding Brush}" />
+                                <TextBlock Text="{Binding Name}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
             <Style TargetType="ListView" BasedOn="{StaticResource {x:Type ListView}}">
                 <Setter Property="BorderThickness" Value="0" />
                 <Setter Property="Background" Value="Transparent" />
@@ -43,14 +63,16 @@
                 <!-- Jauge 5 h : durée propre, 1, 3 ou 7 jours. -->
                 <DockPanel Margin="0,16,0,8">
                     <TextBlock Text="{l:Tr '5 h gauge'}" Style="{StaticResource SpacedSectionTitle}" Margin="0,0,24,0" VerticalAlignment="Center" />
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <RadioButton x:Name="FiveHourDay1" Content="{l:Tr '1 day'}" GroupName="FiveHourSpan" Margin="0,0,16,0" Checked="OnFiveHourSpanChecked" Tag="1" />
-                        <RadioButton x:Name="FiveHourDay3" Content="{l:Tr '3 days'}" GroupName="FiveHourSpan" Margin="0,0,16,0" Checked="OnFiveHourSpanChecked" Tag="3" />
-                        <RadioButton x:Name="FiveHourDay7" Content="{l:Tr '7 days'}" GroupName="FiveHourSpan" Checked="OnFiveHourSpanChecked" Tag="7" IsChecked="True" />
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" DockPanel.Dock="Left">
+                        <RadioButton x:Name="FiveHourDay1" Content="{l:Tr '1 day'}" GroupName="FiveHourSpan" MinWidth="0" Margin="0,0,16,0" Checked="OnFiveHourSpanChecked" Tag="1" />
+                        <RadioButton x:Name="FiveHourDay3" Content="{l:Tr '3 days'}" GroupName="FiveHourSpan" MinWidth="0" Margin="0,0,16,0" Checked="OnFiveHourSpanChecked" Tag="3" />
+                        <RadioButton x:Name="FiveHourDay7" Content="{l:Tr '7 days'}" GroupName="FiveHourSpan" MinWidth="0" Checked="OnFiveHourSpanChecked" Tag="7" IsChecked="True" />
                     </StackPanel>
+                    <ItemsControl Style="{StaticResource ChartLegend}" ItemsSource="{Binding Series, ElementName=FiveHourChart}"
+                                  HorizontalAlignment="Right" VerticalAlignment="Center" />
                 </DockPanel>
-                <s:GaugeChart x:Name="FiveHourChart" Height="200" SeriesIndex="0" />
-                <TextBlock x:Name="FiveHourNote" Text="{l:Tr 'Dashed: estimated from the usage of the Claude Code sessions.'}"
+                <s:GaugeChart x:Name="FiveHourChart" Height="200" />
+                <TextBlock x:Name="FiveHourNote" Text="{l:Tr 'The dashed curve estimates Claude usage from Claude Code sessions.'}"
                            Style="{StaticResource MutedSmallText}" HorizontalAlignment="Right" Margin="0,4,0,0" Visibility="Collapsed" />
 
                 <!-- Période : commande tout ce qui suit (jauge semaine, jetons par modèle, détail). -->
@@ -69,28 +91,18 @@
                            Style="{StaticResource MutedSmallText}" Margin="0,24,0,0" TextWrapping="Wrap" />
 
                 <!-- Jauge semaine : suit la période, 4 semaines au moins. -->
-                <TextBlock Text="{l:Tr 'Week gauge'}" Style="{StaticResource SpacedSectionTitle}" />
-                <s:GaugeChart x:Name="WeekChart" Height="200" SeriesIndex="1" ShowResets="True" />
-                <TextBlock x:Name="WeekNote" Text="{l:Tr 'Dashed: estimated from the usage of the Claude Code sessions.'}"
+                <DockPanel Margin="0,24,0,8">
+                    <ItemsControl Style="{StaticResource ChartLegend}" ItemsSource="{Binding Series, ElementName=WeekChart}"
+                                  DockPanel.Dock="Right" VerticalAlignment="Center" />
+                    <TextBlock Text="{l:Tr 'Week gauge'}" Style="{StaticResource SpacedSectionTitle}" Margin="0" />
+                </DockPanel>
+                <s:GaugeChart x:Name="WeekChart" Height="200" ShowResets="True" />
+                <TextBlock x:Name="WeekNote" Text="{l:Tr 'The dashed curve estimates Claude usage from Claude Code sessions.'}"
                            Style="{StaticResource MutedSmallText}" HorizontalAlignment="Right" Margin="0,4,0,0" Visibility="Collapsed" />
 
                 <!-- Jetons par modèle -->
                 <TextBlock Text="{l:Tr 'Tokens by model'}" Style="{StaticResource SpacedSectionTitle}" />
-                <ItemsControl x:Name="Legend" Margin="0,0,0,8">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <WrapPanel />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,16,0">
-                                <Border Style="{StaticResource LegendSwatch}" Background="{Binding Brush}" />
-                                <TextBlock Text="{Binding Name}" />
-                            </StackPanel>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <ItemsControl x:Name="Legend" Style="{StaticResource ChartLegend}" Margin="0,0,0,8" />
                 <s:StackedBarChart x:Name="BarChart" Height="260" Report="{Binding Report}" />
 
                 <!-- Détail, replié par défaut. -->

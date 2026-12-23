@@ -1098,7 +1098,7 @@ public static class FrenchCatalog
         ["Tokens by model"] = "Jetons par modèle",
         ["5 h gauge"] = "Jauge 5 h",
         ["Week gauge"] = "Jauge semaine",
-        ["Dashed: estimated from the usage of the Claude Code sessions."] = "Pointillés : estimation d'après la consommation des sessions Claude Code.",
+        ["The dashed curve estimates Claude usage from Claude Code sessions."] = "La courbe en pointillés estime la consommation de Claude à partir des sessions Claude Code.",
         ["{0} (estimated)"] = "{0} (estimé)",
         ["1 day"] = "1 jour",
         ["3 days"] = "3 jours",

@@ -45,6 +45,7 @@ public partial class StatisticsWindow : Window
                 CheckPeriod();
         };
         statistics.Updated += OnStatisticsUpdated;
+        statistics.Gauges.Recorded += OnStatisticsUpdated;
         theme.Changed += OnThemeChanged;
         Localizer.Instance.PropertyChanged += OnFormatChanged;
         PreviewMouseWheel += OnPreviewMouseWheel;
@@ -57,6 +58,7 @@ public partial class StatisticsWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _statistics.Updated -= OnStatisticsUpdated;
+        _statistics.Gauges.Recorded -= OnStatisticsUpdated;
         _theme.Changed -= OnThemeChanged;
         Localizer.Instance.PropertyChanged -= OnFormatChanged;
         base.OnClosed(e);
@@ -65,26 +67,33 @@ public partial class StatisticsWindow : Window
     private void ShowReport()
     {
         var report = Model.Report;
-        Legend.ItemsSource = report?.Models.Select(model => new LegendItem(model.Name,
-            TryFindResource(ChartBase.SeriesBrushKey(model.Color)) as Brush ?? Brushes.Gray)).ToList();
+        Legend.ItemsSource = report?.Models.Select(model => new LegendItem(model.Name, SeriesBrush(model.Color))).ToList();
         EmptyHint.Visibility = Model.HasData ? Visibility.Collapsed : Visibility.Visible;
         ShowGauges();
     }
 
-    /// <summary>Courbe 5 h sur la durée choisie, courbe semaine sur la période choisie.</summary>
+    private Brush SeriesBrush(int index) => TryFindResource(ChartBase.SeriesBrushKey(index)) as Brush ?? Brushes.Gray;
+
+    /// <summary>Une même couleur par forfait sur les deux graphiques. Seul Claude dispose d'estimations.</summary>
     private void ShowGauges()
     {
-        var report = Model.Report;
-        FiveHourChart.Readings = report?.FiveHour;
-        WeekChart.Readings = report?.Week;
-        FiveHourChart.Estimate = report?.FiveHourEstimate;
-        WeekChart.Estimate = report?.WeekEstimate;
-        FiveHourNote.Visibility = report?.FiveHourEstimate.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        WeekNote.Visibility = report?.WeekEstimate.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (report is not null)
+        if (Model.Report is not { } report)
+            return;
+        Show(FiveHourChart, FiveHourNote, report.Now.AddDays(-_fiveHourDays), report.FiveHour, report.FiveHourEstimate, report.CodexFiveHour);
+        Show(WeekChart, WeekNote, report.WeekFrom, report.Week, report.WeekEstimate, report.CodexWeek);
+
+        void Show(GaugeChart chart, TextBlock note, DateTimeOffset from, IReadOnlyList<GaugeReading> claude,
+            IReadOnlyList<IReadOnlyList<GaugeReading>> estimate, IReadOnlyList<GaugeReading> codex)
         {
-            (FiveHourChart.From, FiveHourChart.To) = (report.Now.AddDays(-_fiveHourDays), report.Now);
-            (WeekChart.From, WeekChart.To) = (report.WeekFrom, report.Now);
+            (chart.From, chart.To) = (from, report.Now);
+            var series = new List<GaugeSeries>();
+            var estimated = estimate.Any(segment => segment.Count > 1 && segment[^2].At >= from);
+            if (estimated || claude.Count > 0 && claude[^1].At >= from)
+                series.Add(new GaugeSeries("Claude", SeriesBrush(0), claude, estimate));
+            if (codex.Count > 0 && codex[^1].At >= from)
+                series.Add(new GaugeSeries("ChatGPT", SeriesBrush(1), codex, []));
+            chart.Series = series;
+            note.Visibility = estimated ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 

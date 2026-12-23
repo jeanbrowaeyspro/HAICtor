@@ -195,6 +195,65 @@ public sealed class StatisticsTests : IDisposable
     }
 
     [Fact]
+    public void Gauge_charts_compare_both_accounts_in_each_theme_and_language()
+    {
+        var captures = Environment.GetEnvironmentVariable("HAICTOR_CAPTURES") ?? _temp.Path;
+        var paths = new AppPaths(_temp.Path);
+        var now = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.Now.ToUnixTimeSeconds());
+        var reset = now.AddHours(-4);
+        for (var i = 0; i <= 40; i++)
+        {
+            var at = now.AddMinutes((i - 40) * 15);
+            _database.AddGauge(GaugeKind.FiveHour, new(at, 10 + i % 20 * 3, null));
+            _database.AddGauge(GaugeKind.FiveHour, new(at, 5 + (i + 8) % 20 * 2, null), SessionProvider.Codex);
+            _database.AddGauge(GaugeKind.SevenDay, new(at, 32 + i / 4, now.AddDays(1)));
+            _database.AddGauge(GaugeKind.SevenDay, new(at, at < reset ? 70 + i / 4 : 9, at < reset ? reset : reset.AddDays(7)), SessionProvider.Codex);
+        }
+        UiThread.Run(() =>
+        {
+            var language = Localizer.Instance.Choice;
+            using var theme = new ThemeManager(UiThread.Application);
+            using var http = new HttpClient();
+            using var statistics = new StatisticsService(paths, new UsageTracker(), () => [], http);
+            theme.Apply(ThemeChoice.Dark);
+            var window = new StatisticsWindow(statistics, Places, _ => { }, theme);
+            try
+            {
+                Wait(window.Model.RefreshAsync());
+                window.FiveHourDay1.IsChecked = true;
+                var content = (System.Windows.FrameworkElement)window.Content;
+                foreach (var choice in new[] { ThemeChoice.Dark, ThemeChoice.Light })
+                foreach (var lang in new[] { LanguageChoice.French, LanguageChoice.English })
+                {
+                    theme.Apply(choice);
+                    Localizer.Instance.SetLanguage(lang);
+                    content.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background);
+                    UiThread.Render(content, 640, 680, Path.Combine(captures, $"gauges-{choice}-{lang}.png"));
+                    var texts = SubagentsPanelRenderTests.VisibleTexts(content);
+                    Assert.Equal(2, texts.Count(text => text == "Claude"));
+                    Assert.Equal(2, texts.Count(text => text == "ChatGPT"));
+                    foreach (var chart in new[] { window.FiveHourChart, window.WeekChart })
+                    {
+                        Assert.Equal(["Claude", "ChatGPT"], chart.Series.Select(s => s.Name));
+                        Assert.NotEqual(chart.Series[0].Brush, chart.Series[1].Brush);
+                        Assert.Empty(chart.Series[1].Estimate);
+                        var tip = chart.DescribeAt(now);
+                        Assert.Contains("Claude", tip);
+                        Assert.Contains("ChatGPT", tip);
+                        Assert.Contains(TokenFormat.Percent(chart == window.FiveHourChart ? 21 : 9), tip);
+                    }
+                }
+            }
+            finally
+            {
+                window.Close();
+                theme.Apply(ThemeChoice.Light);
+                Localizer.Instance.SetLanguage(language);
+            }
+        });
+    }
+
+    [Fact]
     public void Window_renders_dark_and_french()
     {
         var captures = Environment.GetEnvironmentVariable("HAICTOR_CAPTURES") ?? _temp.Path;
