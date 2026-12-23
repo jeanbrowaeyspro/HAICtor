@@ -99,6 +99,15 @@ Principe : un mot témoin, inventé pour l'essai, écrit à un seul endroit. Un 
 - `HAICtor.Core/Requests/PilotCommands` et `HAICtor/App` : commande `sync`.
 - Paramètres : partie "source commune" et textes dans les deux langues.
 
+## Après la première version
+
+- Skills et plugins dans la source commune, chargés par les trois agents, sans lien direct des agents avec GitHub.
+- Retour d'un skill modifié par un agent, puis publication (version, envoi).
+- Dépôt de plugins partagé avec une équipe : utilisé comme source sans changer son format.
+- Plugins activés selon le projet.
+- Mémoire des agents.
+- Retrait des mécanismes actuels de Vibe et Codex liés aux skills, puis suppression du dépôt local `claude-plugins`.
+
 ## Décisions et questions ouvertes
 
 ### Décisions prises
@@ -119,6 +128,11 @@ Questions ouvertes pour la première version : aucune.
 
 Après la première version :
 
-1. Un skill modifié par un agent : comment il revient dans la source.
-2. Plugins activés selon le projet.
-3. Mémoire des agents.
+1. Comment un skill modifié par un agent revient dans la source.
+2. Publication d'un skill modifié : automatique ou après validation.
+3. Dépôt de plugins d'une équipe.
+4. Chargement des skills par les agents.
+5. Plugins activés selon le projet.
+6. Mémoire des agents.
+7. Commandes, sous-agents, hooks et serveurs MCP des plugins.
+8. Un seul cahier des charges ou un second pour les plugins.
