@@ -83,8 +83,18 @@ public partial class App : Application
     }
 
     /// <summary>Commande --sync : le fil de l'interface reste libre pendant la synchronisation, qui y applique les réglages reçus.</summary>
-    private async Task SynchronizeThenExitAsync(AppPaths paths, PilotCommand command) =>
-        Shutdown(await PilotConsole.SynchronizeAsync(paths, command));
+    private async Task SynchronizeThenExitAsync(AppPaths paths, PilotCommand command)
+    {
+        var exitCode = 1;
+        try
+        {
+            exitCode = await PilotConsole.SynchronizeAsync(paths, command);
+        }
+        finally
+        {
+            Shutdown(exitCode);
+        }
+    }
 
     /// <summary>
     /// Copie de HAICtor qui mène une mise à jour : seulement sa fenêtre, au thème et dans la langue des réglages, sans
