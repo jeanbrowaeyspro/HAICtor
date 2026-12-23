@@ -104,8 +104,9 @@ Modes (écriture dans le dossier puis hors du dossier) :
 - Compactage : celui de Codex (automatique et `thread/compact/start`), sans bascule HAICtor. L'historique reste à l'écran.
 - Jetons et occupation du contexte : `thread/tokenUsage/updated`.
 - Forfait ChatGPT : jauges avec les jauges du compte (`account/rateLimits/read` et `updated`).
-- Sens des jauges (Jean, 2026-12-23) : les mêmes valeurs que pour Claude et Mistral, c'est-à-dire le pourcentage consommé. ChatGPT donne le pourcentage restant : afficher 100 moins cette valeur, jamais la valeur brute.
-- Protocole Codex : les champs ne disent pas tous la même chose. `usedPercent` (jauges 5 h et semaine) est nommé comme du consommé, `remainingPercent` (plafond de dépense) comme du restant. Avant de coder la conversion, comparer chaque champ avec l'affichage de ChatGPT, pour ne pas inverser deux fois.
+- Sens des jauges (Jean, 2026-12-23) : les mêmes valeurs que pour Claude et Mistral, c'est-à-dire le pourcentage consommé. ChatGPT affiche à l'utilisateur le pourcentage restant.
+- Jauges 5 h et semaine : `usedPercent` du protocole Codex est déjà le consommé, à afficher tel quel, sans conversion. Vérifié le 2026-12-23 : `usedPercent` 14 et 9 quand `/status` affiche 86 % et 91 % restants.
+- Plafond de dépense : `remainingPercent` est nommé comme du restant, afficher 100 moins cette valeur. Non vérifié, le compte n'a pas de plafond.
 
 ## Dictée et annonce vocales
 
