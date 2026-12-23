@@ -4,6 +4,21 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 `## [X.Y.0]` (livraison). La publication (publier.cmd, script commun du skill publication-versions) vérifie la
 rubrique et en reprend le texte comme notes de la Release.
 
+## [3.0] - 2026-12-24
+
+Reprend les versions d'essai 2.9.1 à 2.9.13.
+
+- Sessions Codex (ChatGPT) : troisième agent de HAICtor, avec votre abonnement. Même fil, mêmes modes, autorisations, questions, images, skills, dictée, conversation vocale, annonce vocale et jauges 5 h et semaine.
+- HAICtor s'utilise avec un seul compte, Claude, ChatGPT ou Mistral.
+- Source commune des agents (Paramètres, Synchronisation) : consignes, règles, plugins et mémoire écrits une seule fois, lus par Claude Code, Codex et Mistral Vibe, synchronisés entre les postes.
+- Superviseur vocal (désactivé par défaut, abonnement ChatGPT) : conversation à voix haute sur toutes les sessions. Première version, pas encore essayée avec un compte réel.
+- Sessions Mistral : dictée, notifications, mise en veille, reprise après mise à jour, ligne "L'agent travaille", réglages modifiables pendant un tour, suggestion du prochain message en option.
+- Pilotage depuis la ligne de commande ou un autre logiciel : afficher une session, lister, lire le dernier message, envoyer un message, ouvrir le tableau de bord. Catalogue des modèles publié.
+- Statistiques : jetons par modèle pour les trois agents, tarifs relus en ligne, heure prévue d'atteinte de la limite 5 h. La ligne "Valeur API" est retirée.
+- Modèles affichés avec leur numéro de version, pastille "Par défaut", nouvelles familles reprises d'elles-mêmes.
+- Images : "Copier" au clic droit. Barre latérale : défilement pendant un glisser-déposer.
+- Corrections sur la saisie, la dictée, les commandes "/" et la conservation des sessions.
+
 ## [2.9.13] - 2026-12-24
 
 - Statistiques : les jetons des sessions ChatGPT sont comptés par modèle, historique compris.
