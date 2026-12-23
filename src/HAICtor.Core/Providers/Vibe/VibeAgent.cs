@@ -16,7 +16,7 @@ namespace HAICtor.Core.Providers.Vibe;
 /// comprises), arrêt du tour, demandes d'autorisation, réglages (mode, modèle, réflexion) et quota du forfait.
 /// Tout ce qui arrive de l'agent passe par <c>post</c> (fil de l'interface) avant de toucher l'état.
 /// </summary>
-public sealed class VibeAgent : IVoiceTranscriber, IDisposable
+public sealed class VibeAgent : IChatAgent
 {
     /// <summary>Identifiant du réglage du modèle dans Vibe.</summary>
     public const string ModelConfigId = "model";
@@ -56,6 +56,8 @@ public sealed class VibeAgent : IVoiceTranscriber, IDisposable
 
     /// <summary>Fil de la conversation converti en entrées du chat, avec jetons, titre et commandes.</summary>
     public AcpTranscript Transcript { get; }
+
+    AgentTranscript IChatAgent.Transcript => Transcript;
 
     /// <summary>Identifiant de la session Vibe, connu après <see cref="OpenAsync"/>.</summary>
     public string? SessionId { get; private set; }
@@ -263,6 +265,8 @@ public sealed class VibeAgent : IVoiceTranscriber, IDisposable
         Publish();
     }
 
+    void IChatAgent.Answer(RelayPermission request, PermissionAnswer answer) => Answer(request, answer.Choice);
+
     /// <summary>
     /// Change un réglage ; seule la réponse de Vibe fait foi (une notification contraire peut la précéder).
     /// Tour en cours (message, commande silencieuse ou autre réglage) : rien n'est envoyé pendant le travail, le choix
@@ -378,6 +382,7 @@ public sealed class VibeAgent : IVoiceTranscriber, IDisposable
                 if (!quiet)
                 {
                     IsRunning = true;
+                    Transcript.BeginTurn();
                     Publish();
                 }
             });

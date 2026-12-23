@@ -13,7 +13,7 @@ namespace HAICtor.Sessions;
 /// </summary>
 internal sealed partial class SessionManager
 {
-    /// <summary>Modèle Claude qui résume une session Claude avant le passage à Mistral : le plus petit.</summary>
+    /// <summary>Modèle Claude qui résume une session Claude avant le passage à un autre agent : le plus petit.</summary>
     private const string ClaudeSummaryModel = "haiku";
 
     /// <summary>Sessions dont le résumé avant bascule est en cours.</summary>
@@ -30,7 +30,7 @@ internal sealed partial class SessionManager
 
     /// <summary>
     /// Modèle choisi d'une session déjà lancée qui appartient à l'autre fournisseur, null sinon. Un modèle absent du
-    /// catalogue (liste Mistral pas encore lue) ne dit rien du fournisseur.
+    /// catalogue (liste d'un agent pas encore lue) ne dit rien du fournisseur.
     /// </summary>
     private string? OtherProviderModel(Session session)
     {
@@ -123,7 +123,7 @@ internal sealed partial class SessionManager
     private static bool IsIdle(IRunningSession running) => running switch
     {
         ActiveSession active => active.Activity.State is SessionState.Idle or SessionState.Finished,
-        VibeSession vibe => vibe.State == SessionState.Idle,
+        AgentSession agent => agent.State == SessionState.Idle,
         _ => true,
     };
 
@@ -136,15 +136,15 @@ internal sealed partial class SessionManager
     {
         ActiveSession active => active.Source() is not null
             && (active.Activity.PromptSentAt is not null || active.Activity.Transcript is not { ContextTokens: null }),
-        VibeSession vibe => vibe.HasThread,
+        AgentSession agent => agent.HasThread,
         _ => false,
     };
 
     /// <summary>Résumé par le plus petit modèle du fournisseur en cours ; null sur un échec.</summary>
     private async Task<string?> SummarizeAsync(IRunningSession running)
     {
-        if (running is VibeSession vibe)
-            return await vibe.SummarizeAsync(BackgroundCompaction.SummaryRequest);
+        if (running is AgentSession agent)
+            return await agent.SummarizeAsync(BackgroundCompaction.SummaryRequest);
         if (running is not ActiveSession active || active.Source() is not { } source)
             return null;
         // Haiku d'abord ; conversation trop longue pour lui : le modèle par défaut de Claude Code.
@@ -163,7 +163,7 @@ internal sealed partial class SessionManager
     /// <summary>
     /// Bascule : l'agent en cours est arrêté, sa partie retenue pour l'affichage, puis le nouvel agent est lancé avec le
     /// message précédé du résumé. Retour vers Claude : le résumé est écrit dans le .jsonl de la session comme un
-    /// compactage et la conversation reprend sous le même identifiant. Vers Mistral : nouvelle session Vibe.
+    /// compactage et la conversation reprend sous le même identifiant. Vers un autre agent : nouvelle session chez lui.
     /// </summary>
     private void CompleteSwitch(IRunningSession running, string? summary, string? message)
     {
@@ -174,19 +174,19 @@ internal sealed partial class SessionManager
         var draft = running.Chat.DraftMessage;
         var part = session.Provider == SessionProvider.Claude
             ? new SessionPart(SessionProvider.Claude, session.ClaudeSessionId.ToString())
-            : session.VibeSessionId is { } vibeId ? new SessionPart(SessionProvider.Mistral, vibeId) : null;
+            : session.AgentSessionId is { } id ? new SessionPart(session.Provider, id) : null;
         if (part is not null && !session.Parts.Contains(part))
             session.Parts.Add(part);
         Log.Info($"Session \"{session.Name}\" : passage de {session.Provider} à {target}");
         if (running is ActiveSession active)
             End(active);
-        else if (running is VibeSession vibe)
-            EndVibe(vibe);
+        else if (running is AgentSession agent)
+            EndAgent(agent);
         _store.SetProvider(session, target);
         var prompt = summary is null || message is null ? message : BackgroundCompaction.ResumePrompt(summary, message);
-        if (target == SessionProvider.Mistral)
+        if (target != SessionProvider.Claude)
         {
-            session.VibeSessionId = null;
+            session.AgentSessionId = null;
             _store.SaveSessions();
             Start(session, prompt);
         }

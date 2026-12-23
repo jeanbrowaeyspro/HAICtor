@@ -504,7 +504,7 @@ public sealed partial class SessionManagerTests
         UiThread.Run(() =>
         {
             using var fixture = new Fixture(_ => Command("ping -n 60 127.0.0.1"));
-            var requested = new List<ActiveSession>();
+            var requested = new List<ActiveSession?>();
             fixture.Manager.ShellRequested += (_, active) => requested.Add(active);
             var node = fixture.NewSession();
             var active = fixture.Manager.Find(node.Session)!;

@@ -67,5 +67,5 @@ internal sealed class VibeAuth : IMistralAuth
     private static string Executable() => ExternalTools.Shared.VibeAcp ?? throw NotInstalled();
 
     private static InvalidOperationException NotInstalled() =>
-        new(Core.Localization.Localizer.Instance["Mistral Vibe is not installed."]);
+        new(Core.Localization.Localizer.Instance.Format("{0} is not installed.", "Mistral Vibe"));
 }

@@ -1,6 +1,7 @@
 using System.Globalization;
 using HAICtor.Core.Activity;
 using HAICtor.Core.Localization;
+using HAICtor.Core.Providers;
 using HAICtor.Core.Threading;
 using HAICtor.Core.Transcripts;
 using HAICtor.Core.ViewModels;
@@ -8,15 +9,17 @@ using HAICtor.Core.ViewModels;
 namespace HAICtor.Core.Chat;
 
 /// <summary>
-/// Ligne d'activité sous le fil d'un chat, tirée du .jsonl et des hooks (tour en cours pour Mistral Vibe), jamais de l'écran du terminal : étape en
+/// Ligne d'activité sous le fil d'un chat, tirée du .jsonl et des hooks (du fil de l'agent pour Mistral Vibe et Codex), jamais de l'écran du terminal : étape en
 /// cours ("Commande Lister le projet"), sinon "L'agent travaille…", puis le temps écoulé depuis le début du travail vu
 /// par HAICtor, les jetons de sortie du tour et les sous-agents en cours. Relue chaque seconde pendant le travail. Rien
 /// quand une question ou une autorisation attend. La minuterie s'arrête par <see cref="Dispose"/>.
 /// </summary>
 /// <param name="activity">Dernière activité de la session ; null quand Claude Code ne tourne pas.</param>
 /// <param name="turnRunning">Tour en cours d'un agent sans activité de session (Mistral Vibe), hors question ou autorisation.</param>
+/// <param name="thread">Fil d'un agent sans activité de session, pour ses jetons du tour et ses tâches.</param>
 /// <param name="step">Étape dont l'appel d'outil n'a pas encore de résultat ; null sans outil en cours.</param>
-public sealed class ChatWorkLine(Func<SessionActivity?> activity, Func<ChatStepItem?> step, TimeProvider clock, Func<bool>? turnRunning = null)
+public sealed class ChatWorkLine(Func<SessionActivity?> activity, Func<ChatStepItem?> step, TimeProvider clock, Func<bool>? turnRunning = null,
+    Func<AgentTranscript?>? thread = null)
     : ObservableObject, IDisposable
 {
     /// <summary>Mise à jour du temps écoulé.</summary>
@@ -75,7 +78,8 @@ public sealed class ChatWorkLine(Func<SessionActivity?> activity, Func<ChatStepI
         }
         var text = Localizer.Instance;
         Message = !working ? null : step() is { } running ? $"{text[running.Label]} {running.Text}".Trim() : text["The agent is working…"];
-        var tokens = current?.Transcript?.TurnOutputTokens ?? 0;
+        var agent = thread?.Invoke();
+        var tokens = current?.Transcript?.TurnOutputTokens ?? agent?.TurnOutputTokens ?? 0;
         var subagents = current?.RunningSubagents ?? 0;
         Details = !working ? null : string.Join(" · ", new[]
         {
@@ -84,7 +88,7 @@ public sealed class ChatWorkLine(Func<SessionActivity?> activity, Func<ChatStepI
             subagents > 0 ? text.Format(subagents == 1 ? "{0} task running" : "{0} tasks running", subagents) : null,
         }.OfType<string>());
         TaskText = !working ? null
-            : current?.Transcript?.Tasks.FirstOrDefault(task => task.Status == TranscriptTaskStatus.InProgress) is { } task ? task.ActiveForm ?? task.Subject
+            : (current?.Transcript?.Tasks ?? agent?.Tasks)?.FirstOrDefault(task => task.Status == TranscriptTaskStatus.InProgress) is { } task ? task.ActiveForm ?? task.Subject
             : null;
         IsWorking = working;
     }

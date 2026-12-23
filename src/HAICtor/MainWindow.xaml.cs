@@ -121,7 +121,7 @@ public partial class MainWindow : Window
         SessionRequests = new SessionRequestService(paths, settings, store, SidebarModel, Sessions, Dispatcher, AboutContent.Version,
             (id, message) => Notifications.ShowMessage("HAICtor", message, id), () => this.BringToFront(),
             () => _sync?.SyncOnceAsync() ?? Task.FromResult((false, Localizer.Instance["Synchronization is not ready."])));
-        Prerequisites = new PrerequisitesOpener(settings, paths, this, PrerequisiteUpdatesItem, Sessions.FreeVibeAsync,
+        Prerequisites = new PrerequisitesOpener(settings, paths, this, PrerequisiteUpdatesItem, () => Sessions.FreeAgentAsync(Core.Model.SessionProvider.Mistral),
             (title, message) => Notifications.ShowMessage(title, message));
         Reminders = new ReminderScheduler(new ReminderStore(paths.RemindersFile));
         ReminderBanner.Scheduler = Reminders;

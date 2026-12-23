@@ -5,8 +5,8 @@ using HAICtor.Core.Transcripts;
 namespace HAICtor.Core.Providers;
 
 /// <summary>
-/// Copies des fils des sessions Mistral Vibe gardées par HAICtor (éléments du fil déjà convertis), une par session
-/// Vibe : une session arrêtée ou passée par Mistral s'affiche sans relancer Vibe ni lire ses fichiers.
+/// Copies des fils d'un agent sans terminal gardées par HAICtor (éléments du fil déjà convertis), une par session de
+/// l'agent : une session arrêtée ou passée par lui s'affiche sans le relancer ni lire ses fichiers.
 /// </summary>
 public sealed class AgentThreads(string directory)
 {

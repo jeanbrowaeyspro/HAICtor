@@ -286,6 +286,22 @@ public class AcpTests
     }
 
     [Fact]
+    public void Output_tokens_of_a_turn_exclude_the_turns_before()
+    {
+        var transcript = new AcpTranscript();
+        void Usage(int output) =>
+            transcript.Apply(Update($$$"""{"sessionUpdate":"usage_update","used":100,"size":1000,"_meta":{"totalTokens":5000,"completionTokens":{{{output}}}}}"""));
+
+        transcript.BeginTurn();
+        Usage(300);
+        Assert.Equal(300, transcript.TurnOutputTokens);
+        transcript.BeginTurn();
+        Assert.Equal(0, transcript.TurnOutputTokens);
+        Usage(450);
+        Assert.Equal(150, transcript.TurnOutputTokens);
+    }
+
+    [Fact]
     public void Usage_title_and_commands_are_kept()
     {
         var transcript = new AcpTranscript();

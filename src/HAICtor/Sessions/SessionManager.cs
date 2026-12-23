@@ -233,9 +233,9 @@ internal sealed partial class SessionManager : IDisposable
             _switchOnReady[session.Id] = (model, prompt);
             prompt = null;
         }
-        if (session.Provider == SessionProvider.Mistral)
+        if (session.Provider != SessionProvider.Claude)
         {
-            StartVibe(session, prompt);
+            StartAgent(session, prompt);
             return;
         }
 
@@ -503,7 +503,7 @@ internal sealed partial class SessionManager : IDisposable
 
     /// <summary>
     /// Conversations d'avant la conversation en cours, en tête du chat, la plus récente en premier : les parties menées
-    /// par l'autre agent (fil Claude lu dans son .jsonl, fil Mistral dans sa copie), puis celles d'avant les compactages
+    /// par l'autre agent (fil Claude lu dans son .jsonl, celui d'un autre agent dans sa copie), puis celles d'avant les compactages
     /// des versions précédentes (aucune ligne pour un fichier disparu).
     /// </summary>
     private void ShowEarlier(Session session, SessionLaunchInfo info, ChatViewModel chat)
@@ -512,7 +512,7 @@ internal sealed partial class SessionManager : IDisposable
         Func<IReadOnlyList<TranscriptEntry>> Claude(Guid id) =>
             () => TranscriptEntries.ReadFile(TranscriptLocator.Locate(root, info.WorkingDirectory, id));
         var parts = session.Parts.Where(part => !IsCurrentPart(session, part))
-            .Select(part => part.Provider == SessionProvider.Mistral ? () => VibeThreads.Read(part.Id)
+            .Select(part => part.Provider != SessionProvider.Claude ? () => KindOf(part.Provider).Threads.Read(part.Id)
                 : Guid.TryParse(part.Id, out var id) ? Claude(id)
                 : null)
             .OfType<Func<IReadOnlyList<TranscriptEntry>>>();
@@ -523,22 +523,22 @@ internal sealed partial class SessionManager : IDisposable
 
     /// <summary>Partie menée par l'agent en cours, affichée comme conversation en cours.</summary>
     private static bool IsCurrentPart(Session session, SessionPart part) => part.Provider == session.Provider
-        && part.Id == (session.Provider == SessionProvider.Claude ? session.ClaudeSessionId.ToString() : session.VibeSessionId);
+        && part.Id == (session.Provider == SessionProvider.Claude ? session.ClaudeSessionId.ToString() : session.AgentSessionId);
 
     /// <summary>Fichier .jsonl de la session (qui n'existe pas forcément).</summary>
     internal string TranscriptPath(SessionLaunchInfo info) =>
         TranscriptLocator.Locate(ProjectsRootOf(info), info.WorkingDirectory, info.ClaudeSessionId);
 
     /// <summary>
-    /// Lecture du fil de la conversation en cours (copie Mistral, ou .jsonl Claude), à lancer hors du fil de
-    /// l'interface : fil vide si la session n'a pas de copie Mistral ou si son environnement est introuvable.
+    /// Lecture du fil de la conversation en cours (copie gardée par HAICtor, ou .jsonl Claude), à lancer hors du fil de
+    /// l'interface : fil vide si la session n'a pas de copie ou si son environnement est introuvable.
     /// </summary>
     internal Func<IReadOnlyList<TranscriptEntry>> CurrentEntries(Session session)
     {
-        if (session.Provider == SessionProvider.Mistral)
+        if (session.Provider != SessionProvider.Claude)
         {
-            var threads = VibeThreads;
-            return session.VibeSessionId is { Length: > 0 } id ? () => threads.Read(id) : () => [];
+            var threads = KindOf(session.Provider).Threads;
+            return session.AgentSessionId is { Length: > 0 } id ? () => threads.Read(id) : () => [];
         }
         return TryGetLaunchInfo(session) is { } info && TranscriptPath(info) is var path
             ? () => TranscriptEntries.ReadFile(path)
@@ -553,13 +553,13 @@ internal sealed partial class SessionManager : IDisposable
     {
         var history = new SessionHistory(session, text => Relaunch(session, text), _pastedImages, DecisionLog(session));
         // Environnement de la session introuvable, ou historique en cours de déplacement : chat vide.
-        if (session.Provider == SessionProvider.Mistral && TryGetLaunchInfo(session) is { } vibeInfo)
+        if (session.Provider != SessionProvider.Claude && TryGetLaunchInfo(session) is { } agentInfo)
         {
-            // Fil Mistral : la copie gardée par HAICtor, sans relancer Vibe.
-            if (session.VibeSessionId is { } id)
-                history.Chat.Apply(VibeThreads.Read(id), restarted: false);
-            history.Chat.Input.SetProject(vibeInfo.WorkingDirectory, TranscriptLocator.ConfigDirectory());
-            ShowEarlier(session, vibeInfo, history.Chat);
+            // Copie du fil gardée par HAICtor, sans relancer l'agent.
+            if (session.AgentSessionId is { } id)
+                history.Chat.Apply(KindOf(session.Provider).Threads.Read(id), restarted: false);
+            history.Chat.Input.SetProject(agentInfo.WorkingDirectory, TranscriptLocator.ConfigDirectory());
+            ShowEarlier(session, agentInfo, history.Chat);
         }
         else if (!Moves.IsMoving(session) && TryGetLaunchInfo(session) is { } info)
         {
@@ -897,8 +897,8 @@ internal sealed partial class SessionManager : IDisposable
     {
         if (DisplayedSession is { } active)
             RefreshState(active);
-        else if (DisplayedVibe is { } vibe)
-            RefreshVibeState(vibe);
+        else if (DisplayedAgent is { } agent)
+            RefreshAgentState(agent);
     }
 
     /// <summary>
@@ -926,7 +926,7 @@ internal sealed partial class SessionManager : IDisposable
         var now = DateTimeOffset.Now;
         return _active.Values.Where(a => a.Activity.IsWorkingAt(now) || a.Activity.RunningSubagents > 0)
             .Select(a => a.Session)
-            .Concat(_vibe.Values.Where(v => v.Agent.IsRunning).Select(v => v.Session)).ToList();
+            .Concat(_agents.Values.Where(v => v.Agent.IsRunning).Select(v => v.Session)).ToList();
     }
 
     /// <summary>
@@ -934,7 +934,7 @@ internal sealed partial class SessionManager : IDisposable
     /// moins de <see cref="ChatViewModel.TypingIdleDelay"/>. Retient une mise à jour en attente.
     /// </summary>
     public bool IsTyping() =>
-        _active.Values.Any(active => active.Chat.IsTyping) || _vibe.Values.Any(vibe => vibe.Chat.IsTyping)
+        _active.Values.Any(active => active.Chat.IsTyping) || _agents.Values.Any(agent => agent.Chat.IsTyping)
         || _history?.Chat.IsTyping == true;
 
     /// <summary>
@@ -948,7 +948,7 @@ internal sealed partial class SessionManager : IDisposable
         var waiting = _active.Values
             .Where(a => a.Activity.StateAt(now) == SessionState.WaitingForInput || a.Activity.AsksInTerminal)
             .Select(a => a.Session)
-            .Concat(_vibe.Values.Where(v => v.State == SessionState.WaitingForInput).Select(v => v.Session)).ToList();
+            .Concat(_agents.Values.Where(v => v.State == SessionState.WaitingForInput).Select(v => v.Session)).ToList();
         foreach (var session in waiting)
             session.AskAgainAtStartup = true;
 
@@ -1020,8 +1020,8 @@ internal sealed partial class SessionManager : IDisposable
     {
         if (Find(session) is { } active)
             End(active);
-        else if (FindVibe(session) is { } vibe)
-            EndVibe(vibe);
+        else if (FindAgent(session) is { } agent)
+            EndAgent(agent);
     }
 
     /// <summary>Fermeture de l'application : toutes les sessions sont arrêtées, aucun processus ne reste.</summary>
@@ -1052,12 +1052,12 @@ internal sealed partial class SessionManager : IDisposable
             _store.SetState(active.Session, SessionState.Ended);
         }
         _active.Clear();
-        foreach (var vibe in _vibe.Values)
+        foreach (var agent in _agents.Values)
         {
-            vibe.Dispose();
-            _store.SetState(vibe.Session, SessionState.Ended);
+            agent.Dispose();
+            _store.SetState(agent.Session, SessionState.Ended);
         }
-        _vibe.Clear();
+        _agents.Clear();
         Bar.Dispose();
     }
 
@@ -1068,8 +1068,9 @@ internal sealed partial class SessionManager : IDisposable
         // Le chat (et le terminal) d'une session qui vient de s'arrêter reste affiché tant qu'elle est sélectionnée.
         if (FindRunning(session) is { } running)
             Show(session, running.View);
-        // Session Mistral sans copie de son fil (créée hors de HAICtor) : seul Vibe peut le rejouer.
-        else if (_shown != session && session.Provider == SessionProvider.Mistral && !VibeThreads.Exists(session.VibeSessionId))
+        // Session d'un autre agent sans copie de son fil (créée hors de HAICtor) : seul cet agent peut le redonner.
+        else if (_shown != session && session.Provider != SessionProvider.Claude
+                 && !KindOf(session.Provider).Threads.Exists(session.AgentSessionId))
             Start(session);
         else if (_shown != session)
             ShowHistory(session);
@@ -1093,8 +1094,8 @@ internal sealed partial class SessionManager : IDisposable
     {
         if (Find(session) is { } active)
             RefreshState(active);
-        else if (FindVibe(session) is { } vibe)
-            RefreshVibeState(vibe);
+        else if (FindAgent(session) is { } agent)
+            RefreshAgentState(agent);
     }
 
     /// <summary>Session sous les yeux de l'utilisateur (affichée, fenêtre active) ou qui reçoit un message : elle est vue.</summary>
@@ -1132,7 +1133,7 @@ internal sealed partial class SessionManager : IDisposable
     /// <summary>Session Claude ou Mistral arrêtée : minuteries arrêtées s'il n'en reste aucune, état Arrêtée dans la barre latérale.</summary>
     private void MarkEnded(Session session)
     {
-        if (_active.Count == 0 && _vibe.Count == 0)
+        if (_active.Count == 0 && _agents.Count == 0)
         {
             _memoryTimer.Stop();
             _sleepTimer.Stop();
@@ -1196,8 +1197,8 @@ internal sealed partial class SessionManager : IDisposable
     private void UpdateBar()
     {
         var active = DisplayedSession;
-        var vibe = DisplayedVibe;
-        if (active is not null || vibe is not null || _host.Content is not SessionView view)
+        var agent = DisplayedAgent;
+        if (active is not null || agent is not null || _host.Content is not SessionView view)
             _stopped = null;
         else
         {
@@ -1206,8 +1207,8 @@ internal sealed partial class SessionManager : IDisposable
             if (view.Chat.Input.Controls is null)
                 view.Chat.Input.Controls = _stopped;
         }
-        Bar.Current = active?.Controls ?? vibe?.Controls ?? _stopped;
-        Bar.Chat = active?.Chat ?? vibe?.Chat;
+        Bar.Current = active?.Controls ?? agent?.Controls ?? _stopped;
+        Bar.Chat = active?.Chat ?? agent?.Chat;
     }
 
     /// <summary>Barre de la session arrêtée affichée, null si la session affichée tourne ou s'il n'y en a pas.</summary>
@@ -1225,8 +1226,8 @@ internal sealed partial class SessionManager : IDisposable
             if (active.Activity.State != active.Session.State)
                 RefreshState(active);
         }
-        foreach (var vibe in _vibe.Values)
-            _sidebar.UpdateSessionMemory(vibe.Session, vibe.MemoryBytes);
+        foreach (var agent in _agents.Values)
+            _sidebar.UpdateSessionMemory(agent.Session, agent.MemoryBytes);
     }
 
     /// <summary>Inactivité après laquelle une session non affichée est mise en veille, null pour jamais.</summary>
@@ -1313,7 +1314,7 @@ internal sealed partial class SessionManager : IDisposable
         {
             ActiveSession active => active.Activity.RunningSubagents == 0
                 && active.Controls.Compaction?.State != CompactionState.Running,
-            VibeSession vibe => vibe.IsAtRest,
+            AgentSession agent => agent.IsAtRest,
             _ => false,
         };
 
@@ -1351,10 +1352,10 @@ internal sealed partial class SessionManager : IDisposable
             active.Terminal.Palette = palette;
             active.Shell.Palette = palette;
         }
-        foreach (var vibe in _vibe.Values)
+        foreach (var agent in _agents.Values)
         {
-            vibe.Shell.Palette = palette;
-            vibe.Console.Palette = palette;
+            agent.Shell.Palette = palette;
+            agent.Console.Palette = palette;
         }
         if (_host.Content is SessionView { Terminal: { } shown })
             shown.Palette = palette;

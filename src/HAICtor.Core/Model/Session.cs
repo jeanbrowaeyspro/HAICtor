@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using HAICtor.Core.Sessions;
 
 namespace HAICtor.Core.Model;
@@ -34,6 +35,9 @@ public enum SessionProvider
 
     /// <summary>Mistral Vibe, piloté par le protocole ACP (vibe-acp), sans terminal.</summary>
     Mistral,
+
+    /// <summary>Codex (compte ChatGPT), piloté par son serveur d'application (codex app-server), sans terminal.</summary>
+    Codex,
 }
 
 /// <summary>Conversation avec Claude Code, toujours rattachée à un projet et à un environnement.</summary>
@@ -103,6 +107,34 @@ public sealed class Session : WorkspaceItem
     /// lancement et après une bascule vers Claude (le retour vers Mistral ouvre une nouvelle session Vibe).
     /// </summary>
     public string? VibeSessionId { get; set; }
+
+    /// <summary>
+    /// Identifiant du fil dans Codex (thread/start, puis thread/resume à la reprise), null avant son premier lancement et
+    /// après une bascule vers un autre agent.
+    /// </summary>
+    public string? CodexThreadId { get; set; }
+
+    /// <summary>
+    /// Identifiant de la conversation en cours chez un agent sans terminal (<see cref="VibeSessionId"/> ou
+    /// <see cref="CodexThreadId"/> selon <see cref="Provider"/>), null pour Claude.
+    /// </summary>
+    [JsonIgnore]
+    public string? AgentSessionId
+    {
+        get => Provider switch
+        {
+            SessionProvider.Mistral => VibeSessionId,
+            SessionProvider.Codex => CodexThreadId,
+            _ => null,
+        };
+        set
+        {
+            if (Provider == SessionProvider.Mistral)
+                VibeSessionId = value;
+            else if (Provider == SessionProvider.Codex)
+                CodexThreadId = value;
+        }
+    }
 
     /// <summary>
     /// Parties de la conversation menées par un autre agent que l'actuel, la plus ancienne en premier : affichées

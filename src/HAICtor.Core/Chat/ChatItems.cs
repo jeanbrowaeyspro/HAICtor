@@ -170,10 +170,16 @@ public sealed class ChatPromptItem : ChatItem
     public bool IsPending => _status is not null;
 }
 
-/// <summary>Texte de Claude, en Markdown.</summary>
+/// <summary>Texte de l'agent, en Markdown ; complété sur place tant que l'agent l'écrit (<see cref="ChatViewModel.ShowLiveReply"/>).</summary>
 public sealed class ChatReplyItem(DateTimeOffset time, string markdown) : ChatItem(time)
 {
-    public string Markdown { get; } = markdown;
+    private string _markdown = markdown;
+
+    public string Markdown
+    {
+        get => _markdown;
+        internal set => SetField(ref _markdown, value);
+    }
 }
 
 /// <summary>

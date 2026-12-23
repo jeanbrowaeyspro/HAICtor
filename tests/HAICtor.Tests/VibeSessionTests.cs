@@ -25,9 +25,9 @@ public class VibeSessionTests
         UiThread.Run(() =>
         {
             // Sans dossier des fils, la lecture de la copie échoue après le lancement du processus.
-            Assert.ThrowsAny<Exception>(() => new VibeSession(session, executable, temp.Path, new Dictionary<string, string>(),
+            Assert.ThrowsAny<Exception>(() => new VibeSession(new AgentSessionSetup(session, executable, temp.Path, new Dictionary<string, string>(),
                 new SessionOptions(), TerminalPalette.Dark, () => new TerminalLaunchSpec("cmd.exe", ["/q"], temp.Path, new Dictionary<string, string?>()),
-                null, Dispatcher.CurrentDispatcher, null!));
+                null, Dispatcher.CurrentDispatcher, null!)));
         });
 
         Assert.True(SpinWait.SpinUntil(() => Process.GetProcessesByName(name).Length == 0, TimeSpan.FromSeconds(5)));

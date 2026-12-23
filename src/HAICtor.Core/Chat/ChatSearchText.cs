@@ -10,7 +10,7 @@ namespace HAICtor.Core.Chat;
 /// </summary>
 public static class ChatSearchText
 {
-    private static readonly ConditionalWeakTable<ChatReplyItem, string> ReplyTexts = [];
+    private static readonly ConditionalWeakTable<string, string> ReplyTexts = [];
 
     /// <summary>Objets affichés de <paramref name="item"/> et leur texte, dans l'ordre de l'écran.</summary>
     public static IEnumerable<(object Source, string Text)> Of(ChatItem item, bool showThinking)
@@ -21,7 +21,7 @@ public static class ChatSearchText
                 yield return (prompt, prompt.Text);
                 break;
             case ChatReplyItem reply:
-                yield return (reply, ReplyTexts.GetValue(reply, r => Plain(r.Markdown)));
+                yield return (reply, ReplyTexts.GetValue(reply.Markdown, Plain));
                 break;
             case ChatFilesItem files:
                 yield return (files, files.Caption);

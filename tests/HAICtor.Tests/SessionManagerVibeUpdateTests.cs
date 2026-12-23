@@ -10,7 +10,7 @@ public sealed partial class SessionManagerTests
 {
     private static UpdateClearance FreeVibe(Fixture fixture)
     {
-        var freeing = fixture.Manager.FreeVibeAsync();
+        var freeing = fixture.Manager.FreeAgentAsync(SessionProvider.Mistral);
         PumpUntil(() => freeing.IsCompleted);
         return freeing.Result;
     }

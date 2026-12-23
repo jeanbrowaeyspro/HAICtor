@@ -99,7 +99,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         _clock = clock ?? TimeProvider.System;
         _queue = new ChatSendQueue(Items, console, _clock, () => IsRunning);
         Work = new ChatWorkLine(() => _activity, () => _lastStep is { Call.HasResult: false } step ? step : null, _clock,
-            HasTerminal ? null : () => IsRunning && Permissions.Count == 0 && _question is null);
+            HasTerminal ? null : () => IsRunning && Permissions.Count == 0 && _question is null, () => AgentThread);
         PastedImages = pastedImages;
         SendCommand = new RelayCommand(() => SendAsync().Forget());
         InterruptCommand = new RelayCommand(() => _console.SendTextAsync(Escape, submit: false).Forget());
@@ -550,6 +550,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
             Commands.Clear();
             _tools.Clear();
             _lastStep = null;
+            _liveReply = null;
             _branches.Clear();
             _shownDecisions.Clear();
             _decidedTools.Clear();
@@ -574,7 +575,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
                 _queue.ApplyQueue(entry);
                 break;
             case TranscriptEntryKind.Text:
-                AddItem(new ChatReplyItem(entry.Time, entry.Text));
+                CompleteReply(entry);
                 break;
             case TranscriptEntryKind.ToolUse:
                 var tool = new ChatToolItem(entry.Time, entry.Title ?? "", entry.Summary ?? "", entry.Text, entry.ToolUseId);

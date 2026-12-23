@@ -105,16 +105,16 @@ public static class FrenchCatalog
         ["RAM used by the session shown, terminal included"] = "RAM utilisée par la session affichée, terminal compris",
         ["Context {0}%"] = "Contexte {0} %",
         ["The agent could not be started: {0}"] = "Impossible de lancer l'agent : {0}",
-        ["Mistral Vibe could not be started: {0}"] = "Impossible de lancer Mistral Vibe : {0}",
-        ["Mistral Vibe is being updated. Start the session again once the update is finished."] =
-            "Mistral Vibe est en cours de mise à jour. Relancez la session une fois la mise à jour terminée.",
-        ["Mistral Vibe is still answering HAICtor (account, models or plan). Try again in a moment."] =
-            "Mistral Vibe répond encore à HAICtor (compte, modèles ou forfait). Réessayez dans un instant.",
-        ["the session \"{0}\" is using Mistral Vibe. Wait until it has finished or stop it, then try again."] =
-            "la session \"{0}\" utilise Mistral Vibe. Attendez qu'elle ait fini ou arrêtez-la, puis réessayez.",
-        ["Mistral Vibe is running outside HAICtor. Close it, then try again."] =
-            "Mistral Vibe tourne hors de HAICtor. Fermez-le, puis réessayez.",
-        ["Mistral Vibe is not installed."] = "Mistral Vibe n'est pas installé.",
+        ["{0} could not be started: {1}"] = "Impossible de lancer {0} : {1}",
+        ["{0} is being updated. Start the session again once the update is finished."] =
+            "{0} est en cours de mise à jour. Relancez la session une fois la mise à jour terminée.",
+        ["{0} is still answering HAICtor (account, models or plan). Try again in a moment."] =
+            "{0} répond encore à HAICtor (compte, modèles ou forfait). Réessayez dans un instant.",
+        ["the session \"{0}\" is using {1}. Wait until it has finished or stop it, then try again."] =
+            "la session \"{0}\" utilise {1}. Attendez qu'elle ait fini ou arrêtez-la, puis réessayez.",
+        ["{0} is running outside HAICtor. Close it, then try again."] =
+            "{0} tourne hors de HAICtor. Fermez-le, puis réessayez.",
+        ["{0} is not installed."] = "{0} n'est pas installé.",
         ["Mistral Vibe is not connected to your Mistral account."] = "Mistral Vibe n'est pas connecté à votre compte Mistral.",
         ["Vibe plan"] = "Forfait Vibe",
         ["{0}: the install command was not found."] = "{0} : la commande d'installation est introuvable.",
