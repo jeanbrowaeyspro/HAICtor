@@ -168,9 +168,26 @@ public sealed class CodexClient
     public async Task<CodexOpened> ResumeThreadAsync(string threadId, string directory, CodexSettings settings) =>
         Opened(await RequestAsync("thread/resume", settings.ForThread(new JsonObject { ["threadId"] = threadId, ["cwd"] = directory })));
 
+    /// <summary>Fil avec son historique, sans le reprendre.</summary>
+    public async Task<JsonElement> ReadThreadAsync(string threadId) =>
+        (await RequestAsync("thread/read", new JsonObject { ["threadId"] = threadId, ["includeTurns"] = true })).TryGetProperty("thread", out var thread)
+            ? thread
+            : default;
+
     /// <summary>Copie durable d'un fil ; identifiant de la copie.</summary>
-    public async Task<string> ForkAsync(string threadId) =>
-        Opened(await RequestAsync("thread/fork", new JsonObject { ["threadId"] = threadId, ["excludeTurns"] = true })).Id;
+    /// <param name="lastTurnId">Dernier tour copié, null pour le fil entier.</param>
+    public async Task<string> ForkAsync(string threadId, string? lastTurnId = null)
+    {
+        var copy = Opened(await RequestAsync("thread/fork", new JsonObject
+        {
+            ["threadId"] = threadId,
+            ["lastTurnId"] = lastTurnId,
+            ["excludeTurns"] = true,
+        })).Id;
+        // Reprise par un autre codex app-server : celui-ci n'a plus à la suivre.
+        await ForgetAsync(copy);
+        return copy;
+    }
 
     public Task RenameAsync(string threadId, string name) =>
         RequestAsync("thread/name/set", new JsonObject { ["threadId"] = threadId, ["name"] = name });

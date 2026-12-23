@@ -3,17 +3,17 @@ using HAICtor.Core.Chat;
 namespace HAICtor.Tests;
 
 /// <summary>Dictée de Vibe : morceaux de texte en direct, fin, échec au démarrage.</summary>
-public sealed class VibeDictationTests
+public sealed class AgentDictationTests
 {
     private readonly FakeTranscriber _transcriber = new();
-    private readonly VibeDictation _dictation;
+    private readonly AgentDictation _dictation;
     private string _draft = "Avant après";
     private int? _caret;
     private readonly List<DictationCue> _cues = [];
 
-    public VibeDictationTests()
+    public AgentDictationTests()
     {
-        _dictation = new VibeDictation(_transcriber, new ChatViewModelTests.TestClock(DateTimeOffset.UnixEpoch),
+        _dictation = new AgentDictation("Codex", _transcriber, new ChatViewModelTests.TestClock(DateTimeOffset.UnixEpoch),
             () => _draft, text => _draft = text);
         _dictation.Finished += caret => _caret = caret;
         _dictation.Cue += _cues.Add;

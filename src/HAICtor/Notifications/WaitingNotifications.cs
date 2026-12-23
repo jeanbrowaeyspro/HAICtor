@@ -41,7 +41,7 @@ internal sealed class WaitingNotifications : IDisposable
         Notifier = new WaitingNotifier(() => settings.NotifyWhenSessionWaits || settings.Announce != AnnounceMode.None, IsInView,
             settings.GetNotifyAgainDelay);
         Announcer = new WaitingAnnouncer(speech, _clock, Spoken, IsInView, () => settings.TurnSummaryModel.Length > 0,
-            () => _sessions.Active.Any(active => active.Chat.Dictation.IsActive), SystemAttention.MicrophoneBusy, SystemAttention.DoNotDisturb);
+            () => _sessions.Running.Any(running => running.Chat.Dictation.IsActive || running.Chat.Conversation is { IsActive: true }), SystemAttention.MicrophoneBusy, SystemAttention.DoNotDisturb);
         _sessions.SummaryArrived += OnSummaryArrived;
         _timer = new DispatcherTimer(DispatcherPriority.Background, window.Dispatcher);
         _timer.Tick += (_, _) => Flush();
@@ -55,9 +55,9 @@ internal sealed class WaitingNotifications : IDisposable
 
     public WaitingAnnouncer Announcer { get; }
 
-    /// <summary>Session lancée telle qu'il faut l'annoncer : nom court, attente toujours en cours (réponse pas encore vue), résumé.</summary>
+    /// <summary>Session lancée telle qu'il faut l'annoncer : nom court, attente toujours en cours (réponse pas encore vue), résumé. Les sessions Mistral n'ont pas d'annonce.</summary>
     private SpokenSession? Spoken(Guid sessionId) =>
-        _sessions.Active.FirstOrDefault(active => active.Session.Id == sessionId)?.Session is { } session
+        _sessions.Running.FirstOrDefault(running => running.Session.Id == sessionId)?.Session is { Provider: not SessionProvider.Mistral } session
             ? new SpokenSession(session.Name, session.State is SessionState.WaitingForInput or SessionState.Finished, session.Summary)
             : null;
 

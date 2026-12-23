@@ -1,5 +1,6 @@
 using HAICtor.Core.Activity;
 using HAICtor.Core.Diagnostics;
+using HAICtor.Core.Localization;
 using HAICtor.Core.Sessions;
 using HAICtor.Core.Threading;
 using static HAICtor.Core.ClaudeCode.ClaudeCodeFormat;
@@ -134,7 +135,7 @@ public sealed class ClaudeDictation(ISessionConsole console, TimeProvider clock,
         if (CurrentPhase != Phase.Stopping)
             return;
         Log.Warning(Listened ? "Dictée : texte final non reçu, passage dicté retiré." : "Dictée : Claude Code n'a pas commencé l'écoute.");
-        Expire(NotStartedMessage);
+        Expire(Localizer.Instance[NotStartedMessage]);
         BeginClearing();
     }
 

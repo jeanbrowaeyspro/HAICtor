@@ -6,7 +6,7 @@ using HAICtor.Sync;
 
 namespace HAICtor.Accounts;
 
-/// <summary>Écran Connexions : compte Claude de Claude Code, compte Mistral de Mistral Vibe et compte GitHub de GitHub CLI.</summary>
+/// <summary>Écran Connexions : comptes de Claude Code et des autres agents, compte GitHub de GitHub CLI.</summary>
 public partial class AccountsView : UserControl
 {
     private readonly AccountsViewModel _model;
@@ -29,14 +29,17 @@ public partial class AccountsView : UserControl
             return;
         _activated = true;
         _model.CheckClaudeAsync().Forget();
-        _model.Mistral?.CheckAsync().Forget();
+        foreach (var agent in _model.Agents)
+            agent.CheckAsync().Forget();
     }
 
-    private async void OnConnectMistralClick(object sender, RoutedEventArgs e) => await _model.Mistral!.ConnectAsync();
+    private static AgentAccountViewModel AgentOf(object sender) => (AgentAccountViewModel)((FrameworkElement)sender).DataContext;
 
-    private void OnCancelMistralClick(object sender, RoutedEventArgs e) => _model.Mistral!.CancelConnect();
+    private async void OnConnectAgentClick(object sender, RoutedEventArgs e) => await AgentOf(sender).ConnectAsync();
 
-    private async void OnDisconnectMistralClick(object sender, RoutedEventArgs e) => await _model.Mistral!.DisconnectAsync();
+    private void OnCancelAgentClick(object sender, RoutedEventArgs e) => AgentOf(sender).CancelConnect();
+
+    private async void OnDisconnectAgentClick(object sender, RoutedEventArgs e) => await AgentOf(sender).DisconnectAsync();
 
     private async void OnConnectClaudeClick(object sender, RoutedEventArgs e) => await _model.ConnectClaudeAsync();
 

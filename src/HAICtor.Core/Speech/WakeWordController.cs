@@ -17,6 +17,9 @@ public interface IWakeWordHost
     /// <summary>Dictée de la session affichée, null si aucune session n'est affichée (tableau de bord à l'écran).</summary>
     ChatDictation? Dictation { get; }
 
+    /// <summary>Conversation vocale de la session affichée, null si son agent n'en a pas.</summary>
+    ChatConversation? Conversation { get; }
+
     /// <summary>Ramène HAICtor au premier plan, sur la session affichée.</summary>
     void BringToFront();
 
@@ -40,7 +43,8 @@ public interface IWakeWordHost
 /// Réveil de la dictée par mot clé : le mot clé démarre la dictée de la session affichée (en relançant d'abord son Claude
 /// Code s'il est arrêté), qui s'arrête sur un silence ou sur "Stop" ; le mot clé suivi de "envoie" ("hector envoie"), à tout moment, envoie la saisie, en finissant d'abord la
 /// dictée en cours. Pas de réveil pendant une annonce, une dictée déjà en cours, ou quand le micro est pris par une autre
-/// application.
+/// application. Session dont l'agent converse à voix haute : le mot clé seul ouvre la conversation au lieu de la dictée, et la
+/// referme.
 /// </summary>
 /// <param name="host">État et actions de HAICtor.</param>
 /// <param name="keyword">Mot clé réglé.</param>
@@ -122,13 +126,19 @@ public sealed class WakeWordController(IWakeWordHost host, TimeProvider clock, F
 
     private void Wake()
     {
+        if (host.Conversation is { IsActive: true } running)
+        {
+            Log.Info("Mot clé entendu : fin de la conversation vocale.");
+            running.Toggle();
+            return;
+        }
         if (host.IsSpeaking || host.MicrophoneBusy || _launching is not null)
             return;
         if (host.Dictation is not { } dictation || dictation.IsActive)
             return;
         Reset();
         if (dictation.IsAvailable)
-            Dictate(dictation);
+            Listen(dictation);
         else if (host.Relaunch() && host.Dictation is { } launched)
             AwaitLaunch(launched);
         else
@@ -136,6 +146,19 @@ public sealed class WakeWordController(IWakeWordHost host, TimeProvider clock, F
             Log.Info("Mot clé entendu, dictée impossible dans la session affichée.");
             host.PlayFailed();
         }
+    }
+
+    /// <summary>Session prête : conversation vocale si son agent en a une, sinon dictée.</summary>
+    private void Listen(ChatDictation dictation)
+    {
+        if (host.Conversation is not { IsAvailable: true } conversation)
+        {
+            Dictate(dictation);
+            return;
+        }
+        Log.Info("Mot clé entendu : conversation vocale dans la session affichée.");
+        host.BringToFront();
+        conversation.Toggle();
     }
 
     private void Dictate(ChatDictation dictation)
@@ -171,7 +194,7 @@ public sealed class WakeWordController(IWakeWordHost host, TimeProvider clock, F
         if (host.Dictation != dictation || dictation.IsActive)
             Log.Info("Mot clé : session relancée prête, mais plus affichée ou déjà en dictée.");
         else
-            Dictate(dictation);
+            Listen(dictation);
     }
 
     /// <summary>Suit la dictée : début et fin de l'écoute, arrivée du texte.</summary>

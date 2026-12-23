@@ -97,14 +97,14 @@ public sealed class QuickActionsMenu(ChatViewModel chat) : ObservableObject
     public async Task RunAsync(CustomCommand command, bool insertOnly)
     {
         Close();
-        // Vibe n'a pas les commandes "/" de Claude Code : il reçoit le prompt de la commande.
+        // Un autre agent n'a pas les commandes "/" de Claude Code : il reçoit le prompt de la commande.
         var text = chat.CommandText(command);
         if (insertOnly)
         {
             chat.InsertCommand(text);
             return;
         }
-        // L'appel tapé est passé à part : développé en prompt, il ne ressemble plus à la saisie sur une session Mistral.
+        // L'appel tapé est passé à part : développé en prompt, il ne ressemble plus à la saisie sur la session d'un autre agent.
         await chat.RunCommandAsync(text, command.Invocation);
     }
 

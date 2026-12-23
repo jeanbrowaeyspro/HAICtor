@@ -141,9 +141,8 @@ public sealed class UsageBarViewModel : ObservableObject, IDisposable
         Providers =
         [
             new(SessionProvider.Claude, "Claude", () => ToolTipText, FiveHour, SevenDay),
-            new(SessionProvider.Mistral, "Mistral", () => _mistralReadAt is { } at && MistralPlan.IsVisible
-                ? Localizer.Instance.Format("Plan read at {0}", UsageGaugeViewModel.TimeText(at, _clock()))
-                : "", MistralPlan),
+            new(SessionProvider.Mistral, "Mistral", () => PlanReadText(_mistralReadAt), MistralPlan),
+            new(SessionProvider.Codex, "ChatGPT", () => PlanReadText(_codexReadAt), CodexFiveHour, CodexWeek, CodexSpending),
         ];
         _tracker.Changed += OnUsageChanged;
         if (_estimates is not null)
@@ -158,6 +157,14 @@ public sealed class UsageBarViewModel : ObservableObject, IDisposable
 
     /// <summary>Forfait Mistral Vibe, masqué tant qu'aucune session Mistral ne l'a lu.</summary>
     public UsageGaugeViewModel MistralPlan { get; } = new("Vibe plan", dateOnly: true);
+
+    /// <summary>Jauges du forfait ChatGPT, masquées tant qu'elles ne sont pas connues.</summary>
+    public UsageGaugeViewModel CodexFiveHour { get; } = new("5 h");
+
+    public UsageGaugeViewModel CodexWeek { get; } = new("Week");
+
+    /// <summary>Plafond de dépense, si le compte en a un.</summary>
+    public UsageGaugeViewModel CodexSpending { get; } = new("Spending limit");
 
     public bool IsVisible => Providers.Any(p => p.IsVisible) || _totalBytes is not null;
 
@@ -214,6 +221,26 @@ public sealed class UsageBarViewModel : ObservableObject, IDisposable
     }
 
     private DateTimeOffset? _mistralReadAt;
+    private DateTimeOffset? _codexReadAt;
+
+    /// <summary>Heure de lecture d'un forfait, vide s'il n'est pas connu.</summary>
+    private string PlanReadText(DateTimeOffset? readAt) => readAt is { } at
+        ? Localizer.Instance.Format("Plan read at {0}", UsageGaugeViewModel.TimeText(at, _clock()))
+        : "";
+
+    /// <summary>Forfait ChatGPT relu ou annoncé par une session Codex ; null : jauges masquées.</summary>
+    public void UpdateCodexPlan(Providers.Codex.CodexPlanUsage? usage)
+    {
+        var now = _clock();
+        _codexReadAt = usage is null ? null : now;
+        CodexFiveHour.Update(GaugeOf(usage?.FiveHours), now);
+        CodexWeek.Update(GaugeOf(usage?.Week), now);
+        CodexSpending.Update(GaugeOf(usage?.Spending), now);
+        NotifyProviders();
+        OnPropertyChanged(nameof(IsVisible));
+
+        static UsageGauge? GaugeOf(Providers.Codex.CodexGauge? gauge) => gauge is null ? null : new UsageGauge(gauge.UsedPercent, gauge.ResetsAt);
+    }
 
     /// <summary>Forfait Mistral Vibe relu (démarrage, tous les quarts d'heure, fin d'un tour d'une session Mistral) ; null : jauge masquée.</summary>
     public void UpdateMistralPlan(Providers.Vibe.VibePlanUsage? usage)
@@ -273,7 +300,8 @@ public sealed class UsageBarViewModel : ObservableObject, IDisposable
         var current = _tracker.Current(now);
         FiveHour.Update(current?.FiveHour, now, _estimates?.FiveHourReachedAt);
         SevenDay.Update(current?.SevenDay, now);
-        MistralPlan.Refresh();
+        foreach (var gauge in new[] { MistralPlan, CodexFiveHour, CodexWeek, CodexSpending })
+            gauge.Refresh();
         ToolTipText = current is null ? ""
             : Localizer.Instance.Format(current.Source == UsageSource.Account
                     ? "Usage limits of the account, read at {0}"

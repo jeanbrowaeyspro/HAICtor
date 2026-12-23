@@ -14,6 +14,10 @@ public sealed record CodexPlanUsage(CodexGauge? FiveHours, CodexGauge? Week, Cod
     /// <summary>Durée à partir de laquelle une fenêtre est celle de la semaine, en minutes.</summary>
     private const long LongWindow = 24 * 60;
 
+    /// <summary>Jauges relues, complétées par celles de <paramref name="previous"/> quand Codex n'envoie que ce qui a changé.</summary>
+    public CodexPlanUsage Over(CodexPlanUsage? previous) =>
+        new(FiveHours ?? previous?.FiveHours, Week ?? previous?.Week, Spending ?? previous?.Spending);
+
     /// <summary>Réponse de account/rateLimits/read ou notification account/rateLimits/updated ; null si rien n'est lisible.</summary>
     public static CodexPlanUsage? Read(JsonElement answer)
     {

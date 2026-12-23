@@ -17,6 +17,9 @@ public static class AccountsDialog
         return new ClaudeAuth(tools.Runner, tools.Claude, tools.PathVariable, variables);
     }
 
+    /// <summary>Comptes des agents autres que Claude Code.</summary>
+    public static IAgentAuth[] AgentAuths() => [new VibeAuth(), new CodexAuth()];
+
     /// <summary>
     /// Au démarrage : état des connexions de Claude Code et de GitHub CLI lu sans fenêtre, puis écran Connexions si
     /// l'une manque ou a expiré.
@@ -24,7 +27,7 @@ public static class AccountsDialog
     /// <param name="canShow">Faux si la fenêtre principale n'est plus affichée au moment de proposer.</param>
     public static async Task CheckAtStartupAsync(ConfigSyncViewModel? sync, Func<bool> canShow, IClaudeAuth? claude = null)
     {
-        using var model = new AccountsViewModel(claude ?? CreateClaudeAuth(), sync, new VibeAuth());
+        using var model = new AccountsViewModel(claude ?? CreateClaudeAuth(), sync, AgentAuths());
         if (await model.CheckAsync() && canShow())
             Show(model);
     }

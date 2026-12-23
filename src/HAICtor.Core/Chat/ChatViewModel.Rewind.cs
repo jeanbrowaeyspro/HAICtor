@@ -51,12 +51,15 @@ public sealed partial class ChatViewModel
                 _branches[parent] = (uuid, prompt);
             prompt.EnableRewind(uuid, Rewind, DuplicateAt);
         }
+        else if (entry.MessageId is { } id && !HasTerminal)
+            prompt.EnableDuplicate(() => Duplicate?.Invoke(id));
         AddItem(prompt);
     }
 
     /// <summary>
     /// Nouvelle session qui reprend la conversation jusqu'à la réponse au message de la bulle : reçoit la ligne du
-    /// message lu suivant (où couper la copie du .jsonl), null s'il n'y en a pas (copie entière).
+    /// message lu suivant (où couper la copie du .jsonl), null s'il n'y en a pas (copie entière). Pour un agent sans
+    /// .jsonl : l'identifiant du message lui-même.
     /// </summary>
     public Action<string?>? Duplicate { get; set; }
 

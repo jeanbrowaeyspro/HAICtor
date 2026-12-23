@@ -4,6 +4,7 @@ using HAICtor.Core.Activity;
 using HAICtor.Core.Chat.Input;
 using HAICtor.Core.Diagnostics;
 using HAICtor.Core.Model;
+using HAICtor.Core.Providers;
 using HAICtor.Core.Relay;
 using HAICtor.Core.Sessions;
 using HAICtor.Core.Transcripts;
@@ -88,8 +89,12 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
     /// <param name="pastedImages">Dossier des images collées dans la saisie ; null : une image collée n'est pas jointe.</param>
     /// <param name="clock">Horloge de l'heure d'envoi des bulles provisoires ; null : horloge du système.</param>
     /// <param name="decisions">Journal des réponses aux demandes d'autorisation ; null : elles ne sont pas montrées.</param>
+    /// <param name="transcriber">Agent sans terminal, qui écoute et transcrit lui-même la dictée ; null pour Claude Code.</param>
+    /// <param name="agentName">Nom de cet agent.</param>
+    /// <param name="conversation">Conversation vocale avec cet agent, null s'il n'en a pas.</param>
     public ChatViewModel(ISessionConsole console, IPermissionResponder responder, PastedImageFolder? pastedImages = null, TimeProvider? clock = null,
-        PermissionDecisionLog? decisions = null, IVoiceTranscriber? transcriber = null)
+        PermissionDecisionLog? decisions = null, IVoiceTranscriber? transcriber = null, string agentName = "",
+        IVoiceConversation? conversation = null)
     {
         HasTerminal = transcriber is null;
         _console = console;
@@ -109,17 +114,38 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         Input = new ChatInput(this);
         Dictation = transcriber is null
             ? new ClaudeDictation(console, _clock, () => Draft, text => Draft = text)
-            : new VibeDictation(transcriber, _clock, () => Draft, text => Draft = text);
+            : new AgentDictation(agentName, transcriber, _clock, () => Draft, text => Draft = text);
+        if (conversation is null)
+            return;
+        Conversation = new ChatConversation(conversation, agentName);
+        // Un seul usage du micro à la fois : la dictée et la conversation s'excluent.
+        Conversation.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ChatConversation.IsActive))
+                RefreshDictation();
+        };
+        Dictation.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ChatDictation.IsActive))
+                RefreshDictation();
+        };
     }
 
     /// <summary>Dictée de l'agent reprise dans la saisie.</summary>
     public ChatDictation Dictation { get; }
 
+    /// <summary>Conversation vocale avec l'agent, null s'il n'en a pas.</summary>
+    public ChatConversation? Conversation { get; }
+
     /// <summary>
     /// Dictée possible : agent lancé et prêt (pour Claude Code, sa saisie à l'écran), ni retour en arrière ni question. Possible
     /// aussi pendant un tour de Claude.
     /// </summary>
-    private void RefreshDictation() => Dictation.Refresh(CanSend && (!HasTerminal || _activity?.Screen is { InputBox: true }));
+    private void RefreshDictation()
+    {
+        Dictation.Refresh(CanSend && Conversation is not { IsActive: true } && (!HasTerminal || _activity?.Screen is { InputBox: true }));
+        Conversation?.Refresh(CanSend && !Dictation.IsActive);
+    }
 
     /// <summary>Aides de la saisie : menu "/", mention "@", historique des messages, raccourcis.</summary>
     public ChatInput Input { get; }
@@ -417,7 +443,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         if (text.Length == 0 || AskTypedSideQuestion(text) || _expanding)
             return;
         var typed = text;
-        // Session Mistral : une commande "/" connue part comme son prompt, Vibe ne l'interprète pas. Entrée pendant la
+        // Autre agent que Claude Code : une commande "/" connue part comme son prompt, il ne l'interprète pas. Entrée pendant la
         // lecture des commandes : ignorée, le message partirait deux fois.
         _expanding = true;
         try

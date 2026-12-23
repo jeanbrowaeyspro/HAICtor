@@ -4,7 +4,7 @@ using HAICtor.Core.Threading;
 
 namespace HAICtor.Core.Chat;
 
-/// <summary>Écoute et transcription faites par un agent sans terminal (Vibe par ACP).</summary>
+/// <summary>Écoute et transcription faites par un agent sans terminal (Mistral Vibe, Codex).</summary>
 public interface IVoiceTranscriber
 {
     /// <summary>Morceau du texte dicté, à la suite des précédents (fil de l'interface).</summary>
@@ -23,24 +23,26 @@ public interface IVoiceTranscriber
     Task CancelTranscriptionAsync();
 }
 
-/// <summary>Dictée de Mistral Vibe : micro et transcription par l'agent, texte reçu par morceaux.</summary>
-public sealed class VibeDictation : ChatDictation
+/// <summary>Dictée d'un agent sans terminal : micro et transcription par l'agent, texte reçu par morceaux.</summary>
+public sealed class AgentDictation : ChatDictation
 {
-    private const string NotStartedMessage = "Mistral Vibe did not start the dictation.";
-    private const string FailedMessage = "Mistral Vibe dictation failed: {0}";
-
     private readonly IVoiceTranscriber _transcriber;
+    private readonly string _agent;
     private Task<string?> _starting = Task.FromResult<string?>(null);
     private string _text = "";
     private int _version;
 
-    public VibeDictation(IVoiceTranscriber transcriber, TimeProvider clock, Func<string> getDraft, Action<string> setDraft)
+    /// <param name="agent">Nom de l'agent, dans les messages d'échec.</param>
+    public AgentDictation(string agent, IVoiceTranscriber transcriber, TimeProvider clock, Func<string> getDraft, Action<string> setDraft)
         : base(clock, getDraft, setDraft)
     {
+        _agent = agent;
         _transcriber = transcriber;
         transcriber.TranscriptionDelta += OnDelta;
         transcriber.TranscriptionFailed += OnFailed;
     }
+
+    private string FailedMessage(string error) => Localizer.Instance.Format("{0} dictation failed: {1}", _agent, error);
 
     protected override void BeginRecording()
     {
@@ -74,8 +76,8 @@ public sealed class VibeDictation : ChatDictation
             Listening();
             return;
         }
-        Log.Warning($"Dictée : Vibe n'a pas commencé l'écoute ({error}).");
-        Message = Localizer.Instance.Format(FailedMessage, error);
+        Log.Warning($"Dictée : {_agent} n'a pas commencé l'écoute ({error}).");
+        Message = FailedMessage(error);
         _version++;
         Fail();
         Finish();
@@ -90,7 +92,7 @@ public sealed class VibeDictation : ChatDictation
         if (version != _version)
             return;
         if (error is not null)
-            Message = Localizer.Instance.Format(FailedMessage, error);
+            Message = FailedMessage(error);
         Log.Info("Dictée : texte final reçu.");
         _version++;
         Finish();
@@ -133,8 +135,8 @@ public sealed class VibeDictation : ChatDictation
     {
         if (!IsActive)
             return;
-        Log.Warning($"Dictée : échec de la transcription de Vibe ({error}).");
-        Message = Localizer.Instance.Format(FailedMessage, error);
+        Log.Warning($"Dictée : échec de la transcription de {_agent} ({error}).");
+        Message = FailedMessage(error);
         Cancel();
         Finish();
     }
@@ -144,7 +146,7 @@ public sealed class VibeDictation : ChatDictation
         if (CurrentPhase != Phase.Stopping)
             return;
         Log.Warning("Dictée : texte final non reçu, passage dicté retiré.");
-        Expire(NotStartedMessage);
+        Expire(Localizer.Instance.Format("{0} did not start the dictation.", _agent));
         _version++;
         CancelAsync().Forget();
         Finish();

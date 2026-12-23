@@ -1,5 +1,6 @@
 using System.Windows;
 using HAICtor.Core.Localization;
+using HAICtor.Core.Model;
 using HAICtor.Core.Prerequisites;
 using HAICtor.Core.Settings;
 using HAICtor.Core.Storage;
@@ -81,12 +82,13 @@ public sealed class PrerequisitesTests
     public void Catalog_ShippedFileAndInvalidEntries()
     {
         var shipped = PrerequisiteCatalog.Load(PrerequisiteCatalog.DefaultPath);
-        Assert.Equal(["Anthropic.ClaudeCode", "Git.Git", "Python.Python.3.14", "OpenJS.NodeJS.LTS", "GitHub.cli", "astral-sh.uv", ""],
+        Assert.Equal(["Anthropic.ClaudeCode", "Git.Git", "Python.Python.3.14", "OpenJS.NodeJS.LTS", "GitHub.cli", "astral-sh.uv", "", ""],
             shipped.Select(p => p.WingetId));
         var vibe = shipped.Single(p => p.Name == "Mistral Vibe");
         Assert.True(vibe.Optional);
         Assert.Equal("uv tool install --force mistral-vibe", vibe.InstallCommand);
-        Assert.True(vibe.UsedByMistralSessions);
+        Assert.Equal(SessionProvider.Mistral, vibe.UsedBySessionsOf);
+        Assert.Equal(SessionProvider.Codex, shipped.Single(p => p.Name == "Codex").UsedBySessionsOf);
         Assert.Equal("3.2.2", PrerequisiteDetector.LatestFrom("""{"info":{"classifiers":["Python :: 3.12"],"version":"3.2.2"}}""", vibe.LatestVersionJsonPath));
         Assert.All(shipped, p => Assert.False(string.IsNullOrWhiteSpace(p.RoleFr)));
         Assert.Equal("claude update", shipped[0].UpdateCommand);
@@ -274,8 +276,9 @@ public sealed class PrerequisitesTests
         var vibe = PrerequisiteCatalog.Load(PrerequisiteCatalog.DefaultPath).Single(p => p.Name == "Mistral Vibe");
         var model = new PrerequisitesViewModel([vibe], runner, new ExecutableLocator(() => @"C:\Apps", files.Contains),
             (_, _) => Task.FromResult<string?>("""{"info":{"version":"3.2.7"}}"""),
-            () =>
+            provider =>
             {
+                Assert.Equal(SessionProvider.Mistral, provider);
                 held = refusal is null;
                 return Task.FromResult(new UpdateClearance(refusal, new Releaser(() => held = false)));
             });

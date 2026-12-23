@@ -6,7 +6,7 @@ using HAICtor.Core.ViewModels;
 namespace HAICtor.Core.Accounts;
 
 /// <summary>
-/// Écran Connexions : état de la connexion de Claude Code, de Mistral Vibe et de GitHub CLI, connexion de Claude Code
+/// Écran Connexions : état de la connexion de Claude Code, des autres agents et de GitHub CLI, connexion de Claude Code
 /// par son abonnement. La partie GitHub reprend le modèle de l'onglet Synchronisation.
 /// </summary>
 public sealed class AccountsViewModel : ObservableObject, IDisposable
@@ -20,12 +20,12 @@ public sealed class AccountsViewModel : ObservableObject, IDisposable
     private string _claudeStatusText = "";
 
     /// <param name="sync">Synchronisation des réglages, qui porte la connexion GitHub ; null sans GitHub.</param>
-    /// <param name="mistral">Compte Mistral de Mistral Vibe ; null sans partie Mistral.</param>
-    public AccountsViewModel(IClaudeAuth claude, ConfigSyncViewModel? sync, IMistralAuth? mistral = null)
+    /// <param name="agents">Comptes des autres agents, installés ou non.</param>
+    public AccountsViewModel(IClaudeAuth claude, ConfigSyncViewModel? sync, params IEnumerable<IAgentAuth> agents)
     {
         _claude = claude;
         Sync = sync;
-        Mistral = mistral is { IsAvailable: true } ? new MistralAccountViewModel(mistral) : null;
+        Agents = [.. agents.Where(auth => auth.IsAvailable).Select(auth => new AgentAccountViewModel(auth))];
         _context = SynchronizationContext.Current;
         UpdateClaudeStatus();
         if (sync is not null)
@@ -47,8 +47,8 @@ public sealed class AccountsViewModel : ObservableObject, IDisposable
 
     public ConfigSyncViewModel? Sync { get; }
 
-    /// <summary>Partie Mistral, null si Mistral Vibe n'est pas installé.</summary>
-    public MistralAccountViewModel? Mistral { get; }
+    /// <summary>Comptes des autres agents installés.</summary>
+    public IReadOnlyList<AgentAccountViewModel> Agents { get; }
 
     /// <summary>Claude Code est installé mais pas connecté (connexion absente ou expirée).</summary>
     public bool NeedsClaude => _claude.IsAvailable && _claudeStatus?.LoggedIn == false;

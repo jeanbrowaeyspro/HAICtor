@@ -1,3 +1,4 @@
+using HAICtor.Core.Model;
 using HAICtor.Core.Storage;
 
 namespace HAICtor.Core.Prerequisites;
@@ -24,8 +25,8 @@ public sealed class PrerequisiteDefinition
     /// </summary>
     public List<string> Traces { get; set; } = [];
 
-    /// <summary>Programme des sessions Mistral : elles sont arrêtées avant son installation ou sa mise à jour.</summary>
-    public bool UsedByMistralSessions { get; set; }
+    /// <summary>Agent dont c'est le programme : ses sessions sont arrêtées avant son installation ou sa mise à jour.</summary>
+    public SessionProvider? UsedBySessionsOf { get; set; }
 
     /// <summary>
     /// Adresse qui renvoie la dernière version, pour un outil installé hors winget (ex. Claude Code par le

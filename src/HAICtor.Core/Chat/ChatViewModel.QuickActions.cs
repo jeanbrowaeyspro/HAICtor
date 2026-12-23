@@ -43,13 +43,13 @@ public sealed partial class ChatViewModel
         Draft = Draft.Trim().Length == 0 ? invocation + " " : invocation + " " + Draft.TrimStart();
 
     /// <summary>
-    /// Commande "/nom args" d'une session Mistral remplacée par les instructions de la commande connue, suivies de ses
-    /// arguments sur une nouvelle ligne : Vibe n'a pas les commandes "/" de Claude Code. Tout autre texte (session
+    /// Commande "/nom args" d'une session d'un autre agent remplacée par les instructions de la commande connue, suivies de ses
+    /// arguments sur une nouvelle ligne : seul Claude Code a ces commandes "/". Tout autre texte (session
     /// Claude, texte qui ne commence pas par "/", commande inconnue) est rendu tel quel.
     /// </summary>
     public async Task<string> ExpandCommandAsync(string text)
     {
-        if (!SendsToMistral)
+        if (!SendsToOtherAgent)
             return text;
         var trimmed = text.TrimStart();
         if (trimmed.Length == 0 || trimmed[0] != '/')
@@ -66,9 +66,9 @@ public sealed partial class ChatViewModel
         return arguments.Length == 0 ? instructions : instructions + "\n" + arguments;
     }
 
-    /// <summary>Texte envoyé pour une commande cliquée : son prompt si le message part à Vibe, sinon son appel "/nom".</summary>
-    public string CommandText(CustomCommand command) => SendsToMistral ? CustomCommands.Instructions(command) : command.Invocation;
+    /// <summary>Texte envoyé pour une commande cliquée : son prompt si le message part à un autre agent que Claude Code, sinon son appel "/nom".</summary>
+    public string CommandText(CustomCommand command) => SendsToOtherAgent ? CustomCommands.Instructions(command) : command.Invocation;
 
-    /// <summary>Le prochain message part à Vibe, qui n'a pas les commandes "/" de Claude Code.</summary>
-    private bool SendsToMistral => Input.Controls is { NextProvider: SessionProvider.Mistral };
+    /// <summary>Le prochain message part à un autre agent, qui n'a pas les commandes "/" de Claude Code.</summary>
+    private bool SendsToOtherAgent => Input.Controls is { NextProvider: not SessionProvider.Claude };
 }

@@ -70,6 +70,9 @@ public sealed class ChatPromptItem : ChatItem
     /// <summary>Message lu dans le .jsonl de la session : on peut y revenir (/rewind) ou le modifier.</summary>
     public bool CanRewind => EditCommand is not null;
 
+    /// <summary>Le message a des actions sous sa bulle.</summary>
+    public bool HasActions => DuplicateCommand is not null;
+
     /// <summary>Remet le message dans la saisie et revient avant lui, pour l'envoyer modifié.</summary>
     public ICommand? EditCommand { get; private set; }
 
@@ -100,6 +103,9 @@ public sealed class ChatPromptItem : ChatItem
         DuplicateCommand = new RelayCommand(() => duplicate(this));
     }
 
+    /// <summary>Message d'un agent qui sait dupliquer la session mais pas revenir en arrière.</summary>
+    internal void EnableDuplicate(Action duplicate) => DuplicateCommand = new RelayCommand(duplicate);
+
     /// <summary>Message d'une conversation d'avant un compactage : on ne peut plus y revenir ni le modifier.</summary>
     internal void DisableRewind()
     {
@@ -108,6 +114,7 @@ public sealed class ChatPromptItem : ChatItem
         EditCommand = RewindConversationCommand = RewindCodeCommand = RewindBothCommand = DuplicateCommand = null;
         Uuid = null;
         OnPropertyChanged(nameof(CanRewind));
+        OnPropertyChanged(nameof(HasActions));
         OnPropertyChanged(nameof(DuplicateCommand));
         OnPropertyChanged(nameof(EditCommand));
         OnPropertyChanged(nameof(RewindConversationCommand));

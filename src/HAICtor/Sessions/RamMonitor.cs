@@ -44,11 +44,11 @@ internal sealed class RamMonitor : IDisposable
 
     /// <summary>Programmes suivis hors de HAICtor : nom du processus et famille.</summary>
     private static readonly (string Name, RamKind Kind)[] OutsidePrograms =
-        [("claude", RamKind.Claude), ("vibe", RamKind.Vibe), ("vibe-acp", RamKind.Vibe)];
+        [("claude", RamKind.Claude), ("vibe", RamKind.Vibe), ("vibe-acp", RamKind.Vibe), ("codex", RamKind.Codex)];
 
     /// <summary>
     /// Relevé détaillé : sessions de HAICtor (terminaux compris), HAICtor lui-même avec ses sous-processus, puis chaque
-    /// processus claude ou vibe qui n'en fait pas partie (application Claude, sessions lancées ailleurs), avec ses
+    /// processus claude, vibe ou codex qui n'en fait pas partie (application Claude, sessions lancées ailleurs), avec ses
     /// sous-processus (Python lancé par vibe.exe, serveurs MCP).
     /// </summary>
     public RamReport Snapshot()
@@ -249,7 +249,7 @@ internal sealed class RamMonitor : IDisposable
 }
 
 /// <summary>Famille d'une ligne du relevé de mémoire.</summary>
-public enum RamKind { Haictor, Session, Claude, Vibe }
+public enum RamKind { Haictor, Session, Claude, Vibe, Codex }
 
 /// <summary>Une ligne du relevé : sa famille, son nom, le nombre de processus et la mémoire (octets).</summary>
 public sealed record RamRow(RamKind Kind, string Name, int Processes, long Bytes, bool IsShown);
@@ -262,9 +262,9 @@ public sealed record RamReport(DateTime Time, IReadOnlyList<RamRow> Rows, long? 
 {
     /// <summary>Familles suivies hors de HAICtor, dans l'ordre du graphique, avec leur libellé (clé de traduction).</summary>
     public static readonly (RamKind Kind, string Label)[] OutsideFamilies =
-        [(RamKind.Claude, "Claude outside HAICtor"), (RamKind.Vibe, "Vibe outside HAICtor")];
+        [(RamKind.Claude, "Claude outside HAICtor"), (RamKind.Vibe, "Vibe outside HAICtor"), (RamKind.Codex, "Codex outside HAICtor")];
 
-    /// <summary>HAICtor, ses sessions et tous les processus de Claude et de Vibe.</summary>
+    /// <summary>HAICtor, ses sessions et tous les processus de Claude, de Vibe et de Codex.</summary>
     public long TotalBytes => Rows.Sum(row => row.Bytes);
 
     /// <summary>HAICtor et ses sessions, vus comme un tout.</summary>

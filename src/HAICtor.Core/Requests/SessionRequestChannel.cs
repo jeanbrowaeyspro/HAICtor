@@ -439,7 +439,7 @@ public sealed class SessionRequestChannel
             ?? throw new InvalidOperationException(Localizer.Instance.Format("Unknown effort: {0} (expected: {1})", effort, List(efforts)));
     }
 
-    /// <summary>Valeurs acceptées, pour le message de refus (Claude puis Mistral pour les modèles).</summary>
+    /// <summary>Valeurs acceptées, pour le message de refus (par fournisseur pour les modèles).</summary>
     private static string List(IReadOnlyList<SessionChoice<string>> choices) =>
         string.Join(", ", choices.Select(choice => choice.Value).Where(value => value.Length > 0));
 

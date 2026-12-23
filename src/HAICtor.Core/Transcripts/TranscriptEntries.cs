@@ -68,6 +68,9 @@ public sealed record TranscriptEntry(TranscriptEntryKind Kind, DateTimeOffset Ti
     /// </summary>
     public string? ParentUuid { get; init; }
 
+    /// <summary>Identifiant d'un message de l'utilisateur chez un agent sans .jsonl, null pour les autres éléments.</summary>
+    public string? MessageId { get; init; }
+
     /// <summary>Réponses données à une question (résultat d'AskUserQuestion), dans l'ordre des questions ; vide sinon.</summary>
     public IReadOnlyList<QuestionAnswer> Answers { get; init; } = [];
 

@@ -1,12 +1,21 @@
 using HAICtor.Core.Localization;
+using HAICtor.Core.Model;
 using HAICtor.Core.ViewModels;
 
 namespace HAICtor.Core.Accounts;
 
-/// <summary>Connexion du compte Mistral de Mistral Vibe : état, connexion par le navigateur, déconnexion.</summary>
-public interface IMistralAuth
+/// <summary>Connexion du compte d'un agent autre que Claude Code : état, connexion par le navigateur, déconnexion.</summary>
+public interface IAgentAuth
 {
-    /// <summary>Mistral Vibe est installé.</summary>
+    SessionProvider Provider { get; }
+
+    /// <summary>Nom de l'agent, ex. "Mistral Vibe".</summary>
+    string AgentName { get; }
+
+    /// <summary>Nom du compte, ex. "Mistral".</summary>
+    string AccountName { get; }
+
+    /// <summary>L'agent est installé.</summary>
     bool IsAvailable { get; }
 
     /// <summary>Compte connecté, null si l'état n'a pas pu être lu.</summary>
@@ -18,15 +27,17 @@ public interface IMistralAuth
     Task DisconnectAsync();
 }
 
-/// <summary>Partie Mistral de l'écran Connexions, affichée seulement si Mistral Vibe est installé.</summary>
-public sealed class MistralAccountViewModel(IMistralAuth auth) : ObservableObject
+/// <summary>Compte d'un agent dans l'écran Connexions, affiché seulement si l'agent est installé.</summary>
+public sealed class AgentAccountViewModel(IAgentAuth auth) : ObservableObject
 {
     private bool? _connected;
     private bool _isBusy;
     private CancellationTokenSource? _login;
     private string _statusText = "";
 
-    public bool IsAvailable => auth.IsAvailable;
+    public SessionProvider Provider => auth.Provider;
+
+    public string Title => Localizer.Instance.Format("{0} account", auth.AccountName);
 
     public bool IsConnected => _connected == true;
 
@@ -74,7 +85,7 @@ public sealed class MistralAccountViewModel(IMistralAuth auth) : ObservableObjec
         }
         await CheckAsync();
         if (failure is not null && !IsConnected)
-            StatusText = Localizer.Instance.Format("The connection of Mistral Vibe failed: {0}", failure);
+            StatusText = Localizer.Instance.Format("The connection of {0} failed: {1}", auth.AgentName, failure);
     }
 
     public void CancelConnect() => _login?.Cancel();
@@ -86,7 +97,7 @@ public sealed class MistralAccountViewModel(IMistralAuth auth) : ObservableObjec
         var failure = await TryAsync(auth.DisconnectAsync);
         await CheckAsync();
         if (failure is not null && IsConnected)
-            StatusText = Localizer.Instance.Format("The disconnection of Mistral Vibe failed: {0}", failure);
+            StatusText = Localizer.Instance.Format("The disconnection of {0} failed: {1}", auth.AgentName, failure);
     }
 
     /// <summary>Opération sur le compte, boutons grisés pendant ce temps ; rend le message d'échec, null si réussie ou annulée.</summary>
@@ -126,9 +137,9 @@ public sealed class MistralAccountViewModel(IMistralAuth auth) : ObservableObjec
         _connected = connected;
         StatusText = connected switch
         {
-            true => Localizer.Instance["Mistral Vibe is connected to your Mistral account."],
-            false => Localizer.Instance["Mistral Vibe is not connected to your Mistral account."],
-            null => Localizer.Instance["The connection state of Mistral Vibe could not be read."],
+            true => Localizer.Instance.Format("{0} is connected to your {1} account.", auth.AgentName, auth.AccountName),
+            false => Localizer.Instance.Format("{0} is not connected to your {1} account.", auth.AgentName, auth.AccountName),
+            null => Localizer.Instance.Format("The connection state of {0} could not be read.", auth.AgentName),
         };
         OnPropertyChanged(nameof(IsConnected));
         OnPropertyChanged(nameof(CanConnect));

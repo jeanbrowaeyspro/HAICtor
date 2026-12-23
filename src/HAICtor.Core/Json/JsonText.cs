@@ -8,7 +8,7 @@ namespace HAICtor.Core.Json;
 /// Lecture tolérante et écriture en texte du JSON, sans dépendance au reste du cœur : le relais (HAICtor.Relay) lie ce
 /// fichier tel quel.
 /// </summary>
-internal static class JsonText
+public static class JsonText
 {
     /// <summary>Encodeur qui laisse les accents et les symboles lisibles.</summary>
     public static JavaScriptEncoder Encoder => JavaScriptEncoder.UnsafeRelaxedJsonEscaping;

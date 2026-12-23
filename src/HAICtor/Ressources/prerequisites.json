@@ -77,13 +77,28 @@
         "%USERPROFILE%\\.local\\bin\\vibe-acp.exe",
         "%APPDATA%\\uv\\tools\\mistral-vibe\\Scripts\\vibe.exe"
       ],
-      "used_by_mistral_sessions": true,
+      "used_by_sessions_of": "mistral",
       "latest_version_url": "https://pypi.org/pypi/mistral-vibe/json",
       "latest_version_json_path": "info.version",
       "install_command": "uv tool install --force mistral-vibe",
       "update_command": "uv tool upgrade mistral-vibe",
       "role_en": "Mistral AI agent, optional (Mistral models)",
       "role_fr": "Agent IA de Mistral, facultatif (modèles Mistral)"
+    },
+    {
+      "name": "Codex",
+      "optional": true,
+      "version_command": "codex --version",
+      "locations": [
+        "%APPDATA%\\npm\\codex.cmd"
+      ],
+      "used_by_sessions_of": "codex",
+      "latest_version_url": "https://registry.npmjs.org/@openai/codex/latest",
+      "latest_version_json_path": "version",
+      "install_command": "npm install -g @openai/codex",
+      "update_command": "npm install -g @openai/codex@latest",
+      "role_en": "OpenAI agent, optional (ChatGPT models), installed with Node.js",
+      "role_fr": "Agent IA d'OpenAI, facultatif (modèles ChatGPT), installé avec Node.js"
     }
   ]
 }

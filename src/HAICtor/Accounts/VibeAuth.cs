@@ -1,4 +1,5 @@
 using HAICtor.Core.Accounts;
+using HAICtor.Core.Model;
 using HAICtor.Core.Prerequisites;
 using HAICtor.Core.Providers.Acp;
 using HAICtor.Core.Providers.Vibe;
@@ -11,9 +12,15 @@ namespace HAICtor.Accounts;
 /// Compte Mistral de Mistral Vibe : état et connexion par un vibe-acp lancé le temps de la demande, déconnexion par
 /// "vibe logout".
 /// </summary>
-internal sealed class VibeAuth : IMistralAuth
+internal sealed class VibeAuth : IAgentAuth
 {
     private static readonly TimeSpan LogoutTimeout = TimeSpan.FromSeconds(30);
+
+    public SessionProvider Provider => SessionProvider.Mistral;
+
+    public string AgentName => "Mistral Vibe";
+
+    public string AccountName => "Mistral";
 
     public bool IsAvailable => ExternalTools.Shared.VibeAcp is not null;
 

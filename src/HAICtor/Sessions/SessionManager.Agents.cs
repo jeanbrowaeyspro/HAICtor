@@ -42,9 +42,28 @@ internal sealed partial class SessionManager
             {
                 SessionProvider.Mistral => new AgentKind(provider, "Mistral Vibe", VibeAcp, VibeGate, VibeProcessIds,
                     new AgentThreads(_store.Paths.VibeThreadsDirectory), CreateVibe),
+                SessionProvider.Codex => new AgentKind(provider, "Codex", CodexPath, CodexGate, CodexProcessIds,
+                    new AgentThreads(_store.Paths.CodexThreadsDirectory), CreateCodex),
                 _ => throw new ArgumentOutOfRangeException(nameof(provider), provider, null),
             };
         return kind;
+    }
+
+    /// <summary>État d'un compte lu ou changé dans les Paramètres : jauges relues si elles ne sont pas connues, ou masquées.</summary>
+    public void OnAccountRead(SessionProvider provider, bool connected)
+    {
+        if (provider == SessionProvider.Mistral)
+            Follow(MistralPlan, MistralReading);
+        else if (provider == SessionProvider.Codex)
+            Follow(CodexPlan, CodexReading);
+
+        void Follow<T>(PlanUsage<T> plan, BackgroundReading reading) where T : class
+        {
+            if (!connected)
+                plan.Clear();
+            else if (plan.Current is null)
+                reading.RefreshAsync().Forget();
+        }
     }
 
     /// <summary>
@@ -158,7 +177,10 @@ internal sealed partial class SessionManager
         agent.Controls.LastExchangeAt = session.LastExchangeAt;
         if (state == SessionState.Finished && session.State != SessionState.Finished)
             _sidebar.SetUnread(session, true);
+        var turnEnded = session.State == SessionState.Running && state != SessionState.Running;
         _sidebar.UpdateSessionState(session, state);
+        if (turnEnded && agent is CodexSession codex)
+            Summarize(codex);
         _sidebar.UpdateSessionContext(session, agent.Controls.ContextPercent);
         ActivityChanged?.Invoke(this, agent);
     }
@@ -168,6 +190,7 @@ internal sealed partial class SessionManager
     {
         if (!_agents.Remove(agent.Session.Id))
             return;
+        _summarizer?.Cancel(agent.Session.Id);
         agent.Chat.End(text => Relaunch(agent.Session, text));
         agent.Dispose();
         MarkEnded(agent.Session);

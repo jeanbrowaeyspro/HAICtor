@@ -65,10 +65,11 @@ public abstract class AgentTranscript(TimeProvider? clock)
     public void BeginTurn() => _outputBeforeTurn = Usage?.OutputTokens ?? 0;
 
     /// <summary>Message envoyé par HAICtor (l'agent ne le renvoie pas pendant le tour).</summary>
-    public void AddPrompt(string text)
+    /// <param name="id">Identifiant du message chez l'agent, null s'il n'en a pas.</param>
+    public void AddPrompt(string text, string? id = null)
     {
         Flush();
-        AddUserText(Clock.GetUtcNow(), text);
+        AddUserText(Clock.GetUtcNow(), text, id: id);
     }
 
     /// <summary>Notice (commande locale, erreur, connexion) ajoutée au fil.</summary>
@@ -98,14 +99,12 @@ public abstract class AgentTranscript(TimeProvider? clock)
     protected void Add(TranscriptEntry entry) => _ready.Add(entry);
 
     /// <summary>Message de l'utilisateur ; un texte de reprise (changement d'agent) devient le résumé puis le message.</summary>
-    protected void AddUserText(DateTimeOffset time, string text, IReadOnlyList<string>? attachments = null)
+    protected void AddUserText(DateTimeOffset time, string text, IReadOnlyList<string>? attachments = null, string? id = null)
     {
         if (attachments is { Count: > 0 })
             text = ChatMessage.Compose(text.TrimEnd(), attachments);
-        if (TranscriptEntries.ResumeEntries(time, text) is { } resumed)
-            _ready.AddRange(resumed);
-        else
-            _ready.Add(new TranscriptEntry(TranscriptEntryKind.Prompt, time, null, text));
+        _ready.AddRange((TranscriptEntries.ResumeEntries(time, text) ?? [new TranscriptEntry(TranscriptEntryKind.Prompt, time, null, text)])
+            .Select(entry => entry.Kind == TranscriptEntryKind.Prompt ? entry with { MessageId = id } : entry));
     }
 
     /// <summary>Usage reçu de l'agent.</summary>

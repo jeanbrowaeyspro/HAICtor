@@ -78,7 +78,7 @@ public sealed class RamWindowRenderTests
                 Assert.Contains("HAICtor et ses sessions", texts);
                 Assert.Contains("Claude hors HAICtor", texts);
                 Assert.Contains("Vibe hors HAICtor", texts);
-                Assert.Contains("Zoom sur HAICtor, Claude et Vibe", texts);
+                Assert.Contains("Zoom sur HAICtor et les agents", texts);
                 Assert.Contains("Libre", texts);
                 Assert.DoesNotContain("Domotique", texts);
 

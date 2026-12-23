@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Text;
 using HAICtor.Core.Localization;
+using HAICtor.Core.Model;
 using HAICtor.Core.Threading;
 using HAICtor.Core.ViewModels;
 
@@ -141,7 +142,7 @@ public sealed class PrerequisitesViewModel : ObservableObject
     private readonly IProcessRunner _runner;
     private readonly ExecutableLocator _locator;
     private readonly PrerequisiteDetector _detector;
-    private readonly Func<Task<UpdateClearance>>? _freeMistral;
+    private readonly Func<SessionProvider, Task<UpdateClearance>>? _freeAgent;
     private readonly SynchronizationContext? _context = SynchronizationContext.Current;
     private readonly StringBuilder _output = new();
     private bool _isBusy;
@@ -151,15 +152,15 @@ public sealed class PrerequisitesViewModel : ObservableObject
     private int _installTotal;
     private double? _currentFraction;
 
-    /// <param name="freeMistral">Libère Mistral Vibe (sessions arrêtées) avant son installation ou sa mise à jour, ou la refuse.</param>
+    /// <param name="freeAgent">Libère un agent (sessions arrêtées) avant son installation ou sa mise à jour, ou la refuse.</param>
     public PrerequisitesViewModel(
         IReadOnlyList<PrerequisiteDefinition> definitions,
         IProcessRunner runner,
         ExecutableLocator locator,
         Func<string, CancellationToken, Task<string?>>? fetchText = null,
-        Func<Task<UpdateClearance>>? freeMistral = null)
+        Func<SessionProvider, Task<UpdateClearance>>? freeAgent = null)
     {
-        _freeMistral = freeMistral;
+        _freeAgent = freeAgent;
         _runner = runner;
         _locator = locator;
         _detector = new PrerequisiteDetector(runner, locator, fetchText);
@@ -167,9 +168,9 @@ public sealed class PrerequisitesViewModel : ObservableObject
     }
 
     /// <summary>Modèle de l'application : liste livrée (Ressources\prerequisites.json), vrais processus, PATH du registre.</summary>
-    public static PrerequisitesViewModel CreateDefault(Func<Task<UpdateClearance>>? freeMistral = null) =>
+    public static PrerequisitesViewModel CreateDefault(Func<SessionProvider, Task<UpdateClearance>>? freeAgent = null) =>
         new(PrerequisiteCatalog.Load(PrerequisiteCatalog.DefaultPath), ExternalTools.Shared.Runner, ExternalTools.Shared.Locator,
-            freeMistral: freeMistral);
+            freeAgent: freeAgent);
 
     public ObservableCollection<PrerequisiteItem> Items { get; }
 
@@ -371,7 +372,7 @@ public sealed class PrerequisitesViewModel : ObservableObject
         item.State = PrerequisiteState.Installing;
         ProgressText = Localizer.Instance.Format(update ? "Updating {0}..." : "Installing {0}...", item.Name);
         AppendLine(ProgressText);
-        using var clearance = item.Definition.UsedByMistralSessions && _freeMistral is not null ? await _freeMistral() : null;
+        using var clearance = item.Definition.UsedBySessionsOf is { } provider && _freeAgent is not null ? await _freeAgent(provider) : null;
         if (clearance?.Refusal is { } refusal)
         {
             AppendLine($"{item.Name}: {refusal}");

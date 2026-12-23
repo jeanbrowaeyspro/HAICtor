@@ -64,6 +64,25 @@ public sealed class ExternalTools(IProcessRunner runner, ExecutableLocator locat
     /// <summary>Interface texte de Mistral Vibe (vibe.exe), installée à côté de vibe-acp ; null sans Vibe.</summary>
     public string? Vibe => VibeAcp is { } acp ? Path.Combine(Path.GetDirectoryName(acp)!, "vibe.exe") : null;
 
+    /// <summary>Dossier où "npm install -g @openai/codex" met l'exécutable natif, sous celui de codex.cmd.</summary>
+    private const string CodexNative =
+        @"node_modules\@openai\codex\node_modules\@openai\codex-win32-x64\vendor\x86_64-pc-windows-msvc\bin\codex.exe";
+
+    /// <summary>
+    /// Codex (PATH, puis dossier de npm), null s'il n'est pas installé. L'exécutable natif installé par npm est préféré à
+    /// codex.cmd, qui le lance par cmd et node.
+    /// </summary>
+    public string? Codex
+    {
+        get
+        {
+            if ((Locator.Find("codex") ?? Locator.Find(@"%APPDATA%\npm\codex.cmd")) is not { } found)
+                return null;
+            var native = Path.Combine(Path.GetDirectoryName(found)!, CodexNative);
+            return File.Exists(native) ? native : found;
+        }
+    }
+
     /// <summary>
     /// Ajoute le dossier à la fin du PATH du processus HAICtor, s'il n'y est pas : hérité par tous les programmes
     /// lancés ensuite et relu par <see cref="ExecutableLocator.RegistryPath"/>. Rien n'est écrit dans le registre.

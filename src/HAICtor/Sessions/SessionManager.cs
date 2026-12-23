@@ -109,6 +109,8 @@ internal sealed partial class SessionManager : IDisposable
         _sidebar.EnvironmentMoveRequested += OnEnvironmentMoveRequested;
         _theme.Changed += OnThemeChanged;
         _store.SessionRenamed += OnSessionRenamed;
+        _store.SessionArchivedChanged += OnCodexArchivedChanged;
+        _store.SessionsDeleted += OnSessionsDeleted;
         if (StatusFile.Latest(store.Paths.RelayDirectory) is { } latest)
             Usage.Update(latest);
         store.CleanUpRelay(id => _active.ContainsKey(id));
@@ -431,7 +433,7 @@ internal sealed partial class SessionManager : IDisposable
             _dialogs.ShowError(Localizer.Instance["Duplicate here"], exception.Message);
             return;
         }
-        _sidebar.StartDuplicate(session, copyId);
+        _sidebar.StartDuplicate(session, copyId.ToString());
     }
 
     /// <summary>
@@ -457,6 +459,11 @@ internal sealed partial class SessionManager : IDisposable
     {
         if (!rename.Chosen)
             return;
+        if (rename.Session.Provider == SessionProvider.Codex)
+        {
+            TellCodexAsync(rename.Session, "nom", (client, thread) => client.RenameAsync(thread, rename.Session.Name)).Forget();
+            return;
+        }
         if (Find(rename.Session) is { } active)
             RenameWhenReady(active);
         else if (TryGetLaunchInfo(rename.Session) is { } info
@@ -557,7 +564,12 @@ internal sealed partial class SessionManager : IDisposable
         {
             // Copie du fil gardée par HAICtor, sans relancer l'agent.
             if (session.AgentSessionId is { } id)
-                history.Chat.Apply(KindOf(session.Provider).Threads.Read(id), restarted: false);
+            {
+                var threads = KindOf(session.Provider).Threads;
+                history.Chat.Apply(threads.Read(id), restarted: false);
+                if (session.Provider == SessionProvider.Codex && !threads.Exists(id))
+                    ReadCodexThreadAsync(session, id).Forget();
+            }
             history.Chat.Input.SetProject(agentInfo.WorkingDirectory, TranscriptLocator.ConfigDirectory());
             ShowEarlier(session, agentInfo, history.Chat);
         }
@@ -654,11 +666,16 @@ internal sealed partial class SessionManager : IDisposable
     /// Fin d'un tour (réponse finie, question ou autorisation) : résumé "Fait / Reste" pour le tableau de bord, phrase de
     /// l'annonce vocale, risque ou suggestion. Ceux du tour précédent ne valent plus pour cette attente.
     /// </summary>
-    private async void Summarize(ActiveSession active)
+    private void Summarize(ActiveSession active)
     {
-        if (active.Source() is not { } source)
-            return;
-        var session = active.Session;
+        if (active.Source() is { } source)
+            SummarizeAsync(active, (summarizer, done) => summarizer.SummarizeAsync(active.Session.Id, source, active.Activity.WaitReason, done)).Forget();
+    }
+
+    /// <param name="summarize">Calcul du résumé, qui le rend par l'action donnée.</param>
+    private async Task SummarizeAsync(IRunningSession running, Func<TurnSummarizer, Action<TurnSummary>, Task> summarize)
+    {
+        var session = running.Session;
         if (session.Summary is { } previous && previous != previous.WithoutWaitDetails())
         {
             _store.SetSummary(session, previous.WithoutWaitDetails());
@@ -666,13 +683,13 @@ internal sealed partial class SessionManager : IDisposable
         }
         try
         {
-            await Summarizer.SummarizeAsync(session.Id, source, active.Activity.WaitReason, summary =>
+            await summarize(Summarizer, summary =>
             {
-                if (Find(session) is null)
+                if (FindRunning(session) != running)
                     return;
                 _store.SetSummary(session, summary);
                 if (summary.Suggestion is { } suggestion)
-                    active.Chat.PendingQuestion?.Suggest(suggestion);
+                    running.Chat.PendingQuestion?.Suggest(suggestion);
                 _sidebar.RefreshDashboard();
                 SummaryArrived?.Invoke(this, session);
             });
@@ -1038,9 +1055,12 @@ internal sealed partial class SessionManager : IDisposable
         _sidebar.EnvironmentMoveRequested -= OnEnvironmentMoveRequested;
         _theme.Changed -= OnThemeChanged;
         _store.SessionRenamed -= OnSessionRenamed;
+        _store.SessionArchivedChanged -= OnCodexArchivedChanged;
+        _store.SessionsDeleted -= OnSessionsDeleted;
         _memoryTimer.Stop();
         _sleepTimer.Stop();
-        _mistralPlanTimer?.Stop();
+        _mistralReading?.Stop();
+        _codexReading?.Stop();
         Plugins.Dispose();
         _history?.Dispose();
         _history = null;
@@ -1203,7 +1223,7 @@ internal sealed partial class SessionManager : IDisposable
         else
         {
             _stopped ??= StoppedControls(_shown!);
-            // Le chat d'une session arrêtée connaît son fournisseur par ces contrôles (commandes "/" d'une session Mistral).
+            // Le chat d'une session arrêtée connaît son fournisseur par ces contrôles (commandes "/" d'un autre agent que Claude Code).
             if (view.Chat.Input.Controls is null)
                 view.Chat.Input.Controls = _stopped;
         }

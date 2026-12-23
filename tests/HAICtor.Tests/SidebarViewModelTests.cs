@@ -281,7 +281,7 @@ public sealed class SidebarViewModelTests
         sidebar.SessionStartRequested += (_, session) => started = session;
         var copyId = Guid.NewGuid();
 
-        var copy = sidebar.StartDuplicate(source, copyId);
+        var copy = sidebar.StartDuplicate(source, copyId.ToString());
 
         Assert.Equal(["Axe", "Axe (copy)", "Suivante"], store.SessionsOf(environment).Select(session => session.Name));
         Assert.Equal((copyId, false, environment.Id), (copy.ClaudeSessionId, copy.NeverStarted, copy.EnvironmentId));

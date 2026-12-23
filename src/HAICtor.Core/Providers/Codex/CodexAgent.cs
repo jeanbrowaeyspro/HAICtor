@@ -233,6 +233,13 @@ public sealed class CodexAgent : IChatAgent
 
     public Task RenameAsync(string name) => SessionId is { } thread ? _client.RenameAsync(thread, name) : Task.CompletedTask;
 
+    /// <summary>Demande faite à Codex sur la session en cours.</summary>
+    public Task AskAsync(Func<CodexClient, Task> ask) => ask(_client);
+
+    /// <summary>Copie du fil jusqu'à la réponse au message <paramref name="messageId"/>  (copie entière si son tour n'est pas connu).</summary>
+    public Task<string> DuplicateAsync(string messageId) =>
+        _client.ForkAsync(SessionId ?? throw new InvalidOperationException("Session non ouverte"), Transcript.TurnOf(messageId));
+
     public Task<CodexPlanUsage?> GetPlanUsageAsync() => _client.GetPlanUsageAsync();
 
     /// <summary>

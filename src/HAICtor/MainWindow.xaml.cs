@@ -70,6 +70,7 @@ public partial class MainWindow : Window
             SleepAboveMemory = settings.GetSleepAboveMemory,
             UsedMemory = () => _ram?.History.Latest?.HaictorGroupBytes ?? 0,
             DictationLanguage = () => settings.DictationLanguage,
+            CreateVoicePeer = () => new WebRtcPeer(Path.Combine(paths.LocalDataDirectory, "WebView2Voice"), Dispatcher),
             DictationAccounts = new Core.Accounts.DictationAccounts(Accounts.AccountsDialog.CreateClaudeAuth),
         };
         Activated += (_, _) => Sessions.OnWindowActivated();
@@ -90,7 +91,8 @@ public partial class MainWindow : Window
         UsageBar.DataContext = UsageModel;
         Sessions.Bar.PropertyChanged += (_, _) =>
             UsageModel.ShownProvider = Sessions.Bar.Current?.Provider ?? Core.Model.SessionProvider.Claude;
-        Sessions.MistralPlanUsageChanged += (_, _) => UsageModel.UpdateMistralPlan(Sessions.MistralPlanUsage);
+        Sessions.MistralPlan.Changed += (_, _) => UsageModel.UpdateMistralPlan(Sessions.MistralPlan.Current);
+        Sessions.CodexPlan.Changed += (_, _) => UsageModel.UpdateCodexPlan(Sessions.CodexPlan.Current);
         UsageBar.StatisticsRequested += (_, _) => _statistics.Show();
         AddHandler(Chat.ImageViewer.RequestEvent, new RoutedEventHandler(OnImageViewRequest));
         AddHandler(Panels.FilesPanel.RequestEvent, new RoutedEventHandler(OnFilePreviewRequest));
@@ -121,7 +123,7 @@ public partial class MainWindow : Window
         SessionRequests = new SessionRequestService(paths, settings, store, SidebarModel, Sessions, Dispatcher, AboutContent.Version,
             (id, message) => Notifications.ShowMessage("HAICtor", message, id), () => this.BringToFront(),
             () => _sync is { } sync && _commonPlugins is { } plugins ? ConfigSyncSetup.SyncOnceAsync(sync, plugins) : Task.FromResult((false, Localizer.Instance["Synchronization is not ready."])));
-        Prerequisites = new PrerequisitesOpener(settings, paths, this, PrerequisiteUpdatesItem, () => Sessions.FreeAgentAsync(Core.Model.SessionProvider.Mistral),
+        Prerequisites = new PrerequisitesOpener(settings, paths, this, PrerequisiteUpdatesItem, Sessions.FreeAgentAsync,
             (title, message) => Notifications.ShowMessage(title, message));
         Reminders = new ReminderScheduler(new ReminderStore(paths.RemindersFile));
         ReminderBanner.Scheduler = Reminders;
@@ -546,17 +548,13 @@ public partial class MainWindow : Window
     private void ShowSettings(bool showReminders)
     {
         using var reminders = new RemindersViewModel(Reminders, ReminderFormView.Edit, _dialogs);
-        using var accounts = new Core.Accounts.AccountsViewModel(Accounts.AccountsDialog.CreateClaudeAuth(), null, new Accounts.VibeAuth());
-        // Compte Mistral connecté : jauge du forfait relue tout de suite. Déconnecté : jauge masquée.
-        if (accounts.Mistral is { } mistral)
-            mistral.PropertyChanged += (_, e) =>
+        using var accounts = new Core.Accounts.AccountsViewModel(Accounts.AccountsDialog.CreateClaudeAuth(), null, Accounts.AccountsDialog.AgentAuths());
+        // Compte connecté : jauges du forfait relues tout de suite (et modèles et sessions de Codex). Déconnecté : jauges masquées.
+        foreach (var agent in accounts.Agents)
+            agent.PropertyChanged += (_, e) =>
             {
-                if (e.PropertyName != nameof(Core.Accounts.MistralAccountViewModel.IsConnected))
-                    return;
-                if (!mistral.IsConnected)
-                    Sessions.ClearMistralPlan();
-                else if (Sessions.MistralPlanUsage is null)
-                    Sessions.RefreshMistralPlanAsync().Forget();
+                if (e.PropertyName == nameof(Core.Accounts.AgentAccountViewModel.IsConnected))
+                    Sessions.OnAccountRead(agent.Provider, agent.IsConnected);
             };
         var extensions = Extensions.ExtensionsView.CreateModel();
         extensions.PluginsChanged += (_, _) => Sessions.Plugins.ReloadAll();
@@ -649,7 +647,8 @@ public partial class MainWindow : Window
             OpenRequestedFolders();
             _usagePoller.Start();
             _ram.Start();
-            Sessions.WatchMistralPlan();
+            Sessions.MistralReading.Start();
+            Sessions.CodexReading.Start();
             Statistics.Start();
             WakeWord.Restart();
             // Annonce ou mot clé activé sur un autre poste (réglages synchronisés) : fichiers vocaux téléchargés ici aussi.

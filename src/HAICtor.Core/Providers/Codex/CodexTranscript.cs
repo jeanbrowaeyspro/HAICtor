@@ -14,6 +14,7 @@ public sealed class CodexTranscript(TimeProvider? clock = null) : AgentTranscrip
 {
     private readonly Dictionary<string, IReadOnlyList<CodexTool>> _tools = [];
     private readonly Dictionary<string, string> _sent = [];
+    private readonly Dictionary<string, string> _turns = [];
     private readonly StringBuilder _reply = new();
     private readonly StringBuilder _speech = new();
     private DateTimeOffset _replyTime;
@@ -36,11 +37,14 @@ public sealed class CodexTranscript(TimeProvider? clock = null) : AgentTranscrip
     public void AddSent(string id, string message, string sent)
     {
         _sent[id] = sent;
-        AddPrompt(message);
+        AddPrompt(message, id);
     }
 
     /// <summary>Message que Codex a refusé : aucun écho n'est attendu.</summary>
     public void ForgetSent(string id) => _sent.Remove(id);
+
+    /// <summary>Tour d'un message de l'utilisateur (<see cref="TranscriptEntry.MessageId"/>), null s'il n'est pas connu.</summary>
+    public string? TurnOf(string messageId) => _turns.GetValueOrDefault(messageId);
 
     /// <summary>Question de l'agent posée sur une carte.</summary>
     public void AddQuestion(RelayPermission request)
@@ -68,6 +72,7 @@ public sealed class CodexTranscript(TimeProvider? clock = null) : AgentTranscrip
         base.Reset();
         _tools.Clear();
         _sent.Clear();
+        _turns.Clear();
         _tasks = [];
         DropReply();
         _speech.Clear();
@@ -90,7 +95,7 @@ public sealed class CodexTranscript(TimeProvider? clock = null) : AgentTranscrip
             foreach (var item in CodexItems.Elements(turn, "items"))
             {
                 if (JsonText.Text(item, "type") == "userMessage")
-                    AddUserMessage(item, time);
+                    AddUserMessage(item, time, JsonText.Text(turn, "id"));
                 else
                     Complete(item, time);
             }
@@ -115,8 +120,8 @@ public sealed class CodexTranscript(TimeProvider? clock = null) : AgentTranscrip
                 var time = Milliseconds(parameters, "completedAtMs");
                 if (JsonText.Text(item, "type") != "userMessage")
                     Complete(item, time);
-                else if (!IsEcho(item) && !CodexItems.IsSpoken(item))
-                    AddUserMessage(item, time);
+                else if (!IsEcho(item, JsonText.Text(parameters, "turnId")) && !CodexItems.IsSpoken(item))
+                    AddUserMessage(item, time, JsonText.Text(parameters, "turnId"));
                 break;
             case "turn/plan/updated":
                 _tasks = [.. CodexItems.Elements(parameters, "plan").Select((step, index) => Task(step, index))];
@@ -237,20 +242,37 @@ public sealed class CodexTranscript(TimeProvider? clock = null) : AgentTranscrip
 
     private static string CallId(string id, int index) => index == 0 ? id : $"{id}#{index}";
 
-    private void AddUserMessage(JsonElement item, DateTimeOffset time)
+    private void AddUserMessage(JsonElement item, DateTimeOffset time, string? turnId)
     {
         var (text, images) = CodexItems.UserMessage(item);
-        if (text.Length > 0 || images.Count > 0)
-            AddUserText(time, text, images);
+        if (text.Length == 0 && images.Count == 0)
+            return;
+        // Identifiant donné par HAICtor à l'envoi, sinon celui de Codex : le même dans la copie du fil et à la reprise.
+        var id = JsonText.Text(item, "clientId") ?? JsonText.Text(item, "id");
+        NoteTurn(id, turnId);
+        AddUserText(time, text, images, id);
+    }
+
+    private void NoteTurn(string? messageId, string? turnId)
+    {
+        if (messageId is not null && turnId is not null)
+            _turns[messageId] = turnId;
     }
 
     /// <summary>Message envoyé par HAICtor et déjà affiché, reconnu à son identifiant, sinon à son texte.</summary>
-    private bool IsEcho(JsonElement item)
+    private bool IsEcho(JsonElement item, string? turnId)
     {
         if (JsonText.Text(item, "clientId") is { } id && _sent.Remove(id))
+        {
+            NoteTurn(id, turnId);
             return true;
+        }
         var text = string.Join("\n", CodexItems.Elements(item, "content").Select(part => JsonText.Text(part, "text")).OfType<string>());
-        return _sent.FirstOrDefault(sent => sent.Value == text).Key is { } known && _sent.Remove(known);
+        if (_sent.FirstOrDefault(sent => sent.Value == text).Key is not { } known)
+            return false;
+        _sent.Remove(known);
+        NoteTurn(known, turnId);
+        return true;
     }
 
     /// <summary>Tour arrêté par l'utilisateur ou en échec : dit dans le fil.</summary>

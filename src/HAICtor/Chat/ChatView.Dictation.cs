@@ -4,9 +4,13 @@ using HAICtor.Core.Chat;
 
 namespace HAICtor.Chat;
 
-/// <summary>Bouton micro de la saisie : dictée de Claude Code, au geste choisi dans les réglages.</summary>
+/// <summary>Bouton micro de la saisie : dictée de l'agent, au geste choisi dans les réglages, et bouton de la conversation vocale.</summary>
 public partial class ChatView
 {
+    /// <summary>Marge droite de la saisie : place du bouton micro, et de celui de la conversation s'il y en a un.</summary>
+    private const double MicrophonePadding = 36;
+    private const double ConversationPadding = 66;
+
     private ChatDictation? _watchedDictation;
 
     private ChatDictation? Dictation => (DataContext as ChatViewModel)?.Dictation;
@@ -21,6 +25,8 @@ public partial class ChatView
 
     /// <summary>Démarre ou arrête la dictée (geste "clic / clic").</summary>
     internal void ToggleDictation() => Dictation?.Toggle(InputBox.CaretIndex);
+
+    private void OnConversationClick(object sender, RoutedEventArgs e) => (DataContext as ChatViewModel)?.Conversation?.Toggle();
 
     private void OnMicDown(object sender, MouseButtonEventArgs e)
     {
@@ -55,6 +61,9 @@ public partial class ChatView
         _watchedDictation = Dictation;
         if (_watchedDictation is not null)
             _watchedDictation.Finished += OnDictationFinished;
+        var padding = InputBox.Padding;
+        padding.Right = DataContext is ChatViewModel { Conversation: not null } ? ConversationPadding : MicrophonePadding;
+        InputBox.Padding = padding;
     }
 
     /// <summary>Dictée terminée : curseur à la fin du passage dicté, saisie de nouveau modifiable.</summary>

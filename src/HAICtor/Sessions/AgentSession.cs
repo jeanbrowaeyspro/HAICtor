@@ -63,6 +63,9 @@ internal abstract class AgentSession : IRunningSession, ISessionConsole, ISessio
     /// <summary>Clé du texte du bandeau affiché quand le compte de l'agent n'est pas connecté.</summary>
     protected abstract string LoginMessageKey { get; }
 
+    /// <summary>Conversation vocale avec l'agent, null s'il n'en a pas ; lue une fois l'agent branché.</summary>
+    protected virtual IVoiceConversation? Conversation => null;
+
     /// <summary>Désignation de la session dans le journal.</summary>
     protected string Label => $"Session {AgentName} \"{Session.Name}\"";
 
@@ -95,7 +98,8 @@ internal abstract class AgentSession : IRunningSession, ISessionConsole, ISessio
             Changes = new DiffViewModel(Setup.WorkingDirectory, text => SendTextAsync(text, submit: true));
             Memory = new MemoryViewModel(MemoryScope.ForProject(Setup.WorkingDirectory, TranscriptLocator.ProjectsRoot()), ShellLauncher.Open);
             Files = new Core.Preview.FilesViewModel(Setup.WorkingDirectory, ShellLauncher.Open);
-            Chat = new ChatViewModel(this, this, Setup.PastedImages, transcriber: Agent) { AgentThread = Agent.Transcript };
+            Chat = new ChatViewModel(this, this, Setup.PastedImages, transcriber: Agent, agentName: AgentName,
+                conversation: Conversation) { AgentThread = Agent.Transcript };
             Chat.Input.Controls = Controls;
             Chat.Input.SetProject(Setup.WorkingDirectory, TranscriptLocator.ConfigDirectory());
             Chat.Input.AgentCommands = [];

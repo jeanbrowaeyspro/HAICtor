@@ -102,7 +102,7 @@
 
         <!-- Évolution sur 10 minutes. -->
         <DockPanel Grid.Row="3" Margin="0,16,0,4">
-            <CheckBox x:Name="ZoomBox" DockPanel.Dock="Right" Content="{l:Tr 'Zoom on HAICtor, Claude and Vibe'}"
+            <CheckBox x:Name="ZoomBox" DockPanel.Dock="Right" Content="{l:Tr 'Zoom on HAICtor and the agents'}"
                       Checked="OnZoomChanged" Unchecked="OnZoomChanged" />
             <TextBlock Text="{l:Tr 'Last 10 minutes'}" FontWeight="SemiBold" VerticalAlignment="Center" />
         </DockPanel>

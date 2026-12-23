@@ -82,6 +82,9 @@ public sealed class WorkspaceStore
     /// <summary>Sessions de l'application Claude supprimées dans HAICtor, à ne plus reprendre.</summary>
     public IReadOnlyCollection<string> IgnoredAppSessions => _catalog.IgnoredAppSessions;
 
+    /// <summary>Fils de Codex dont la session a été supprimée dans HAICtor, à ne plus reprendre.</summary>
+    public IReadOnlyCollection<string> IgnoredCodexThreads => _catalog.IgnoredCodexThreads;
+
     public void Save()
     {
         JsonFile.Save(_paths.WorkspaceFile, Workspace);
@@ -251,11 +254,33 @@ public sealed class WorkspaceStore
         return session;
     }
 
+    /// <summary>Reprend un fil de Codex créé hors de HAICtor ; archivé dans Codex, il arrive dans les sessions archivées.</summary>
+    public Session ImportCodexThread(Project project, EnvironmentProfile environment, Providers.Codex.CodexThread thread, bool archived)
+    {
+        var session = new Session
+        {
+            Name = thread.Name.Length > 0 ? thread.Name : project.Name,
+            ProjectId = project.Id,
+            EnvironmentId = environment.Id,
+            Provider = SessionProvider.Codex,
+            CodexThreadId = thread.Id,
+            CreatedAt = thread.CreatedAt.LocalDateTime,
+            LastActiveAt = thread.UpdatedAt.LocalDateTime,
+            NeverStarted = false,
+            IsArchived = archived,
+            // Modèle laissé à Codex, qui garde celui du fil.
+            LaunchOptions = DefaultLaunchOptions() with { Model = "", Effort = "" },
+        };
+        Sessions.Add(session);
+        SaveSessions();
+        return session;
+    }
+
     /// <summary>
-    /// Copie de <paramref name="source"/> qui reprend (--resume) la copie de son .jsonl <paramref name="claudeSessionId"/>,
-    /// rangée juste sous elle, avec ses options de lancement.
+    /// Copie de <paramref name="source"/> qui reprend la copie <paramref name="copyId"/> de sa conversation (.jsonl de Claude
+    /// Code ou fil de l'agent), rangée juste sous elle, avec ses options de lancement.
     /// </summary>
-    public Session DuplicateSession(Session source, Guid claudeSessionId, string name)
+    public Session DuplicateSession(Session source, string copyId, string name)
     {
         var session = new Session
         {
@@ -263,11 +288,15 @@ public sealed class WorkspaceStore
             NameChosen = true,
             ProjectId = source.ProjectId,
             EnvironmentId = source.EnvironmentId,
-            ClaudeSessionId = claudeSessionId,
+            Provider = source.Provider,
             NeverStarted = false,
             RemoteControl = source.RemoteControl,
             LaunchOptions = source.LaunchOptions,
         };
+        if (source.Provider == SessionProvider.Claude)
+            session.ClaudeSessionId = Guid.Parse(copyId);
+        else
+            session.AgentSessionId = copyId;
         Sessions.Insert(Sessions.IndexOf(source) + 1, session);
         SaveSessions();
         return session;
@@ -554,7 +583,11 @@ public sealed class WorkspaceStore
         }
         Save();
         DeleteRelayFolders(removedSessions);
+        SessionsDeleted?.Invoke(this, removedSessions);
     }
+
+    /// <summary>Sessions supprimées par l'utilisateur, après enregistrement (agent à prévenir).</summary>
+    public event EventHandler<IReadOnlyCollection<Session>>? SessionsDeleted;
 
     /// <summary>
     /// Retire les sessions déjà lancées dont Claude Code a supprimé le fichier .jsonl (conversations de plus de
@@ -595,6 +628,7 @@ public sealed class WorkspaceStore
             .Select(s => s.AppSessionId)
             .OfType<string>()
             .Where(id => !_catalog.IgnoredAppSessions.Contains(id)));
+        _catalog.IgnoredCodexThreads.AddRange(removed.SelectMany(s => s.CodexThreads()).Except(_catalog.IgnoredCodexThreads));
     }
 
     /// <summary>Sessions arrêtées avant leur suppression : leur relais n'a plus lieu d'être.</summary>

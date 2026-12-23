@@ -176,12 +176,12 @@
                         <TextBlock FontSize="{x:Static local:ChatText.SmallSize}" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
                                    Text="{l:Tr 'Duplicate here'}" />
                     </Button>
-                    <Button x:Name="EditButton" Template="{StaticResource BareButton}" Cursor="Hand" Focusable="False"
+                    <Button x:Name="EditButton" Visibility="{Binding CanRewind, Converter={StaticResource Visible}}" Template="{StaticResource BareButton}" Cursor="Hand" Focusable="False"
                             Command="{Binding EditCommand}" ToolTip="{l:Tr 'Edit this message: the conversation goes back to just before it'}">
                         <TextBlock FontSize="{x:Static local:ChatText.SmallSize}" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
                                    Text="{l:Tr 'Edit'}" />
                     </Button>
-                    <Button x:Name="RewindButton" Margin="10,0,0,0" Template="{StaticResource BareButton}" Cursor="Hand" Focusable="False"
+                    <Button x:Name="RewindButton" Visibility="{Binding CanRewind, Converter={StaticResource Visible}}" Margin="10,0,0,0" Template="{StaticResource BareButton}" Cursor="Hand" Focusable="False"
                             ToolTip="{l:Tr 'Go back to just before this message'}" Click="OnRewindClick">
                         <TextBlock FontSize="{x:Static local:ChatText.SmallSize}" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
                                    Text="{l:Tr 'Go back here'}" />
@@ -204,12 +204,12 @@
                 <DataTrigger Binding="{Binding IsExpanded}" Value="True">
                     <Setter TargetName="ExpandText" Property="Text" Value="{l:Tr 'Show less'}" />
                 </DataTrigger>
-                <DataTrigger Binding="{Binding CanRewind}" Value="True">
+                <DataTrigger Binding="{Binding HasActions}" Value="True">
                     <Setter TargetName="RewindActions" Property="Visibility" Value="Hidden" />
                 </DataTrigger>
                 <MultiDataTrigger>
                     <MultiDataTrigger.Conditions>
-                        <Condition Binding="{Binding CanRewind}" Value="True" />
+                        <Condition Binding="{Binding HasActions}" Value="True" />
                         <Condition Binding="{Binding IsMouseOver, ElementName=PromptRoot}" Value="True" />
                     </MultiDataTrigger.Conditions>
                     <Setter TargetName="RewindActions" Property="Visibility" Value="Visible" />
@@ -556,8 +556,9 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <!-- Marge droite : place du bouton micro. En lecture seule pendant la dictée, qui réécrit le passage dicté. -->
+                    <!-- Marge droite : place du bouton micro (et de celui de la conversation, OnDictationContextChanged). En lecture seule pendant la dictée, qui réécrit le passage dicté. -->
                     <TextBox x:Name="InputBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="36" MaxHeight="220" Padding="10,6,36,6"
                              VerticalScrollBarVisibility="Auto" SpellCheck.IsEnabled="False" FontSize="{x:Static local:ChatText.Size}"
                              IsReadOnly="{Binding Dictation.IsActive, Mode=OneWay}"
@@ -658,10 +659,57 @@
                             </Style>
                         </Button.Style>
                     </Button>
-                    <!-- Échec de la dictée : message sous la saisie. -->
+                    <!-- Conversation vocale, à gauche du micro : seulement pour un agent qui parle. Rouge pendant l'écoute. -->
+                    <Button x:Name="ConversationButton" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,34,4"
+                            Width="28" Height="28" Padding="0" Focusable="False" ToolTipService.ShowOnDisabled="True"
+                            IsEnabled="{Binding Conversation.IsAvailable, FallbackValue=False}" Click="OnConversationClick"
+                            Visibility="{Binding Conversation, Converter={StaticResource VisibleIfSet}}">
+                        <TextBlock FontFamily="{StaticResource IconFont}" FontSize="14">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Text" Value="&#xE717;" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Conversation.State}" Value="Opening">
+                                            <Setter Property="Text" Value="&#xE916;" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Conversation.State}" Value="Listening">
+                                            <Setter Property="Text" Value="&#xE778;" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <Button.Style>
+                            <Style TargetType="Button">
+                                <Setter Property="Template" Value="{StaticResource BareButton}" />
+                                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                                <Setter Property="VerticalContentAlignment" Value="Center" />
+                                <Setter Property="Cursor" Value="Hand" />
+                                <Setter Property="Foreground" Value="{DynamicResource HaictorMutedTextBrush}" />
+                                <Setter Property="ToolTip" Value="{l:Tr 'Talk with the agent: it listens, answers aloud and does the work'}" />
+                                <Style.Triggers>
+                                    <Trigger Property="IsEnabled" Value="False">
+                                        <Setter Property="Opacity" Value="0.4" />
+                                        <Setter Property="Cursor" Value="Arrow" />
+                                    </Trigger>
+                                    <DataTrigger Binding="{Binding Conversation.State}" Value="Opening">
+                                        <Setter Property="ToolTip" Value="{l:Tr 'Opening the conversation. Click to cancel.'}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Conversation.State}" Value="Listening">
+                                        <Setter Property="ToolTip" Value="{l:Tr 'The agent is listening. Click to end the conversation.'}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <!-- Échec de la dictée ou de la conversation : message sous la saisie. -->
                     <TextBlock x:Name="DictationMessage" Grid.Row="1" Margin="2,4,0,0" TextWrapping="Wrap"
                                Text="{Binding Dictation.Message}" Foreground="{DynamicResource HaictorMutedTextBrush}"
                                Visibility="{Binding Dictation.Message, Converter={StaticResource VisibleIfSet}}" />
+                    <TextBlock x:Name="ConversationMessage" Grid.Row="2" Margin="2,4,0,0" TextWrapping="Wrap"
+                               Text="{Binding Conversation.Message}" Foreground="{DynamicResource HaictorMutedTextBrush}"
+                               Visibility="{Binding Conversation.Message, Converter={StaticResource VisibleIfSet}, FallbackValue=Collapsed}" />
                 </Grid>
             </DockPanel>
         </Border>

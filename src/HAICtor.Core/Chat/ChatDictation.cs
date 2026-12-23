@@ -223,9 +223,10 @@ public abstract class ChatDictation(TimeProvider clock, Func<string> getDraft, A
     protected void Fail() => Cue?.Invoke(DictationCue.Failed);
 
     /// <summary>Texte final non reçu dans le délai : passage dicté retiré.</summary>
+    /// <param name="notStarted">Message d'une écoute qui n'a jamais commencé.</param>
     protected void Expire(string notStarted)
     {
-        Message = Localizer.Instance[Listened ? TimeoutMessage : notStarted];
+        Message = Listened ? Localizer.Instance[TimeoutMessage] : notStarted;
         if (!Listened)
             Fail();
         Show("");

@@ -101,7 +101,7 @@
             <ComboBox x:Name="PermissionModeBox" Style="{StaticResource ChoiceBox}" MinWidth="190"
                       ItemsSource="{Binding Current.PermissionModeChoices}" SelectedValue="{Binding Current.PermissionMode}"
                       ToolTip="{l:Tr 'Permission mode'}" />
-            <!-- Modèles Claude puis Mistral, sous le nom de leur fournisseur. -->
+            <!-- Modèles de tous les agents, sous le nom de leur fournisseur. -->
             <ComboBox x:Name="ModelBox" Style="{StaticResource ChoiceBox}" ItemTemplate="{StaticResource ModelTemplate}"
                       ItemsSource="{Binding Current.ModelChoices, Converter={StaticResource Grouped}}" SelectedValue="{Binding Current.Model}"
                       IsSynchronizedWithCurrentItem="False"

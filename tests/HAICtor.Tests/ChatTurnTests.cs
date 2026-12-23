@@ -83,7 +83,7 @@ public sealed class ChatTurnTests
     [Fact]
     public void Work_line_follows_the_turn_of_a_session_without_activity()
     {
-        var chat = new ChatViewModel(new RecordingConsole(), new RecordingResponder(), transcriber: new VibeDictationTests.FakeTranscriber());
+        var chat = new ChatViewModel(new RecordingConsole(), new RecordingResponder(), transcriber: new AgentDictationTests.FakeTranscriber());
 
         chat.ApplyRelay(new HookSnapshot(SessionState.Running, DateTimeOffset.Now, false), []);
         Assert.True(chat.Work.IsWorking);

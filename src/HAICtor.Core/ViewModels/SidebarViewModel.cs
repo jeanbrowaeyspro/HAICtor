@@ -753,12 +753,12 @@ public sealed class SidebarViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Copie de <paramref name="source"/> sur la copie de son .jsonl <paramref name="claudeSessionId"/>, rangée sous
-    /// elle, lancée et sélectionnée.
+    /// Copie de <paramref name="source"/> sur la copie <paramref name="copyId"/> de sa conversation, rangée sous elle,
+    /// lancée et sélectionnée.
     /// </summary>
-    public Session StartDuplicate(Session source, Guid claudeSessionId)
+    public Session StartDuplicate(Session source, string copyId)
     {
-        var session = _store.DuplicateSession(source, claudeSessionId, _text.Format("{0} (copy)", source.Name));
+        var session = _store.DuplicateSession(source, copyId, _text.Format("{0} (copy)", source.Name));
         Rebuild(session.Id);
         SessionStartRequested?.Invoke(this, session);
         return session;

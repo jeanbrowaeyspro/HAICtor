@@ -226,7 +226,7 @@ public sealed class ClaudeAppSync
             }
             added++;
             var title = app.Title.Trim();
-            var (project, environment) = PlaceFor(app.Cwd, title);
+            var (project, environment) = PlaceFor(_store, app.Cwd, title, UsesDefaultConfig);
             var name = title.Length > 0 ? title : project.Name;
             var createdAt = app.CreatedAt == DateTime.MinValue ? DateTime.Now : app.CreatedAt;
             var lastActiveAt = app.LastActivityAt == DateTime.MinValue ? createdAt : app.LastActivityAt;
@@ -243,15 +243,15 @@ public sealed class ClaudeAppSync
     }
 
     /// <summary>
-    /// Projet du même dossier (dans un environnement qui garde le dossier de config par défaut, le seul que
-    /// l'application lit), ou sessions libres du groupe dont c'est le dossier, sinon un projet de ce dossier créé
+    /// Projet du même dossier (dans un environnement accepté par <paramref name="accepts"/>), ou sessions libres du groupe dont c'est le dossier, sinon un projet de ce dossier créé
     /// (<see cref="AddNewProject"/>).
     /// </summary>
-    private (Project Project, EnvironmentProfile Environment) PlaceFor(string cwd, string title)
+    public static (Project Project, EnvironmentProfile Environment) PlaceFor(WorkspaceStore store, string cwd, string title,
+        Func<EnvironmentProfile, bool> accepts)
     {
-        if (MatchingProject(_store.Workspace.SessionProjects(), cwd) is { } match)
+        if (MatchingProject(store.Workspace.SessionProjects(), cwd, accepts) is { } match)
             return match;
-        var project = AddNewProject(_store, cwd, title);
+        var project = AddNewProject(store, cwd, title);
         return (project, project.Environments[0]);
     }
 
@@ -295,12 +295,13 @@ public sealed class ClaudeAppSync
             : normalized;
     }
 
-    /// <summary>Premier projet du même dossier qui a un environnement gardant le dossier de config par défaut.</summary>
-    private static (Project Project, EnvironmentProfile Environment)? MatchingProject(IEnumerable<Project> candidates, string folder)
+    /// <summary>Premier projet du même dossier qui a un environnement accepté.</summary>
+    private static (Project Project, EnvironmentProfile Environment)? MatchingProject(IEnumerable<Project> candidates, string folder,
+        Func<EnvironmentProfile, bool> accepts)
     {
         foreach (var candidate in candidates)
         {
-            if (FolderPath.AreSame(candidate.Folder, folder) && candidate.Environments.FirstOrDefault(UsesDefaultConfig) is { } environment)
+            if (FolderPath.AreSame(candidate.Folder, folder) && candidate.Environments.FirstOrDefault(accepts) is { } environment)
                 return (candidate, environment);
         }
         return null;
@@ -337,7 +338,7 @@ public sealed class ClaudeAppSync
         var changed = false;
         foreach (var project in _store.ProjectsInside(unclassified).Where(p => p.FreeSessionsGroup is null).ToList())
         {
-            if (MatchingProject(classified, project.Folder) is { } target)
+            if (MatchingProject(classified, project.Folder, UsesDefaultConfig) is { } target)
             {
                 _store.MergeProject(project, target.Project);
                 changed = true;

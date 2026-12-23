@@ -142,6 +142,10 @@ public sealed class Session : WorkspaceItem
     /// </summary>
     public List<SessionPart> Parts { get; set; } = [];
 
+    /// <summary>Fils de Codex qui portent la conversation : celui en cours et ceux d'avant une bascule vers un autre agent.</summary>
+    public IEnumerable<string> CodexThreads() => Parts.Where(part => part.Provider == SessionProvider.Codex).Select(part => part.Id)
+        .Concat(CodexThreadId is { } id ? [id] : []).Distinct();
+
     /// <summary>
     /// Session rangée dans la rubrique "Archivées" de la barre latérale : retirée de l'arbre sans être perdue,
     /// restaurable à sa place.
@@ -194,6 +198,9 @@ public sealed class SessionCatalog
 
     /// <summary>Sessions de l'application Claude supprimées dans HAICtor : elles ne sont plus reprises.</summary>
     public List<string> IgnoredAppSessions { get; set; } = [];
+
+    /// <summary>Fils de Codex dont la session a été supprimée dans HAICtor : ils ne sont plus repris.</summary>
+    public List<string> IgnoredCodexThreads { get; set; } = [];
 
     /// <summary>Groupe qui reçoit les sessions de l'application Claude sans projet du même dossier.</summary>
     public Guid? UnclassifiedGroupId { get; set; }

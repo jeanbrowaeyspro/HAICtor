@@ -30,6 +30,8 @@ public sealed class WakeWordTests : IWakeWordHost
 
     public ChatDictation? Dictation { get; set; }
 
+    public ChatConversation? Conversation { get; set; }
+
     void IWakeWordHost.BringToFront() => _actions.Add("front");
 
     void IWakeWordHost.StartDictation()
@@ -255,5 +257,25 @@ public sealed class WakeWordTests : IWakeWordHost
         Assert.False(activity.Speaking);
         Assert.False(activity.Update(Tone(2000)));
         Assert.True(activity.Update(Tone(6000)));
+    }
+
+    [Fact]
+    public void Keyword_opens_then_ends_the_conversation_of_an_agent_that_talks()
+    {
+        var voice = new ChatConversationTests.FakeConversation();
+        Conversation = new ChatConversation(voice, "Codex");
+        Conversation.Refresh(true);
+
+        _controller.OnResult("hector", 1);
+        Assert.True(voice.IsActive);
+        Assert.False(_dictation.IsActive);
+        Assert.Equal(["front"], _actions);
+
+        // Micro tenu par la conversation elle-même : le mot clé la referme quand même.
+        voice.Listen();
+        MicrophoneBusy = true;
+        _controller.OnResult("hector", 1);
+        Assert.False(voice.IsActive);
+        Assert.False(_dictation.IsActive);
     }
 }

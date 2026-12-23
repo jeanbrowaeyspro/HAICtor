@@ -1,11 +1,18 @@
 using HAICtor.Core.Accounts;
+using HAICtor.Core.Model;
 
 namespace HAICtor.Tests;
 
-public class MistralAccountTests
+public class AgentAccountTests
 {
-    private sealed class FakeMistralAuth : IMistralAuth
+    private sealed class FakeAgentAuth : IAgentAuth
     {
+        public SessionProvider Provider => SessionProvider.Codex;
+
+        public string AgentName => "Codex";
+
+        public string AccountName => "ChatGPT";
+
         public bool IsAvailable { get; init; } = true;
 
         public bool? Connected { get; set; }
@@ -30,19 +37,19 @@ public class MistralAccountTests
     }
 
     [Fact]
-    public void NoMistralPart_WhenVibeIsNotInstalled()
+    public void NoAccount_WhenTheAgentIsNotInstalled()
     {
-        using var model = new AccountsViewModel(new FakeClaudeAuthForMistral(), null, new FakeMistralAuth { IsAvailable = false });
-        Assert.Null(model.Mistral);
-        using var none = new AccountsViewModel(new FakeClaudeAuthForMistral(), null);
-        Assert.Null(none.Mistral);
+        using var model = new AccountsViewModel(new NoClaudeAuth(), null, new FakeAgentAuth { IsAvailable = false });
+        Assert.Empty(model.Agents);
+        using var installed = new AccountsViewModel(new NoClaudeAuth(), null, new FakeAgentAuth());
+        Assert.Single(installed.Agents);
     }
 
     [Fact]
     public async Task Connect_ThenDisconnect_FollowsTheAccountState()
     {
-        var auth = new FakeMistralAuth { Connected = false };
-        var model = new MistralAccountViewModel(auth);
+        var auth = new FakeAgentAuth { Connected = false };
+        var model = new AgentAccountViewModel(auth);
         await model.CheckAsync();
         Assert.True(model.CanConnect);
         Assert.False(model.CanDisconnect);
@@ -60,8 +67,8 @@ public class MistralAccountTests
     [Fact]
     public async Task ConnectFailure_KeepsTheMessage()
     {
-        var auth = new FakeMistralAuth { Connected = false, ConnectFailure = new IOException("navigateur fermé") };
-        var model = new MistralAccountViewModel(auth);
+        var auth = new FakeAgentAuth { Connected = false, ConnectFailure = new IOException("navigateur fermé") };
+        var model = new AgentAccountViewModel(auth);
         await model.CheckAsync();
         await model.ConnectAsync();
         Assert.False(model.IsConnected);
@@ -69,8 +76,8 @@ public class MistralAccountTests
         Assert.True(model.CanConnect);
     }
 
-    /// <summary>Claude Code absent : seule la partie Mistral est en jeu.</summary>
-    private sealed class FakeClaudeAuthForMistral : IClaudeAuth
+    /// <summary>Claude Code absent : seul le compte de l'agent est en jeu.</summary>
+    private sealed class NoClaudeAuth : IClaudeAuth
     {
         public bool IsAvailable => false;
 

@@ -64,7 +64,17 @@ public sealed class TurnSummarizer(IBackgroundClaude claude, Func<string> model,
 
     /// <summary>Calcule le résumé du tour qui vient de finir ; <paramref name="done"/> n'est appelé qu'avec un résumé lisible.</summary>
     /// <param name="reason">Ce qu'attend la session à la fin du tour : réponse finie, question ou autorisation.</param>
-    public async Task SummarizeAsync(Guid sessionId, CompactionSource source, WaitReason reason, Action<TurnSummary> done)
+    public Task SummarizeAsync(Guid sessionId, CompactionSource source, WaitReason reason, Action<TurnSummary> done) =>
+        SummarizeAsync(sessionId, reason, async (name, prompt, cancellation) =>
+        {
+            var result = await claude.RunAsync(BackgroundClaudeRequest.Fork(source, name, prompt, RunTimeout), cancellation);
+            return result.ExitCode == 0 ? result.Output : null;
+        }, done);
+
+    /// <summary>Même calcul, la demande étant posée à l'agent de la session par <paramref name="ask"/>.</summary>
+    /// <param name="ask">Réponse au modèle réglé et à la consigne donnés, null sur un échec ; abandonnée par son jeton.</param>
+    public async Task SummarizeAsync(Guid sessionId, WaitReason reason, Func<string, string, CancellationToken, Task<string?>> ask,
+        Action<TurnSummary> done)
     {
         Cancel(sessionId);
         if (model() is not { Length: > 0 } name)
@@ -73,9 +83,8 @@ public sealed class TurnSummarizer(IBackgroundClaude claude, Func<string> model,
         _running[sessionId] = cancel;
         try
         {
-            var result = await claude.RunAsync(BackgroundClaudeRequest.Fork(source, name,
-                PromptFor(reason, risk?.Invoke() == true, suggest?.Invoke() == true), RunTimeout), cancel.Token);
-            if (!cancel.IsCancellationRequested && result.ExitCode == 0 && Parse(result.Output) is { } summary)
+            var output = await ask(name, PromptFor(reason, risk?.Invoke() == true, suggest?.Invoke() == true), cancel.Token);
+            if (!cancel.IsCancellationRequested && output is not null && Parse(output) is { } summary)
                 done(summary);
         }
         catch (OperationCanceledException)
