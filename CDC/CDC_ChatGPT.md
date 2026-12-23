@@ -6,6 +6,7 @@ Utiliser ChatGPT dans HAICtor à côté de Claude Code et de Mistral Vibe : mêm
 
 ## Principes retenus
 
+- ChatGPT est intégré sous forme de sessions Codex, avec l'abonnement ChatGPT (Jean, 2026-12-23).
 - Claude Code et Mistral Vibe restent pilotés comme aujourd'hui.
 - Règles déjà retenues pour tout agent : pas de lecture d'écran pour le fil, HAICtor ne modifie pas le poste, textes communs disant "l'agent", liste unique des modèles (`CDC_Choix_Modele_Agent.md`).
 
@@ -20,9 +21,9 @@ Utiliser ChatGPT dans HAICtor à côté de Claude Code et de Mistral Vibe : mêm
   - autorisations : commande, modification de fichier, question à l'utilisateur
   - compte : connexion, `model/list`, `account/rateLimits/read`, jetons (`thread/tokenUsage/updated`)
 
-## Pilotage envisagé
+## Pilotage
 
-Codex, l'agent de code de ChatGPT, par `codex app-server` : un processus sans fenêtre, sur le modèle de l'intégration Mistral (à confirmer, question 1).
+Codex, l'agent de code de ChatGPT, par `codex app-server` : un processus sans fenêtre, sur le modèle de l'intégration Mistral.
 
 ## Lancement et cycle d'une session
 
@@ -56,16 +57,15 @@ Codex, l'agent de code de ChatGPT, par `codex app-server` : un processus sans fe
 
 ### Décisions prises
 
-Aucune.
+- Sessions d'agent Codex (fichiers, commandes, dans un dossier), pas de conversation simple par API (Jean, 2026-12-23).
 
 ### Questions ouvertes
 
 Priorité haute :
 
-1. Que recouvre "ChatGPT" : des sessions d'agent Codex (fichiers, commandes, dans un dossier), une simple conversation comme chatgpt.com, ou les deux ?
-2. Sessions Codex créées hors HAICtor : les reprendre dans l'arborescence ?
-3. Périmètre de la première version (fil, autorisations, images, commandes et skills, jauges, terminal) ?
+1. Sessions Codex créées hors HAICtor : les reprendre dans l'arborescence ?
+2. Périmètre de la première version (fil, autorisations, images, commandes et skills, jauges, terminal) ?
 
 Priorité moyenne :
 
-4. Correspondance des modes d'autorisation HAICtor avec ceux de Codex.
+3. Correspondance des modes d'autorisation HAICtor avec ceux de Codex.
