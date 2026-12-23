@@ -42,7 +42,7 @@ Ouvrir dans HAICtor des sessions Mistral Vibe à côté des sessions Claude Code
 
 - Fournisseur d'une session et changement en cours de session : voir `CDC_Choix_Modele_Agent.md` (le fournisseur suit le modèle choisi, plus d'entrée "Nouvelle session Mistral"). Un même projet peut mêler sessions Claude et Mistral.
 - Première version : fil (réponse, réflexion, étapes), jetons en direct, arborescence, reprise, autorisations, images et fichiers joints, menu des commandes et skills fourni par Vibe.
-- Hors première version : dictée vocale et annonce vocale de fin de tour.
+- Hors première version : dictée vocale (ajoutée en 2.9.10, `VibeDictation`) et annonce vocale de fin de tour.
 - Sessions Vibe créées hors HAICtor (terminal, application Vibe) : reprises dans l'arborescence comme celles de l'application Claude, rangées par dossier dans le projet correspondant, sinon dans "Non classées". La liste vient de `session/list` de Vibe, jamais de la lecture de ses fichiers.
 - Un processus `vibe-acp` par session ouverte, lancé sans fenêtre dans le dossier de la session, arrêté à la fermeture de la session ou de HAICtor (objet de tâche Windows comme pour Claude).
 - Nouvelle session : `session/new` (dossier, serveurs MCP). Reprise : `session/load`, qui rejoue l'historique dans le fil.

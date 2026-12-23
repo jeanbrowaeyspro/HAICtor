@@ -4,6 +4,10 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 `## [X.Y.0]` (livraison). La publication (publier.cmd, script commun du skill publication-versions) vérifie la
 rubrique et en reprend le texte comme notes de la Release.
 
+## [2.9.10] - 2026-12-23
+
+- Sessions Mistral : dictée vocale avec le même bouton micro, le même raccourci et les mêmes sons que sur une session Claude. Le micro et la transcription sont ceux de Vibe (Voxtral), la langue est détectée automatiquement.
+
 ## [2.9.9] - 2026-12-22
 
 - Images : clic droit puis "Copier" sur toute image affichée (réponses, pièces jointes, résultats d'outils, visionneuse, onglet Fichiers). L'image est copiée en taille réelle, même depuis une vignette.

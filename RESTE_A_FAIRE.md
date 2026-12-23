@@ -282,6 +282,7 @@
 - Durées mesurées (lignes "début" / "fin (N ms)") : démarrage jusqu'à la fenêtre prête, lancement d'une session, premier passage de l'indexation des statistiques, synchronisation de la configuration, compactage, première lecture du .jsonl d'une session.
 
 ## Dictée vocale (CDC\CDC_Dictee_Vocale.md)
+- Sessions Mistral (2026-12-23) : dictée de Vibe par ACP (`_voice/transcribeStart` / `Stop` / `Cancel`, texte par `_voice/transcriptionDelta`, réponse d'arrêt sans texte), activée par `VIBE_VOICE_MODE_ENABLED` pour les seules sessions HAICtor. Pas de niveau du micro, réglage de langue sans effet. Protocole et micro essayés par script (Vibe 3.2.8). À valider par Jean à l'usage : bouton maintenu, clic / clic, raccourci, mot clé, dictée pendant un tour, derniers mots gardés après le relâchement, et le coût dans la consommation du compte Mistral.
 - Validé par Jean à l'usage le 2026-12-10 : dictée au vrai micro, bouton maintenu, clic / clic, raccourci, dictée pendant un tour, texte sur plusieurs lignes, fin sans parole. Verr. Maj comme raccourci : la touche retrouve bien son état d'avant.
 - Micro refusé par Windows ou absent : relever le message réel de Claude Code pour le reprendre sous la saisie (aujourd'hui, message générique qui renvoie au terminal).
 - Pas de test automatique du raccourci clavier : l'appui simulé sur Verr. Maj toucherait le clavier du poste.
