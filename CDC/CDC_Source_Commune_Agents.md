@@ -101,11 +101,21 @@ Principe : un mot témoin, inventé pour l'essai, écrit à un seul endroit. Un 
 
 ## Après la première version
 
-- Skills et plugins dans la source commune, chargés par les trois agents, sans lien direct des agents avec GitHub.
-- Retour d'un skill modifié par un agent, puis publication (version, envoi).
-- Dépôt de plugins partagé avec une équipe : utilisé comme source sans changer son format.
-- Plugins activés selon le projet.
-- Mémoire des agents.
+### Skills et plugins
+
+- Chaque agent est configuré pour lire le dossier de la source (marketplace locale, chemin de skills), sans copie.
+- Distribués à tous les agents : skills, commandes, serveurs MCP, et aussi hooks et sous-agents, adaptés à chaque agent quand c'est possible.
+- Un agent qui corrige un skill le modifie directement dans la source.
+- HAICtor détecte la modification et la publie automatiquement (version augmentée, envoi).
+- Dépôt de plugins d'une équipe : source supplémentaire au format inchangé, distribuée aux trois agents, publication comprise.
+- Plugins actifs choisis par projet dans HAICtor, pour les trois agents.
+
+### Mémoire
+
+- Mémoire commune dans la source, lue et écrite par tous les agents, synchronisée.
+
+### Ménage
+
 - Retrait des mécanismes actuels de Vibe et Codex liés aux skills, puis suppression du dépôt local `claude-plugins`.
 
 ## Décisions et questions ouvertes
@@ -121,18 +131,8 @@ Principe : un mot témoin, inventé pour l'essai, écrit à un seul endroit. Un 
 - Synchronisation au prochain lancement de HAICtor, plus une commande `sync`, sans tâche planifiée (Jean, 2026-12-23).
 - Source locale dans `%USERPROFILE%\.haictor\` (Jean, 2026-12-23).
 - Le dépôt local `claude-plugins` sera supprimé une fois ses plugins repris par la source commune et vérifiés, donc après la première version (Jean, 2026-12-23).
+- Après la première version, dans ce même cahier des charges : les points de la section "Après la première version" (Jean, 2026-12-23).
 
 ### Questions ouvertes
 
 Questions ouvertes pour la première version : aucune.
-
-Après la première version :
-
-1. Comment un skill modifié par un agent revient dans la source.
-2. Publication d'un skill modifié : automatique ou après validation.
-3. Dépôt de plugins d'une équipe.
-4. Chargement des skills par les agents.
-5. Plugins activés selon le projet.
-6. Mémoire des agents.
-7. Commandes, sous-agents, hooks et serveurs MCP des plugins.
-8. Un seul cahier des charges ou un second pour les plugins.
