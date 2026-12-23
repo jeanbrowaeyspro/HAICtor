@@ -101,6 +101,14 @@ Modes (écriture dans le dossier puis hors du dossier) :
 - Le texte dicté n'est jamais envoyé seul.
 - Annonce vocale : résumé de fin de tour fait par Codex sur une copie jetable de la session (`thread/fork`), avec un petit modèle, sans outils. La copie n'apparaît pas dans l'arborescence.
 
+## Conversation vocale (GPT-Live)
+
+- Conversation à voix haute avec Codex dans une session : on parle, il répond à voix haute et lance le travail dans la session (Jean, 2026-12-23). Distincte de la dictée, qui ne fait que remplir la saisie.
+- Liaison : celle des essais de dictée (`thread/realtime`, WebRTC, `v3`), ouverte cette fois sur le fil de la session, sans interrompre les tours lancés, avec le son du modèle joué.
+- Ce qui est dit et répondu (`thread/realtime/transcript/delta`, rôles `user` et `assistant`) apparaît dans le fil.
+- Autorisations : celles du mode de la session.
+- Non essayé : son joué, coupure de parole, conversation longue, autorisation demandée pendant la conversation, consommation du forfait.
+
 ## Fonctions sans équivalent
 
 - Propres à Claude, absentes des sessions Codex : Remote Control de Claude, groupe d'onglets Claude in Chrome, synchronisation avec l'application Claude, relais de hooks, bascule de compactage.
@@ -132,8 +140,12 @@ Modes (écriture dans le dossier puis hors du dossier) :
 - Première version : tout, dictée et annonce vocales comprises (Jean, 2026-12-23).
 - Dictée par la voix de Codex (Jean, 2026-12-23).
 - Résumé de l'annonce vocale par Codex (Jean, 2026-12-23).
+- Mode conversation vocale (GPT-Live) intégré aux sessions Codex (Jean, 2026-12-23).
 - Modes : Manuel, Modifications acceptées, Auto, Plan. Pas d'accès total (Jean, 2026-12-23).
 
 ### Questions ouvertes
 
-Questions ouvertes : aucune
+Priorité haute :
+
+1. Comment démarrer et arrêter la conversation vocale ?
+2. La conversation vocale fait-elle partie de la première version ?
