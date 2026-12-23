@@ -61,6 +61,25 @@ Faire de HAICtor la source des consignes, des skills et des plugins de l'utilisa
 - Dépôt de plugins partagé avec d'autres personnes : son format n'est pas changé par la reprise.
 - HAICtor modifie ici la configuration des agents, ce qu'il évite ailleurs : la fonction est activée par l'utilisateur, désactivée par défaut.
 
+## Essais de la première version
+
+Principe : un mot témoin, inventé pour l'essai, écrit à un seul endroit. Un agent qui le restitue a bien lu la source.
+
+| Essai | Manipulation | Réussi si |
+|---|---|---|
+| Chargement | Mot témoin dans `HAICtor.md`, nouvelle session de chaque agent dans un dossier vide, question "quel est le mot témoin ?" | Les trois répondent, sans avoir cherché eux-mêmes le fichier à la demande |
+| Source unique | Mot témoin changé dans `HAICtor.md` seul, nouvelles sessions | Les trois donnent le nouveau mot, l'ancien n'existe plus nulle part |
+| Règle par domaine | Autre mot témoin dans la règle du code automate, question sur un fichier ST, puis session sans rapport | La règle est lue dans le premier cas, pas chargée dans le second |
+| Partie propre à un agent | Mot témoin dans la partie réservée à Claude | Claude le connaît, pas les autres |
+| Hors HAICtor | Application fermée, sessions lancées au terminal | Mêmes réponses |
+| Reprise sans perte | Avant et après la bascule, liste des consignes comparée ligne à ligne | Aucune consigne perdue ni en double |
+| Retour arrière | Désactivation de la fonction | Les fichiers d'origine de chaque agent sont rétablis à l'identique |
+| Second poste | Synchronisation puis activation sur une machine vierge | Le premier essai y réussit |
+
+- Sessions d'essai en ligne de commande sans fenêtre (`claude -p`, `codex exec`, `vibe -p`), lancées après accord de l'utilisateur.
+- Les essais automatiques de HAICtor travaillent sur des dossiers temporaires, jamais sur la configuration du poste.
+- Mots témoins retirés après les essais.
+
 ## Modifications prévues
 
 (à rédiger)
@@ -69,6 +88,7 @@ Faire de HAICtor la source des consignes, des skills et des plugins de l'utilisa
 
 ### Décisions prises
 
+- Première version : consignes et règles seules. Skills et plugins restent comme aujourd'hui (Jean, 2026-12-23).
 - La source commune est gérée par HAICtor et s'adresse à tout utilisateur, l'application étant publique (Jean, 2026-12-23).
 - Renvoi vers `HAICtor.md`, pas de fichier généré avec le contenu : une même chose ne s'écrit pas deux fois (Jean, 2026-12-23).
 
@@ -76,12 +96,11 @@ Faire de HAICtor la source des consignes, des skills et des plugins de l'utilisa
 
 Priorité haute :
 
-1. Première version : consignes et règles seules, ou aussi skills et plugins ?
-2. Emplacement de la source et dépôt : dépôt de synchronisation actuel, ou dépôt distinct ?
-3. Un skill modifié par un agent : comment il revient dans la source.
+1. Emplacement de la source et dépôt : dépôt de synchronisation actuel, ou dépôt distinct ?
+2. Un skill modifié par un agent : comment il revient dans la source.
 
 Priorité moyenne :
 
-4. Plugins activés selon le projet.
-5. Synchronisation quand HAICtor est fermé.
-6. Mémoire des agents : dans le périmètre ou plus tard.
+3. Plugins activés selon le projet.
+4. Synchronisation quand HAICtor est fermé.
+5. Mémoire des agents : dans le périmètre ou plus tard.
