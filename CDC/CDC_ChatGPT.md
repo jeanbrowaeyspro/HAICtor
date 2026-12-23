@@ -1,72 +1,121 @@
-# Cahier des charges : ChatGPT dans HAICtor
+# Cahier des charges : ChatGPT (sessions Codex) dans HAICtor
 
 ## Objet
 
-Utiliser ChatGPT dans HAICtor à côté de Claude Code et de Mistral Vibe : même arborescence, même fil de chat, mêmes réglages de session quand ils ont un équivalent.
+Ouvrir dans HAICtor des sessions Codex, l'agent de code de ChatGPT, à côté de Claude Code et de Mistral Vibe : même arborescence, même fil de chat, mêmes réglages de session quand ils ont un équivalent.
 
 ## Principes retenus
 
 - ChatGPT est intégré sous forme de sessions Codex, avec l'abonnement ChatGPT (Jean, 2026-12-23).
+- Pilotage par `codex app-server` (JSON-RPC sur stdin / stdout) : un processus sans fenêtre, sur le modèle de l'intégration Mistral.
 - Claude Code et Mistral Vibe restent pilotés comme aujourd'hui.
-- Règles déjà retenues pour tout agent : pas de lecture d'écran pour le fil, HAICtor ne modifie pas le poste, textes communs disant "l'agent", liste unique des modèles (`CDC_Choix_Modele_Agent.md`).
+- Règles communes à tout agent : pas de lecture d'écran pour le fil, HAICtor ne modifie pas le poste, textes disant "l'agent", liste unique des modèles (`CDC_Choix_Modele_Agent.md`).
+- Première version complète, voix comprise (Jean, 2026-12-23).
 
 ## Existant
 
 - Deux fournisseurs : Claude Code (ConPTY, .jsonl, hooks) et Mistral Vibe (ACP, `CDC_Mistral_Vibe.md`).
 - Côté HAICtor, à réutiliser : `HAICtor.Core/Providers`, `IRunningSession`, `ISessionConsole`, `ISessionOptionsTarget`, conversion en `TranscriptEntry`.
 - Poste (2026-12-23) : Codex CLI 0.180.0 installé, connecté avec le compte ChatGPT.
-- Dictée : celle de Claude Code (`/voice`, écran de son terminal, compte Claude.ai obligatoire, `CDC_Dictee_Vocale.md`). Annonce vocale : résumé de fin de tour par une copie jetable de la session Claude (`CDC_Annonce_Vocale.md`). Aucune des deux ne marche telle quelle pour Codex.
-- `codex app-server` (marqué expérimental) : JSON-RPC sur stdin / stdout. D'après le schéma généré par la version 0.180.0, non essayé :
-  - sessions : `thread/start`, `resume`, `fork`, `list`, `archive`, `delete`, `revert`, `name/set`, `compact/start`
-  - tour : `turn/start`, `steer`, `interrupt`, réponse, réflexion et étapes au fil de l'eau
-  - autorisations : commande, modification de fichier, question à l'utilisateur
-  - compte : connexion, `model/list`, `account/rateLimits/read`, jetons (`thread/tokenUsage/updated`)
+- `codex app-server` est marqué expérimental. Les méthodes citées ici viennent du schéma généré par la version 0.180.0, aucune n'est encore essayée.
+- Dictée actuelle : celle de Claude Code, lue à l'écran de son terminal (`CDC_Dictee_Vocale.md`). Annonce vocale : résumé par une copie jetable de la session Claude (`CDC_Annonce_Vocale.md`).
 
-## Pilotage
+## Essais avant implémentation
 
-Codex, l'agent de code de ChatGPT, par `codex app-server` : un processus sans fenêtre, sur le modèle de l'intégration Mistral.
+- Cycle complet : `initialize`, `thread/start`, un tour, fin de tour, reprise dans un nouveau processus.
+- Autorisations des quatre modes, dont le mode plan.
+- Image et fichier joints.
+- `thread/list` sur des sessions créées dans le terminal et dans l'application.
+- Voix (`thread/realtime`) : transcription seule, en français, avec le compte ChatGPT.
+- Commandes et skills disponibles (`skills/list`), effet d'une commande slash envoyée comme message.
 
 ## Lancement et cycle d'une session
 
-- Sessions Codex créées hors HAICtor (terminal, application) : listées par `thread/list`, jamais par lecture des fichiers de Codex, rangées par dossier dans le projet correspondant, sinon dans "Non classées".
+- Le fournisseur suit le modèle choisi : les modèles de Codex (`model/list`) s'ajoutent à la liste unique.
+- Un processus `codex app-server` par session ouverte, sans fenêtre, dans le dossier de la session, arrêté à la fermeture de la session ou de HAICtor.
+- Nouvelle session : `thread/start`. Reprise : `thread/resume`, historique relu dans le fil.
+- Session arrêtée : HAICtor ne lit pas les fichiers de Codex.
+- Sessions créées hors HAICtor (terminal, application) : listées par `thread/list`, rangées par dossier dans le projet correspondant, sinon dans "Non classées".
+- Nom : celui donné par Codex (`thread/name/updated`) quand il n'a pas été choisi. Renommage par `thread/name/set`.
+- Archivage, restauration, suppression et duplication : `thread/archive`, `unarchive`, `delete`, `fork`.
+- Terminal : "Afficher le terminal" ouvre `codex resume <id>`, pilotage de HAICtor arrêté pendant ce temps puis repris, comme pour Vibe.
+- Codex absent du poste : aucun modèle Codex proposé.
+- Options : Codex en prérequis facultatif (état, commande d'installation) et partie connexion à côté de Claude et Mistral (`account/read`, `account/login/start`, `account/logout`).
+- Compte non connecté : bandeau "Se connecter à ChatGPT".
 
 ## Fil de chat
 
-(à rédiger)
+| Codex | Fil HAICtor |
+|---|---|
+| `item/agentMessage/delta` | réponse, complétée en direct |
+| `item/reasoning/summaryTextDelta` | réflexion |
+| `item/started` / `item/completed` | étape (commande, lecture, modification), sans diff affiché |
+| `turn/plan/updated` | plan de l'agent |
+| `thread/tokenUsage/updated` | compteur de jetons live |
+| `turn/completed` | fin de tour, pastille bleue |
+
+- Envoi : `turn/start`, texte, images et fichiers joints. Message pendant un tour : `turn/steer`. Arrêt : `turn/interrupt`.
+- Questions de l'agent (`item/tool/requestUserInput`) : affichées dans le fil comme les questions de Claude.
+- Menu des commandes et skills fourni par `skills/list`.
 
 ## Autorisations et modes
 
-(à rédiger)
+| HAICtor | Codex (réglage à confirmer à l'essai) | Effet attendu |
+|---|---|---|
+| Manuel | approbation `untrusted`, bac à sable `read-only` | demande avant toute modification ou commande sensible |
+| Modifications acceptées | approbation `on-request`, bac à sable `workspace-write` | écrit dans le dossier sans demander |
+| Auto | comme ci-dessus, demandes jugées par `auto_review` | pas de question à l'utilisateur dans les cas courants |
+| Plan | mode de collaboration `plan` | prépare un plan sans agir |
+
+- L'accès total sans demande (`danger-full-access`) n'est pas proposé.
+- Demandes (commande, modification de fichier, droits supplémentaires) affichées dans le fil comme celles de Claude.
+- Mode par défaut : le même réglage que pour les nouvelles sessions Claude.
 
 ## Modèle, compactage, jetons et jauges
 
-(à rédiger)
+- Modèle et niveau de réflexion dans la barre de session.
+- Compactage : celui de Codex (automatique et `thread/compact/start`), sans bascule HAICtor. L'historique reste à l'écran.
+- Jetons et occupation du contexte : `thread/tokenUsage/updated`.
+- Forfait ChatGPT : jauges avec les jauges du compte (`account/rateLimits/read` et `updated`).
+
+## Dictée et annonce vocales
+
+- Dictée d'une session Codex : voix de Codex. Mêmes bouton, geste, raccourci, sons et affichage en direct dans la saisie que la dictée actuelle.
+- Le texte dicté n'est jamais envoyé seul.
+- Annonce vocale : résumé de fin de tour fait par Codex sur une copie jetable de la session (`thread/fork`), avec un petit modèle, sans outils. La copie n'apparaît pas dans l'arborescence.
 
 ## Fonctions sans équivalent
 
-(à rédiger)
+- Propres à Claude, absentes des sessions Codex : Remote Control de Claude, groupe d'onglets Claude in Chrome, synchronisation avec l'application Claude, relais de hooks, bascule de compactage.
+- Communs à tous les agents : notifications, mise en veille, reprise après une mise à jour, tableau de bord, actions rapides (envoi du texte du fichier).
 
 ## Sécurités conservées et risques
 
 - L'interface `app-server` est expérimentale : elle peut changer d'une version de Codex à l'autre.
-- Voix de Codex (`thread/realtime`) non essayée : transcription seule, langue française, compte ChatGPT et micro à vérifier. Si l'essai échoue, le choix du moteur de dictée est à reprendre.
+- Voix non essayée, disponibilité avec le compte ChatGPT inconnue. Si l'essai échoue, le choix du moteur de dictée est à reprendre.
+- Le résumé de fin de tour et la dictée peuvent consommer le forfait ChatGPT.
 
 ## Modifications prévues
 
-(à rédiger)
+- `Session` : fournisseur Codex et identifiant de session Codex.
+- Nouveau dossier `HAICtor.Core/Providers/Codex` : client JSON-RPC, conversion en `TranscriptEntry`, liste des sessions, comptes et quota.
+- Transport JSON-RPC commun avec le client de Vibe (pas de code écrit deux fois).
+- Lancement et arrêt des sessions, liste des modèles, Options (prérequis, connexion), jauges.
+- Dictée : moteur choisi selon le fournisseur de la session, derrière le même bouton.
+- Annonce vocale : résumé selon le fournisseur de la session.
+- Traductions dans `FrenchCatalog.cs`, tests avec un faux `codex app-server`.
 
 ## Décisions et questions ouvertes
 
 ### Décisions prises
 
-- Sessions d'agent Codex (fichiers, commandes, dans un dossier), pas de conversation simple par API (Jean, 2026-12-23).
-- Sessions Codex créées hors HAICtor reprises dans l'arborescence, rangées par dossier dans le projet correspondant, sinon dans "Non classées" (Jean, 2026-12-23).
-- Première version complète : fil en direct, autorisations, images et fichiers joints, commandes et skills, jetons, jauges du forfait, terminal à la demande, dictée et annonce vocales (Jean, 2026-12-23).
-- Dictée d'une session Codex par la voix de Codex, à essayer avant implémentation (Jean, 2026-12-23).
-- Annonce vocale d'une session Codex : résumé fait par Codex, sur une copie jetable de la session avec un petit modèle (Jean, 2026-12-23).
+- Sessions d'agent Codex, pas de conversation simple par API : utilise l'abonnement ChatGPT (Jean, 2026-12-23).
+- Sessions créées hors HAICtor reprises dans l'arborescence (Jean, 2026-12-23).
+- Première version : tout, dictée et annonce vocales comprises (Jean, 2026-12-23).
+- Dictée par la voix de Codex (Jean, 2026-12-23).
+- Résumé de l'annonce vocale par Codex (Jean, 2026-12-23).
+- Modes : Manuel, Modifications acceptées, Auto, Plan. Pas d'accès total (Jean, 2026-12-23).
 
 ### Questions ouvertes
 
-Priorité moyenne :
-
-1. Correspondance des modes d'autorisation HAICtor avec ceux de Codex.
+Questions ouvertes : aucune
