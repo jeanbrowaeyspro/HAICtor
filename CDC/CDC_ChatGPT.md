@@ -27,7 +27,8 @@ Voix (transcription) :
 - Acceptée en WebRTC, protocole `v3`, sortie `audio` (la sortie `text` n'existe qu'en `v2`, refusé). Transcription française exacte (phrase de synthèse), texte reçu au fil de la parole par `thread/realtime/transcript/delta`, rôle `user`.
 - Après la parole, la session vocale lance seule un tour de Codex avec le texte dicté, même avec `clientManagedHandoffs` ou une consigne contraire. `turn/interrupt` dès `turn/started` l'arrête en 53 ms, sans jetons comptés.
 - Le modèle vocal répond aussi à voix haute (son à ignorer).
-- Non essayé : vrai micro, arrêt au relâchement du bouton, consommation du forfait par la voix.
+- Vrai micro du PC, 20 s de français courant : transcription fidèle, texte au fil de la parole (environ 1 s après). Jauges 5 h et semaine inchangées après l'essai.
+- Non essayé : arrêt au relâchement du bouton, début de phrase dit dès l'ouverture de l'écoute.
 
 Sessions :
 - Image jointe vue, fichier cité lu par une commande de l'agent.
