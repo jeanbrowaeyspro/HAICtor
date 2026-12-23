@@ -121,11 +121,14 @@ public sealed partial class SessionManagerTests
         {
             using var agent = new FakeCodex();
             using var fixture = new Fixture(_ => Command("ping -n 60 127.0.0.1"), codexPath: () => agent.Executable);
+            CodexPlanUsage? recorded = null;
+            fixture.Manager.CodexPlanRead += (plan, _) => recorded = plan;
             _ = fixture.Manager.CodexReading.RefreshAsync();
             PumpUntil(() => fixture.Store.Sessions.Any(session => session.CodexThreadId == "dehors"));
 
             Assert.Equal(["essai-astra", "essai-luna"], ModelCatalog.Models.Where(choice => choice.Group == ModelCatalog.CodexGroup).Select(choice => choice.Value));
             Assert.Equal((14.0, 9.0), (fixture.Manager.CodexPlan.Current!.FiveHours!.UsedPercent, fixture.Manager.CodexPlan.Current.Week!.UsedPercent));
+            Assert.Equal(fixture.Manager.CodexPlan.Current, recorded);
             var outside = fixture.Store.Sessions.Single(session => session.CodexThreadId == "dehors");
             Assert.Equal(("Fil du terminal", SessionProvider.Codex, false), (outside.Name, outside.Provider, outside.NeverStarted));
             Assert.Equal("Fil du terminal", fixture.Node(outside).Name);

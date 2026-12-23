@@ -18,7 +18,6 @@ public sealed class StatisticsService : IDisposable
 {
     private readonly Func<IEnumerable<string>> _configDirectories;
     private readonly UsageTracker _tracker;
-    private readonly GaugeRecorder _gauges;
     private readonly StatsIndexer _indexer;
     private readonly ModelPriceUpdater _prices;
     private readonly SynchronizationContext? _context;
@@ -31,7 +30,7 @@ public sealed class StatisticsService : IDisposable
         _configDirectories = configDirectories;
         _context = SynchronizationContext.Current;
         Database = new StatsDatabase(paths.StatsDatabaseFile);
-        _gauges = new GaugeRecorder(Database, tracker, DateTimeOffset.Now);
+        Gauges = new GaugeRecorder(Database, tracker, DateTimeOffset.Now);
         Estimates = new UsageEstimates(Database, tracker);
         Session = new SessionStatsViewModel(Database, Estimates);
         _indexer = new StatsIndexer(Database, () => _directories);
@@ -47,6 +46,8 @@ public sealed class StatisticsService : IDisposable
     }
 
     public StatsDatabase Database { get; }
+
+    public GaugeRecorder Gauges { get; }
 
     public UsageEstimates Estimates { get; }
 
@@ -77,7 +78,7 @@ public sealed class StatisticsService : IDisposable
         Localizer.Instance.PropertyChanged -= OnLanguageChanged;
         _tracker.Changed -= OnTrackerChanged;
         Estimates.Changed -= OnEstimatesChanged;
-        _gauges.Dispose();
+        Gauges.Dispose();
         _prices.Dispose();
         _indexer.Dispose();
     }

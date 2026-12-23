@@ -1,3 +1,4 @@
+using HAICtor.Core.Model;
 using Microsoft.Data.Sqlite;
 
 namespace HAICtor.Core.Stats;
@@ -431,22 +432,33 @@ public sealed class StatsDatabase
         return result;
     }
 
-    /// <summary>Garde un relevé de jauge (un seul par heure exacte).</summary>
-    public void AddGauge(GaugeKind kind, GaugeReading reading)
+    // Clés persistées dans gauges.kind : 0 et 1 désignent aussi les anciens relevés Claude.
+    private static int GaugeKey(GaugeKind kind, SessionProvider provider) => (provider, kind) switch
+    {
+        (SessionProvider.Claude, GaugeKind.FiveHour) => 0,
+        (SessionProvider.Claude, GaugeKind.SevenDay) => 1,
+        (SessionProvider.Codex, GaugeKind.FiveHour) => 2,
+        (SessionProvider.Codex, GaugeKind.SevenDay) => 3,
+        _ => throw new ArgumentOutOfRangeException(nameof(provider)),
+    };
+
+    /// <summary>Garde un relevé par fournisseur, fenêtre et instant de lecture.</summary>
+    public void AddGauge(GaugeKind kind, GaugeReading reading, SessionProvider provider = SessionProvider.Claude)
     {
         using var connection = Open();
         Execute(connection, "INSERT OR REPLACE INTO gauges VALUES($kind, $at, $percent, $reset)",
-            ("$kind", (int)kind), ("$at", reading.At.ToUnixTimeMilliseconds()), ("$percent", reading.Percent),
+            ("$kind", GaugeKey(kind, provider)), ("$at", reading.At.ToUnixTimeMilliseconds()), ("$percent", reading.Percent),
             ("$reset", reading.ResetsAt?.ToUnixTimeMilliseconds()));
     }
 
     /// <summary>Relevés d'une jauge sur [<paramref name="from"/>, <paramref name="to"/>], dans l'ordre.</summary>
-    public IReadOnlyList<GaugeReading> Gauges(GaugeKind kind, DateTimeOffset from, DateTimeOffset to)
+    public IReadOnlyList<GaugeReading> Gauges(GaugeKind kind, DateTimeOffset from, DateTimeOffset to,
+        SessionProvider provider = SessionProvider.Claude)
     {
         using var connection = Open();
         using var command = Command(connection,
             "SELECT at, percent, resets_at FROM gauges WHERE kind = $kind AND at BETWEEN $from AND $to ORDER BY at",
-            ("$kind", (int)kind), ("$from", from.ToUnixTimeMilliseconds()), ("$to", to.ToUnixTimeMilliseconds()));
+            ("$kind", GaugeKey(kind, provider)), ("$from", from.ToUnixTimeMilliseconds()), ("$to", to.ToUnixTimeMilliseconds()));
         using var reader = command.ExecuteReader();
         var readings = new List<GaugeReading>();
         while (reader.Read())

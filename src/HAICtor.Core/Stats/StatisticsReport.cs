@@ -119,6 +119,8 @@ public sealed record StatisticsReport(
     IReadOnlyList<StatsSessionRow> Sessions,
     IReadOnlyList<GaugeReading> FiveHour,
     IReadOnlyList<GaugeReading> Week,
+    IReadOnlyList<GaugeReading> CodexFiveHour,
+    IReadOnlyList<GaugeReading> CodexWeek,
     long Tokens,
     DateTimeOffset Now,
     DateTimeOffset WeekFrom,
@@ -222,6 +224,8 @@ public sealed record StatisticsReport(
         var week = database.Gauges(GaugeKind.SevenDay, weekFrom, now);
         return new StatisticsReport(bars, models, BuildTree(sessions), efforts,
             sessions.Select(s => s.Row).OrderByDescending(row => row.Tokens).Take(HeaviestCount).ToList(), fiveHour, week,
+            database.Gauges(GaugeKind.FiveHour, fiveHourFrom, now, SessionProvider.Codex),
+            database.Gauges(GaugeKind.SevenDay, weekFrom, now, SessionProvider.Codex),
             sessions.Sum(s => s.Row.Tokens), now, weekFrom,
             GaugeEstimate.Read(database, GaugeKind.FiveHour, fiveHour, fiveHourFrom, now),
             GaugeEstimate.Read(database, GaugeKind.SevenDay, week, weekFrom, now));

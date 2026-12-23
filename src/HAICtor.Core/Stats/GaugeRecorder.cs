@@ -1,11 +1,12 @@
 using HAICtor.Core.Activity;
+using HAICtor.Core.Model;
+using HAICtor.Core.Providers.Codex;
 
 namespace HAICtor.Core.Stats;
 
 /// <summary>
-/// Garde dans la base chaque relevé des jauges lu sur le service d'utilisation du compte (toutes les 60 s), pour la
-/// courbe, l'estimation des limites et la prévision 5 h. Les valeurs de la barre d'état, de secours, ne sont
-/// pas gardées. Les relevés anciens sont ramenés à un par heure au démarrage.
+/// Historique des jauges des comptes Claude et ChatGPT. Seuls les relevés du service Claude servent aux
+/// estimations. Les relevés anciens sont ramenés à un par heure au démarrage.
 /// </summary>
 public sealed class GaugeRecorder : IDisposable
 {
@@ -23,31 +24,49 @@ public sealed class GaugeRecorder : IDisposable
 
     public void Dispose() => _tracker.Changed -= OnTrackerChanged;
 
-    private void OnTrackerChanged(object? sender, EventArgs e) => Record();
+    public event EventHandler? Recorded;
 
-    private void Record()
+    /// <summary>Relevé complet ou partiel de Codex, sans le plafond de dépense.</summary>
+    public void RecordCodex(CodexPlanUsage usage, DateTimeOffset at)
+    {
+        GaugeReading? Reading(CodexGauge? gauge) => gauge is null ? null : new(at, gauge.UsedPercent, gauge.ResetsAt);
+        Save(SessionProvider.Codex, Reading(usage.FiveHours), Reading(usage.Week));
+    }
+
+    private void OnTrackerChanged(object? sender, EventArgs e)
     {
         if (_tracker.Current(DateTimeOffset.Now) is not { Source: UsageSource.Account } snapshot || snapshot.At <= _last)
             return;
         _last = snapshot.At;
-        Run(() =>
+        GaugeReading? Reading(UsageGauge? gauge) => gauge is null ? null : new(snapshot.At, gauge.Percent, gauge.ResetsAt);
+        Save(SessionProvider.Claude, Reading(snapshot.FiveHour), Reading(snapshot.SevenDay));
+    }
+
+    private void Save(SessionProvider provider, GaugeReading? fiveHour, GaugeReading? week)
+    {
+        if (fiveHour is null && week is null)
+            return;
+        if (Run(() =>
         {
-            if (snapshot.FiveHour is { } fiveHour)
-                _database.AddGauge(GaugeKind.FiveHour, new GaugeReading(snapshot.At, fiveHour.Percent, fiveHour.ResetsAt));
-            if (snapshot.SevenDay is { } sevenDay)
-                _database.AddGauge(GaugeKind.SevenDay, new GaugeReading(snapshot.At, sevenDay.Percent, sevenDay.ResetsAt));
-        });
+            if (fiveHour is not null)
+                _database.AddGauge(GaugeKind.FiveHour, fiveHour, provider);
+            if (week is not null)
+                _database.AddGauge(GaugeKind.SevenDay, week, provider);
+        }))
+            Recorded?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Base momentanément illisible (verrou, disque) : relevé perdu, jamais d'erreur.</summary>
-    private static void Run(Action action)
+    private static bool Run(Action action)
     {
         try
         {
             action();
+            return true;
         }
         catch (Microsoft.Data.Sqlite.SqliteException)
         {
+            return false;
         }
     }
 }

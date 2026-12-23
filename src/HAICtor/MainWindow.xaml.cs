@@ -93,6 +93,7 @@ public partial class MainWindow : Window
             UsageModel.ShownProvider = Sessions.Bar.Current?.Provider ?? Core.Model.SessionProvider.Claude;
         Sessions.MistralPlan.Changed += (_, _) => UsageModel.UpdateMistralPlan(Sessions.MistralPlan.Current);
         Sessions.CodexPlan.Changed += (_, _) => UsageModel.UpdateCodexPlan(Sessions.CodexPlan.Current);
+        Sessions.CodexPlanRead += Statistics.Gauges.RecordCodex;
         UsageBar.StatisticsRequested += (_, _) => _statistics.Show();
         AddHandler(Chat.ImageViewer.RequestEvent, new RoutedEventHandler(OnImageViewRequest));
         AddHandler(Panels.FilesPanel.RequestEvent, new RoutedEventHandler(OnFilePreviewRequest));
@@ -459,6 +460,7 @@ public partial class MainWindow : Window
         _ramWindow?.Close();
         UsageModel.Dispose();
         _contentSearch.Dispose();
+        Sessions.CodexPlanRead -= Statistics.Gauges.RecordCodex;
         Statistics.Dispose();
         SessionRequests.Dispose();
         Notifications.Dispose();

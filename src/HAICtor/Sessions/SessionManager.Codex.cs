@@ -18,6 +18,16 @@ internal sealed partial class SessionManager
     /// <summary>Forfait ChatGPT.</summary>
     public PlanUsage<CodexPlanUsage> CodexPlan { get; } = new("Forfait ChatGPT");
 
+    /// <summary>Seules les jauges réellement reçues sont datées dans l'historique.</summary>
+    public event Action<CodexPlanUsage, DateTimeOffset>? CodexPlanRead;
+
+    private void SetCodexPlan(CodexPlanUsage? usage, bool partial)
+    {
+        CodexPlan.Set(partial ? usage?.Over(CodexPlan.Current) : usage);
+        if (usage is not null)
+            CodexPlanRead?.Invoke(usage, DateTimeOffset.Now);
+    }
+
     /// <summary>Modèles, forfait et sessions de Codex, relus même quand une session Codex tourne : elle n'en voit pas d'autres.</summary>
     public BackgroundReading CodexReading => _codexReading ??= new BackgroundReading("Codex", TimeSpan.FromMinutes(5), Dispatcher,
         () => CodexPath() is not null, ReadCodexAsync);
@@ -40,7 +50,7 @@ internal sealed partial class SessionManager
     {
         var session = setup.Session;
         var codex = new CodexSession(setup, CreateVoicePeer);
-        codex.Agent.PlanUsageChanged += update => CodexPlan.Set(update.Over(CodexPlan.Current));
+        codex.Agent.PlanUsageChanged += update => SetCodexPlan(update, partial: true);
         // Codex n'enregistre un fil qu'à son premier message : le nom choisi avant lui est donné ensuite.
         var named = false;
         codex.Agent.TurnCompleted += (_, _) =>
@@ -97,7 +107,7 @@ internal sealed partial class SessionManager
             return;
         }
         ModelCatalog.SetCodex(read.Models);
-        CodexPlan.Set(read.Plan);
+        SetCodexPlan(read.Plan, partial: false);
         if (new CodexThreadImport(_store).Apply(read.Threads, read.Archived))
             _sidebar.Rebuild();
     }

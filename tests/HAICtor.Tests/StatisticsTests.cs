@@ -72,6 +72,40 @@ public sealed class StatisticsTests : IDisposable
     }
 
     [Fact]
+    public void Account_readings_keep_separate_histories_and_only_record_reported_windows()
+    {
+        using var gauges = new GaugeRecorder(_database, new UsageTracker(), Now);
+        var updates = 0;
+        gauges.Recorded += (_, _) => updates++;
+        var reset = Now.AddDays(2);
+        gauges.RecordCodex(new(new(14, null), new(9, reset), null), Now.AddHours(-1));
+        gauges.RecordCodex(new(new(17, null), null, null), Now);
+        gauges.RecordCodex(new(null, null, new(85, null)), Now);
+
+        var report = StatisticsReport.Read(_database, Places(), StatsPeriod.Day, Now);
+        Assert.Equal(2, updates);
+        Assert.Equal([20d, 45d], report.FiveHour.Select(r => r.Percent));
+        Assert.Equal([10d, 32d], report.Week.Select(r => r.Percent));
+        Assert.Equal([14d, 17d], report.CodexFiveHour.Select(r => r.Percent));
+        Assert.Equal(new GaugeReading(Now.AddHours(-1), 9, reset), Assert.Single(report.CodexWeek));
+    }
+
+    [Fact]
+    public void Codex_gauges_follow_the_same_periods_as_Claude()
+    {
+        using var gauges = new GaugeRecorder(_database, new UsageTracker(), Now);
+        gauges.RecordCodex(new(new(1, null), new(2, null), null), Now.AddDays(-40));
+        gauges.RecordCodex(new(new(3, null), new(4, null), null), Now.AddDays(-8));
+        _database.CompactGauges(Now);
+
+        var day = StatisticsReport.Read(_database, Places(), StatsPeriod.Day, Now);
+        var month = StatisticsReport.Read(_database, Places(), StatsPeriod.Month, Now);
+        Assert.Empty(month.CodexFiveHour);
+        Assert.Equal(4, Assert.Single(day.CodexWeek).Percent);
+        Assert.Equal([2d, 4d], month.CodexWeek.Select(r => r.Percent));
+    }
+
+    [Fact]
     public void Read_months_includes_older_sessions()
     {
         var report = StatisticsReport.Read(_database, Places(), StatsPeriod.Month, Now);
