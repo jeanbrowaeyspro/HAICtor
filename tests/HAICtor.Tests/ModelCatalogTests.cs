@@ -1,6 +1,7 @@
 using HAICtor.Core.ClaudeCode;
 using HAICtor.Core.Model;
 using HAICtor.Core.Providers.Acp;
+using HAICtor.Core.Providers.Codex;
 using HAICtor.Core.Sessions;
 using HAICtor.Core.Storage;
 
@@ -93,6 +94,45 @@ public sealed class ModelCatalogTests : IDisposable
         Assert.Equal(1, changes);
         var labels = ModelCatalog.Models.Where(model => model.Group == ModelCatalog.ClaudeGroup).Select(model => model.Label).ToList();
         Assert.Equal(["Default model", "Fable 5.2", "Opus 9.10", "Sonnet 4.6", "Haiku 9"], labels);
+    }
+
+    /// <summary>Barre Codex : seule la dernière version de chaque famille, plus celle de la session et le défaut.</summary>
+    [Fact]
+    public void BarChoices_CodexShowsOnlyTheLatestOfEachFamily()
+    {
+        ModelCatalog.SetCodex(
+        [
+            new CodexModel("gpt-6.3-astra", "GPT-6.3-Astra", ["low"], false),
+            new CodexModel("gpt-6.2-astra", "GPT-6.2-Astra", ["low"], false),
+            new CodexModel("gpt-6-astra", "GPT-6-Astra", ["low", "high"], false),
+            new CodexModel("gpt-6.2-sol", "GPT-6.2-Sol", ["low"], false),
+            new CodexModel("gpt-6-sol", "GPT-6-Sol", ["low"], false),
+            new CodexModel("gpt-6-luna", "GPT-6-Luna", ["low"], false),
+            new CodexModel("gpt-5.6-luna", "GPT-5.6-Luna", ["low"], false),
+            new CodexModel("codex-auto-review", "Codex Auto Review", ["medium"], false),
+        ]);
+        try
+        {
+            var choices = ModelCatalog.ChoicesFor("gpt-6-astra").Where(choice => choice.Group == ModelCatalog.CodexGroup).ToList();
+
+            // La version en vigueur de la session reste proposée, les autres anciennes versions non.
+            Assert.Equal(["gpt-6.3-astra", "gpt-6-astra", "gpt-6.2-sol", "gpt-6-luna", "codex-auto-review"],
+                choices.Select(choice => choice.Value));
+
+            // Le défaut reste proposé et marqué, même ancien.
+            ModelCatalog.SetDefault("gpt-6-sol");
+            var withDefault = ModelCatalog.ChoicesFor("gpt-6.3-astra");
+            Assert.Equal("gpt-6-sol", Assert.Single(withDefault, choice => choice.IsDefault).Value);
+
+            // La liste complète garde les anciennes versions : fournisseur et efforts les connaissent toujours.
+            Assert.Equal(SessionProvider.Codex, ModelCatalog.ProviderOf("gpt-6.2-astra"));
+            Assert.Equal(["low", "high"], ModelCatalog.EffortsFor("gpt-6-astra").Select(effort => effort.Value));
+        }
+        finally
+        {
+            ModelCatalog.SetCodex([]);
+            ModelCatalog.SetDefault("");
+        }
     }
 
     [Fact]

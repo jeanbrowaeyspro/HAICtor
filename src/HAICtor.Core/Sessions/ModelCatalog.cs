@@ -53,10 +53,12 @@ public static class ModelCatalog
     /// <summary>
     /// Liste de la barre d'une session : modèle des nouvelles sessions marqué. "Modèle par
     /// défaut" (choix laissé à Claude Code) n'y est que s'il est celui de la session ou des nouvelles sessions.
+    /// Chez Codex, seule la dernière version de chaque famille y est proposée, avec celle de la session et le défaut.
     /// </summary>
     public static IReadOnlyList<SessionChoice<string>> ChoicesFor(string current) =>
     [
         .. Models.Where(choice => choice.Value.Length > 0 || current.Length == 0 || _default.Length == 0)
+            .Where(choice => choice.Group != CodexGroup || choice.Value == current || choice.Value == _default || IsLatestCodex(choice.Value))
             .Select(choice => choice with { IsDefault = choice.Value.Length > 0 && choice.Value == _default }),
     ];
 
@@ -196,4 +198,45 @@ public static class ModelCatalog
     private static bool IsSmall(string model) =>
         model.Contains("flash", StringComparison.OrdinalIgnoreCase) || model.Contains("small", StringComparison.OrdinalIgnoreCase)
         || model.Contains("mini", StringComparison.OrdinalIgnoreCase) || model.Contains("luna", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Dernière version de sa famille parmi les modèles Codex connus, seule proposée par la barre ; true pour un
+    /// identifiant sans numéro de version. Famille : l'identifiant sans son numéro ("gpt-astra" pour "gpt-6.3-astra").
+    /// </summary>
+    private static bool IsLatestCodex(string id)
+    {
+        var version = CodexVersion(id);
+        if (version.Length == 0)
+            return true;
+        var family = CodexFamily(id);
+        return _codex.Where(model => CodexFamily(model.Id) == family)
+            .All(model => CompareVersions(CodexVersion(model.Id), version) <= 0);
+    }
+
+    /// <summary>Famille d'un modèle Codex : son identifiant sans le numéro de version.</summary>
+    private static string CodexFamily(string id)
+    {
+        var parts = id.Split('-');
+        var index = Array.FindIndex(parts, IsVersion);
+        return index < 0 ? id : string.Join('-', parts.Where((_, i) => i != index));
+    }
+
+    /// <summary>Numéro de version d'un modèle Codex, composante par composante ("6.3" donne [6, 3]) ; vide sans numéro.</summary>
+    private static int[] CodexVersion(string id) =>
+        id.Split('-').FirstOrDefault(IsVersion) is { } part
+            ? part.Split('.').Select(text => int.TryParse(text, out var number) ? number : 0).ToArray()
+            : [];
+
+    private static bool IsVersion(string part) => part.Any(char.IsDigit) && part.All(car => char.IsDigit(car) || car == '.');
+
+    private static int CompareVersions(int[] left, int[] right)
+    {
+        for (var index = 0; index < Math.Max(left.Length, right.Length); index++)
+        {
+            var comparison = (index < left.Length ? left[index] : 0).CompareTo(index < right.Length ? right[index] : 0);
+            if (comparison != 0)
+                return comparison;
+        }
+        return 0;
+    }
 }
