@@ -29,15 +29,16 @@ Le mot clé est détecté en local. Son effet dépend du compte ChatGPT connect�
 | Situation | Effet du mot clé |
 |---|---|
 | Superviseur activé et abonnement ChatGPT connecté | Ouvre la conversation avec le superviseur |
-| Pas d'abonnement ChatGPT, ou superviseur désactivé | Comportement d'origine, sur la session affichée |
+| Pas d'abonnement ChatGPT, limite de l'abonnement atteinte, ou superviseur désactivé | Comportement d'origine, sur la session affichée |
 
 - Avec le superviseur, le mot clé n'ouvre donc plus la conversation de la session Codex affichée. Elle reste accessible par son bouton ou par "Passe-moi Chariot".
+- "HAICtor, envoie", dit d'une traite, envoie toujours la saisie de la session affichée, sans ouvrir le superviseur.
 - La dictée garde son bouton micro et son raccourci dans tous les cas.
 - Prononcé pendant une conversation, le mot clé la ferme, comme aujourd'hui.
 
 ## Niveaux réglables
 
-Deux réglages indépendants dans les Paramètres. Le niveau d'action est contrôlé par HAICtor avant chaque action, jamais laissé à l'appréciation du modèle.
+Deux réglages indépendants dans les Paramètres. Par défaut : "Transmettre" et "Important". Le niveau d'action est contrôlé par HAICtor avant chaque action, jamais laissé à l'appréciation du modèle.
 
 | Niveau d'action | Ce que le superviseur peut faire sur demande orale |
 |---|---|
@@ -86,6 +87,7 @@ HAICtor traite les changements d'état sans interroger un modèle en boucle. Un 
 | Décision en attente | Donner le motif et la durée, retirer l'alerte si elle a été traitée |
 | Deux écritures signalées sur le même fichier | Nommer les sessions et le fichier, parler de conflit possible. Deux lectures ne déclenchent rien |
 | Même erreur après trois tentatives comparables | Signaler les tentatives observées, sans interrompre l'agent |
+| Agent qui semble partir dans une mauvaise direction | Expliquer ce qui a été vu et proposer une consigne, envoyée seulement si Jean dit oui. Jamais de pause ni de correction de lui-même, quel que soit le niveau |
 | Tâche préalable terminée | Vérifier le résultat demandé avant de proposer ou déclencher la suite autorisée |
 | Modèle coûteux pour une tâche répétitive | Suggérer une alternative lors du bilan, sans changer le modèle en cours |
 
@@ -94,11 +96,31 @@ Si l'agent ne fournit pas les événements nécessaires, indiquer que le suivi e
 ## Maîtrise de la consommation
 
 - Abonnement ChatGPT uniquement. Aucun appel à une API payante, aucune clé d'API demandée ni utilisée, même si une clé existe sur le poste.
-- Limite de l'abonnement atteinte : le dire une fois avec l'heure de retour, garder les suivis et la surveillance locale. Le cas est réel, la conversation de rédaction de ce document s'est arrêtée ainsi le 2026-12-23.
+- Limite de l'abonnement atteinte : le dire une fois avec l'heure de retour, rendre au mot clé son comportement d'origine jusqu'au retour, garder les suivis et la surveillance locale. Le cas est réel, la conversation de rédaction de ce document s'est arrêtée ainsi le 2026-12-23.
 - Réutiliser les résumés disponibles. Ne transmettre au superviseur que les cartes utiles et les extraits demandés. Garder localement les priorités, les décisions explicites et les suivis par projet.
 - Essayer le plus petit modèle disponible qui réussit les essais de ciblage et de compréhension. Distinguer le modèle de la voix du modèle qui traite les demandes. Vérifier séparément si chacun est sélectionnable.
 - Réutiliser Piper pour les annonces courtes hors conversation. Fermer la liaison vocale après une période d'inactivité réglable sans arrêter la surveillance.
 - Comparer sur un même scénario de dix sessions le temps de réponse, les erreurs de ciblage et les variations des jauges sur 5 h et sur la semaine. Isoler les essais du travail des autres sessions. Une jauge inchangée sur un essai court ne prouve pas la gratuité.
+
+## Faisabilité
+
+Lu dans le protocole de Codex 0.180.0 (schéma généré par `codex app-server generate-json-schema --experimental`), pas encore essayé avec l'abonnement.
+
+- Modèle de la voix : `thread/realtime/start` accepte `model` pour la session vocale seule. Valeurs acceptées avec l'abonnement inconnues.
+- Modèle qui traite les demandes : `model` à l'ouverture du fil, `model` et `effort` à chaque tour. Les deux modèles se règlent donc séparément.
+- Contexte de départ : `initialItems` (`v3`) reçoit au plus 128 éléments et 8 192 jetons estimés en tout. Les cartes y sont résumées, le détail d'une session se lit à la demande.
+- Outils du superviseur : `dynamicTools` à l'ouverture du fil, exécutés par HAICtor. Liste fermée (lire les cartes, lire une session, envoyer une consigne, ouvrir une session, gérer un suivi), où le niveau d'action est contrôlé.
+- Alerte pendant une conversation : `thread/realtime/appendSpeech` et `appendText` ajoutent un texte à la session vocale ouverte. Hors conversation, Piper lit l'alerte.
+
+## Modifications prévues
+
+- `CodexVoice`, `CodexAgent` : modèle de la voix, éléments de départ, outils fournis par HAICtor (aucun aujourd'hui).
+- `WakeWordController`, `MainWindow.WakeWord` : cible du mot clé selon le superviseur, l'abonnement et sa limite.
+- Nouveau fil du superviseur dans HAICtor.Core : outils, niveaux, suivis, journal. Exclu de l'arborescence et des sessions surveillées.
+- `DashboardBriefing` : lignes des cartes reprises pour le contexte de départ.
+- `SessionRequestChannel` : mêmes actions internes pour envoyer et ouvrir, sans passer par les fichiers d'échange.
+- `WaitingNotifier`, `WaitingAnnouncer` : niveau d'interruption et regroupement.
+- Paramètres : activation, deux niveaux, modèle, délai de fermeture après inactivité.
 
 ## Découpage proposé
 
@@ -127,22 +149,18 @@ Si l'agent ne fournit pas les événements nécessaires, indiquer que le suivi e
 - Niveau d'interruption réglable par paramètre (Jean, 2026-12-23).
 - Abonnement ChatGPT uniquement, pas d'API (Jean, 2026-12-23).
 - Superviseur appelé par mot clé. Le comportement d'origine du mot clé ne sert que sans abonnement ChatGPT (Jean, 2026-12-23). Remplace, quand le superviseur est activé, la décision du même jour sur le mot clé dans une session Codex (CDC_ChatGPT).
+- Limite de l'abonnement atteinte : comportement d'origine du mot clé en attendant (Jean, 2026-12-23).
+- Mauvaise direction d'un agent : signaler et proposer, sans agir seul (Jean, 2026-12-23).
+- Niveaux par défaut : "Transmettre" et "Important" (Jean, 2026-12-23).
+- "HAICtor, envoie" conservé tel quel (Jean, 2026-12-23).
 
 ## Questions ouvertes
 
-Priorité haute
-
-1. Limite de l'abonnement atteinte : le mot clé reprend-il son comportement d'origine en attendant ?
-2. Agent qui semble partir dans une mauvaise direction : signaler, ou intervenir selon le niveau d'action ?
-
-Priorité moyenne
-
-3. Niveaux par défaut. Proposition : "Transmettre" et "Important".
-4. "HAICtor, envoie", qui envoie la saisie de la session affichée : le conserver avec le superviseur ?
-
 À vérifier par essai
 
-5. Modèle de la voix et modèle des demandes sélectionnables séparément avec l'abonnement, et consommation sur une longue conversation.
+1. Modèles de voix acceptés avec l'abonnement, et plus petit modèle de demandes qui cible la bonne session.
+2. Outils fournis par HAICtor appelés pendant une conversation vocale.
+3. Consommation des jauges sur une longue conversation.
 
 ## Références du projet
 
