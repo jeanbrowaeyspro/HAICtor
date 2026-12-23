@@ -379,6 +379,9 @@ public sealed class CommonSourceTests : IDisposable
                 using var model = new CommonSourceViewModel(computer.Manager, dialogs,
                     (folder, prompt) => opened.Add((folder, prompt)), () => changes++);
                 var view = new CommonSourceView(model);
+                var host = new System.Windows.Controls.Border { Child = view };
+                host.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "ApplicationBackgroundBrush");
+                host.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "TextFillColorPrimaryBrush");
                 Render("1_inactive");
                 Assert.Equal(Visibility.Visible, view.EnableButton.Visibility);
                 Assert.Equal(Visibility.Collapsed, view.EnabledPanel.Visibility);
@@ -393,6 +396,7 @@ public sealed class CommonSourceTests : IDisposable
                 model.Reload();
                 Assert.True(model.CanValidate);
                 Render("2_proposition");
+                Assert.True(view.RemarksList.ActualHeight > 50, "les lignes absentes doivent être affichées");
                 Assert.Equal(Visibility.Visible, view.ProposalButtons.Visibility);
 
                 model.Validate();
@@ -410,11 +414,7 @@ public sealed class CommonSourceTests : IDisposable
 
                 void Render(string name)
                 {
-                    var host = new System.Windows.Controls.Border { Child = view };
-                    host.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "ApplicationBackgroundBrush");
-                    host.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "TextFillColorPrimaryBrush");
                     UiThread.Render(host, 520, 420, Path.Combine(captures, $"source_commune_{name}.png"));
-                    host.Child = null;
                 }
             }
             finally

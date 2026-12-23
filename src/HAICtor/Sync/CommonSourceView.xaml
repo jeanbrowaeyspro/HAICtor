@@ -36,7 +36,7 @@
         </StackPanel>
 
         <TextBlock x:Name="StatusLine" Margin="0,8,0,0" Text="{Binding StatusText}" TextWrapping="Wrap" />
-        <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto" Visibility="{Binding HasRemarks, Converter={StaticResource Visible}}">
+        <ScrollViewer x:Name="RemarksList" MaxHeight="180" VerticalScrollBarVisibility="Auto" Visibility="{Binding HasRemarks, Converter={StaticResource Visible}}">
             <ItemsControl ItemsSource="{Binding Remarks}" Focusable="False">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
