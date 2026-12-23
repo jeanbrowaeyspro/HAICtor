@@ -100,7 +100,7 @@ internal sealed class SessionRequestService : ISessionRequestTarget, IDisposable
         SessionOptions? options = null;
         if (request.Model.Length > 0 || request.Effort.Length > 0)
         {
-            var chosen = _store.LaunchOptionsOf(environment);
+            var chosen = _store.NewSessionOptionsOf(environment);
             var model = request.Model.Length > 0 ? request.Model : chosen.Model;
             options = chosen with
             {

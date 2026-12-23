@@ -551,13 +551,7 @@ public partial class MainWindow : Window
     {
         using var reminders = new RemindersViewModel(Reminders, ReminderFormView.Edit, _dialogs);
         using var accounts = new Core.Accounts.AccountsViewModel(Accounts.AccountsDialog.CreateClaudeAuth(), null, Accounts.AccountsDialog.AgentAuths());
-        // Compte connecté : jauges du forfait relues tout de suite (et modèles et sessions de Codex). Déconnecté : jauges masquées.
-        foreach (var agent in accounts.Agents)
-            agent.PropertyChanged += (_, e) =>
-            {
-                if (e.PropertyName == nameof(Core.Accounts.AgentAccountViewModel.IsConnected))
-                    Sessions.OnAccountRead(agent.Provider, agent.IsConnected);
-            };
+        FollowAccounts(accounts);
         var extensions = Extensions.ExtensionsView.CreateModel();
         extensions.PluginsChanged += (_, _) => Sessions.Plugins.ReloadAll();
         var content = new SettingsContent(_settings, new StartupRegistration(), _sync, reminders, extensions,
@@ -585,6 +579,21 @@ public partial class MainWindow : Window
         Core.Sessions.ModelCatalog.SetDefault(_settings.NewSessionOptions.Model);
         ClaudeCodeWatch.OnSettingChangedAsync().Forget();
         WakeWord.Restart();
+    }
+
+    /// <summary>
+    /// Compte connecté : jauges du forfait relues tout de suite (et modèles de l'agent, sessions de Codex). Déconnecté :
+    /// jauges masquées.
+    /// </summary>
+    private void FollowAccounts(Core.Accounts.AccountsViewModel accounts)
+    {
+        AccountsDialog.Follow(accounts, (provider, connected) =>
+        {
+            Sessions.OnAccountRead(provider, connected);
+            if (connected && provider == Core.Model.SessionProvider.Mistral && !Core.Sessions.ModelCatalog.HasMistral)
+                HAICtor.Sessions.MistralModels.ReadAsync().Forget();
+        });
+        accounts.ClaudeDisconnected += (_, _) => Sessions.Usage.Clear();
     }
 
     /// <summary>Alerte de changement de Claude Code : inactive tant que le réglage est décoché.</summary>
@@ -656,8 +665,7 @@ public partial class MainWindow : Window
             // Annonce ou mot clé activé sur un autre poste (réglages synchronisés) : fichiers vocaux téléchargés ici aussi.
             SpeechDownload.InstallAsync(SpeechDownload.Missing(_settings, Localizer.Instance.IsFrench)).Forget();
             HAICtor.Sessions.MistralModels.ReadAsync().Forget();
-            await Prerequisites.CheckAtStartupAsync();
-            await AccountsDialog.CheckAtStartupAsync(_sync, () => IsVisible);
+            await AccountsDialog.CheckAtStartupAsync(_sync, () => IsVisible, FollowAccounts, Prerequisites.CheckAtStartupAsync());
         }
         catch (Exception exception)
         {

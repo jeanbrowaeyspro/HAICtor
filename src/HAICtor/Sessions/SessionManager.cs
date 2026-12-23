@@ -226,9 +226,9 @@ internal sealed partial class SessionManager : IDisposable
         // Historique en cours de déplacement : la session se lance une fois qu'il est arrivé.
         if (Moves.IsMoving(session))
             return;
-        // Nouvelle session : son agent est celui du modèle retenu pour elle.
+        // Nouvelle session : son agent est celui du modèle retenu pour elle, ou un autre s'il n'est pas utilisable.
         if (session.NeverStarted)
-            _store.SetProvider(session, ModelCatalog.ProviderOf(_store.ChosenOptionsOf(session).Model));
+            _store.SetProvider(session, _store.ProviderOfNewSession(session));
         // Session arrêtée passée à un modèle de l'autre fournisseur : son agent résume d'abord la conversation.
         else if (OtherProviderModel(session) is { } model)
         {

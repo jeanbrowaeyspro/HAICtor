@@ -205,7 +205,7 @@ public sealed class ItemDetails
         [
             new(Text["Type"], Text[environment.Kind.ToString()]),
             Choice(Text["Permission mode"], SessionCommands.PermissionModes, o => o.PermissionMode, (o, v) => o with { PermissionMode = v }),
-            Choice(Text["Model"], SessionCommands.Models, o => o.Model, (o, v) => o with { Model = v }),
+            Choice(Text["Model"], ModelCatalog.SettingChoices(store.LaunchOptionsOf(environment).Model), o => o.Model, (o, v) => o with { Model = v }),
             Choice(Text["Effort"], SessionCommands.Efforts, o => o.Effort, (o, v) => o with { Effort = v }),
             new(Text["Variables"], environment.Variables.Count == 0
                 ? Text["No variable"]

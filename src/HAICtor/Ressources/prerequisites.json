@@ -2,6 +2,7 @@
   "prerequisites": [
     {
       "name": "Claude Code",
+      "agent": true,
       "winget_id": "Anthropic.ClaudeCode",
       "version_command": "claude --version",
       "locations": [
@@ -10,8 +11,8 @@
       ],
       "latest_version_url": "https://downloads.claude.ai/claude-code-releases/latest",
       "update_command": "claude update",
-      "role_en": "The AI assistant that HAICtor drives",
-      "role_fr": "L'assistant IA piloté par HAICtor"
+      "role_en": "Anthropic AI agent (Claude models), not needed if another agent is installed",
+      "role_fr": "Agent IA d'Anthropic (modèles Claude), inutile si un autre agent est installé"
     },
     {
       "name": "Git for Windows",
@@ -68,6 +69,7 @@
     },
     {
       "name": "Mistral Vibe",
+      "agent": true,
       "optional": true,
       "version_command": "vibe --version",
       "locations": [
@@ -87,6 +89,7 @@
     },
     {
       "name": "Codex",
+      "agent": true,
       "optional": true,
       "version_command": "codex --version",
       "locations": [

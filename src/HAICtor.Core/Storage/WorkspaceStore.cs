@@ -487,12 +487,38 @@ public sealed class WorkspaceStore
 
     /// <summary>
     /// Choix de la session tels que retenus, quel que soit son agent : les siens, sinon ceux de son environnement, sinon
-    /// le réglage général. Son modèle donne le fournisseur d'une nouvelle session.
+    /// le réglage général. Son modèle donne le fournisseur d'une nouvelle session (<see cref="ProviderOfNewSession"/>).
     /// </summary>
-    public SessionOptions ChosenOptionsOf(Session session) =>
-        session.LaunchOptions
-        ?? Workspace.FindEnvironment(session.EnvironmentId, out _)?.LaunchOptions
-        ?? DefaultLaunchOptions();
+    public SessionOptions ChosenOptionsOf(Session session)
+    {
+        if (session.LaunchOptions is { } own)
+            return own;
+        var environment = Workspace.FindEnvironment(session.EnvironmentId, out _);
+        var options = environment?.LaunchOptions ?? DefaultLaunchOptions();
+        return session.NeverStarted ? ForUsableAgent(options, environment) : options;
+    }
+
+    /// <summary>
+    /// Agent d'une session jamais lancée : celui du modèle choisi pour elle, sinon celui du modèle par défaut, ou un autre
+    /// si celui-ci n'est pas utilisable (<see cref="AgentAvailability"/>).
+    /// </summary>
+    public SessionProvider ProviderOfNewSession(Session session)
+    {
+        var model = ChosenOptionsOf(session).Model;
+        var provider = ModelCatalog.ProviderOf(model);
+        if (session.LaunchOptions is not null && model.Length > 0 && ModelCatalog.Models.Any(choice => choice.Value == model))
+            return provider;
+        return AgentAvailability.ReplacementFor(provider, Workspace.FindEnvironment(session.EnvironmentId, out _)?.Variables) ?? provider;
+    }
+
+    /// <summary>Choix d'une nouvelle session de l'environnement, sans le modèle d'un agent inutilisable.</summary>
+    public SessionOptions NewSessionOptionsOf(EnvironmentProfile environment) => ForUsableAgent(LaunchOptionsOf(environment), environment);
+
+    /// <summary>Modèle d'un agent inutilisable : modèle et effort laissés à l'agent qui le remplace.</summary>
+    private static SessionOptions ForUsableAgent(SessionOptions options, EnvironmentProfile? environment) =>
+        AgentAvailability.ReplacementFor(ModelCatalog.ProviderOf(options.Model), environment?.Variables) is null
+            ? options
+            : options with { Model = "", Effort = "" };
 
     /// <summary>Fournisseur de la session changé (nouvelle session, bascule vers l'autre agent).</summary>
     public void SetProvider(Session session, SessionProvider provider)

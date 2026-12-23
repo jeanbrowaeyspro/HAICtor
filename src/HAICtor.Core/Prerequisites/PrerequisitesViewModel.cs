@@ -176,7 +176,14 @@ public sealed class PrerequisitesViewModel : ObservableObject
 
     public bool IsEmpty => Items.Count == 0;
 
-    public bool HasMissing => Items.Any(i => i.State == PrerequisiteState.Missing && !i.Definition.Optional);
+    public bool HasMissing => Items.Any(i => i.State == PrerequisiteState.Missing && IsNeeded(i));
+
+    /// <summary>Prérequis non facultatif ; un agent ne l'est plus dès qu'un autre est installé.</summary>
+    private bool IsNeeded(PrerequisiteItem item) => !item.Definition.Optional
+        && !(item.Definition.Agent && Items.Any(other => other != item && other.Definition.Agent && IsPresent(other)));
+
+    private static bool IsPresent(PrerequisiteItem item) =>
+        item.State is PrerequisiteState.Installed or PrerequisiteState.UpToDate or PrerequisiteState.UpdateAvailable;
 
     /// <summary>Outils à mettre à jour ou à réparer.</summary>
     public int UpdateCount => Items.Count(i => i.State is PrerequisiteState.UpdateAvailable or PrerequisiteState.Incomplete);
@@ -260,6 +267,9 @@ public sealed class PrerequisitesViewModel : ObservableObject
                 item.LatestVersion = null;
         }
         await Task.WhenAll(Items.Select(i => DetectAsync(i, checkLatest)));
+        // Une fois tous les agents connus : celui qui manque n'est pas coché si un autre est installé.
+        foreach (var item in Items.Where(i => i.State == PrerequisiteState.Missing && !IsNeeded(i)))
+            item.IsSelected = false;
         ProgressText = "";
         OnPropertyChanged(nameof(HasMissing));
         OnPropertyChanged(nameof(UpdateCount));

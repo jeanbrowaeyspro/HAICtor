@@ -41,6 +41,9 @@ public sealed class AgentAccountViewModel(IAgentAuth auth) : ObservableObject
 
     public bool IsConnected => _connected == true;
 
+    /// <summary>État du compte, null s'il n'est pas connu.</summary>
+    public bool? Connected => _connected;
+
     public bool CanConnect => auth.IsAvailable && !_isBusy && _connected == false;
 
     public bool CanDisconnect => !_isBusy && IsConnected;

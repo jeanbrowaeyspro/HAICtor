@@ -89,6 +89,36 @@ public sealed class AccountsTests
     }
 
     [Fact]
+    public async Task Claude_Disconnects_AndKeepsTheMessageOfAFailure()
+    {
+        var loggedIn = true;
+        var failing = true;
+        var runner = new FakeProcessRunner(request =>
+        {
+            if (request.Arguments == "auth logout")
+            {
+                if (failing)
+                    return (1, "fichier verrouillé");
+                loggedIn = false;
+            }
+            return loggedIn ? (0, """{"loggedIn": true}""") : (1, LoggedOut);
+        });
+        using var model = new AccountsViewModel(new ClaudeAuth(runner, @"C:\outils\claude.exe"), null);
+        var disconnected = 0;
+        model.ClaudeDisconnected += (_, _) => disconnected++;
+        await model.CheckClaudeAsync();
+        Assert.True(model.CanDisconnectClaude);
+
+        await model.DisconnectClaudeAsync();
+        Assert.Contains("fichier verrouillé", model.ClaudeStatusText);
+        Assert.Equal((true, 0), (model.CanDisconnectClaude, disconnected));
+
+        failing = false;
+        await model.DisconnectClaudeAsync();
+        Assert.Equal((false, true, 1), (model.CanDisconnectClaude, model.CanConnectClaude, disconnected));
+    }
+
+    [Fact]
     public void ExpiredLogin_ShowsTheBanner_UntilClaudeAnswers()
     {
         var transcript = new SessionTranscript();

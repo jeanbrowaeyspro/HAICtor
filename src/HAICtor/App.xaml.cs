@@ -4,7 +4,10 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using HAICtor.Core.Diagnostics;
 using HAICtor.Core.Localization;
+using HAICtor.Core.Model;
+using HAICtor.Core.Prerequisites;
 using HAICtor.Core.Requests;
+using HAICtor.Core.Sessions;
 using HAICtor.Core.Settings;
 using HAICtor.Core.Storage;
 using HAICtor.Core.Updates;
@@ -73,6 +76,12 @@ public partial class App : Application
         _themeManager = new ThemeManager(this);
         _themeManager.Apply(settings.Theme);
 
+        AgentAvailability.IsInstalled = provider => provider switch
+        {
+            SessionProvider.Mistral => ExternalTools.Shared.VibeAcp is not null,
+            SessionProvider.Codex => ExternalTools.Shared.Codex is not null,
+            _ => ExternalTools.Shared.Claude is not null,
+        };
         var window = new MainWindow(paths, settings, _themeManager);
         MainWindow = window;
         _instance.ShowOnRequest(window, window.OpenRequestedFolders);

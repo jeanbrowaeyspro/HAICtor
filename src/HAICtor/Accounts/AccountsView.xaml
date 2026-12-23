@@ -27,6 +27,9 @@
                         <Button x:Name="ClaudeConnectButton" MinWidth="110" Margin="8,0,0,0" Content="{l:Tr 'Connect'}"
                                 Click="OnConnectClaudeClick" Style="{DynamicResource AccentButtonStyle}"
                                 Visibility="{Binding CanConnectClaude, Converter={StaticResource Visible}}" />
+                        <Button x:Name="ClaudeDisconnectButton" MinWidth="110" Margin="8,0,0,0" Content="{l:Tr 'Disconnect'}"
+                                Click="OnDisconnectClaudeClick"
+                                Visibility="{Binding CanDisconnectClaude, Converter={StaticResource Visible}}" />
                         <Button MinWidth="110" Margin="8,6,0,0" Content="{l:Tr 'Open the sign-in page'}"
                                 Click="OnOpenLoginPageClick"
                                 Visibility="{Binding HasLoginUrl, Converter={StaticResource Visible}}" />
@@ -42,7 +45,8 @@
         <ItemsControl x:Name="AgentSections" ItemsSource="{Binding Agents}" Focusable="False">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                    <Border Style="{StaticResource Section}" Margin="0,12,0,0">
+                    <Border Style="{StaticResource Section}" Margin="0,12,0,0"
+                            Tag="{Binding DataContext.NeedsAccount, RelativeSource={RelativeSource AncestorType=UserControl}}">
                         <StackPanel>
                             <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding Title}" />
                             <DockPanel>

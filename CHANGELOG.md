@@ -7,6 +7,10 @@ rubrique et en reprend le texte comme notes de la Release.
 ## [2.9.12] - 2026-12-23
 
 - Dans les statistiques, les graphiques 5 h et semaine affichent chacun les courbes de Claude et de ChatGPT. L'historique ChatGPT commence au premier relevé de cette version.
+- HAICtor s'utilise avec un seul compte, Claude, ChatGPT ou Mistral. Une nouvelle session part chez un agent installé et connecté quand celui du modèle par défaut ne l'est pas, les prérequis ne réclament plus Claude Code si un autre agent est installé, et l'écran Connexions ne s'ouvre plus au démarrage pour Claude si un autre compte est connecté.
+- Paramètres, onglet Connexions : bouton "Se déconnecter" pour le compte Claude, et espace entre les onglets et le premier compte.
+- Modèle des nouvelles sessions (Paramètres et fiche d'un environnement) : les modèles Mistral et ChatGPT sont proposés aussi.
+- Compte Mistral connecté dans les Paramètres : ses modèles apparaissent sans redémarrer HAICtor.
 
 ## [2.9.11] - 2026-12-23
 
