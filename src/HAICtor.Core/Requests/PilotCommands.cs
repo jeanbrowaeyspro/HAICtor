@@ -15,6 +15,10 @@ public static class PilotCommands
     public const string LastMessageOption = "--dernier-message";
     public const string PromptOption = "--prompt";
     public const string DashboardOption = "--tableau-de-bord";
+    public const string SyncOption = "--sync";
+
+    /// <summary>Action de <see cref="SyncOption"/>, faite par l'exe lancé lui-même quand HAICtor est fermé.</summary>
+    public const string SyncAction = "Synchronize";
 
     /// <summary>Nom du demandeur dans les demandes déposées par la ligne de commande.</summary>
     public const string Origin = "CommandLine";
@@ -33,6 +37,8 @@ public static class PilotCommands
                 return new PilotCommand("ListSessions", null, null, null);
             if (string.Equals(arg, DashboardOption, StringComparison.OrdinalIgnoreCase))
                 return new PilotCommand("ShowDashboard", null, null, null);
+            if (string.Equals(arg, SyncOption, StringComparison.OrdinalIgnoreCase))
+                return new PilotCommand(SyncAction, null, null, null);
             if (string.Equals(arg, ShowOption, StringComparison.OrdinalIgnoreCase))
                 return Ref("ShowSession", Value(args, index + 1));
             if (string.Equals(arg, LastMessageOption, StringComparison.OrdinalIgnoreCase))

@@ -42,7 +42,10 @@ public partial class App : Application
         }
         if (PilotCommands.Parse(e.Args) is { } pilot)
         {
-            Shutdown(PilotConsole.Run(paths, pilot));
+            if (pilot.Action == PilotCommands.SyncAction)
+                SynchronizeThenExitAsync(paths, pilot).Forget();
+            else
+                Shutdown(PilotConsole.Run(paths, pilot));
             return;
         }
         // Avant la relance non élevée, qui ne reprend pas les arguments.
@@ -78,6 +81,10 @@ public partial class App : Application
         if (settings.CheckForUpdatesAtStartup)
             window.Updates.CheckAsync(manual: false, settings.IncludeTestVersions).Forget();
     }
+
+    /// <summary>Commande --sync : le fil de l'interface reste libre pendant la synchronisation, qui y applique les réglages reçus.</summary>
+    private async Task SynchronizeThenExitAsync(AppPaths paths, PilotCommand command) =>
+        Shutdown(await PilotConsole.SynchronizeAsync(paths, command));
 
     /// <summary>
     /// Copie de HAICtor qui mène une mise à jour : seulement sa fenêtre, au thème et dans la langue des réglages, sans

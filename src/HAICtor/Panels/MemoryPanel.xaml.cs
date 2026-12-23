@@ -1,6 +1,7 @@
 using System.Windows;
 using HAICtor.Core.Localization;
 using HAICtor.Core.Memory;
+using HAICtor.Core.Providers.Common;
 using HAICtor.Core.Transcripts;
 using HAICtor.Dialogs;
 
@@ -51,7 +52,7 @@ public partial class MemoryPanel : SessionPanel
         return dialog;
     }
 
-    /// <summary>Ouvre, sans bloquer la fenêtre principale, la vue du CLAUDE.md global (dossier de config de Claude Code).</summary>
-    public static void ShowGlobal() =>
-        CreateGlobalDialog(new MemoryViewModel(MemoryScope.ForUser(TranscriptLocator.ConfigDirectory()), ShellLauncher.Open)).Show();
+    /// <summary>Ouvre, sans bloquer la fenêtre principale, la vue des consignes globales : source commune et CLAUDE.md du dossier de config de Claude Code.</summary>
+    public static void ShowGlobal(CommonSource source) =>
+        CreateGlobalDialog(new MemoryViewModel(MemoryScope.ForUser(TranscriptLocator.ConfigDirectory(), source), ShellLauncher.Open)).Show();
 }

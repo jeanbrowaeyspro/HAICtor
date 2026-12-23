@@ -19,6 +19,7 @@ public sealed class PilotCommandTests
     {
         Assert.Equal(new PilotCommand("ListSessions", null, null, null), PilotCommands.Parse(["--sessions"]));
         Assert.Equal(new PilotCommand("ShowDashboard", null, null, null), PilotCommands.Parse(["--tableau-de-bord"]));
+        Assert.Equal(new PilotCommand("Synchronize", null, null, null), PilotCommands.Parse(["--sync"]));
     }
 
     [Fact]

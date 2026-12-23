@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using HAICtor.Core.Localization;
+using HAICtor.Core.Providers.Common;
 using HAICtor.Core.Sync;
 using HAICtor.Core.ViewModels;
 using HAICtor.Dialogs;
@@ -14,12 +15,16 @@ public partial class ConfigSyncView : UserControl
     private readonly ConfigSyncViewModel _model;
     private readonly IDialogs _dialogs;
 
-    public ConfigSyncView(ConfigSyncViewModel model, IDialogs? dialogs = null)
+    public ConfigSyncView(ConfigSyncViewModel model, IDialogs? dialogs = null, CommonSourceViewModel? commonSource = null)
     {
         _model = model;
         _dialogs = dialogs ?? new WpfDialogs();
         InitializeComponent();
         DataContext = model;
+        if (commonSource is null)
+            CommonSourceHost.Visibility = Visibility.Collapsed;
+        else
+            CommonSourceHost.Content = new CommonSourceView(commonSource);
         // Le code reçu de GitHub est sélectionné, prêt à être copié.
         Loaded += (_, _) => model.PropertyChanged += OnModelChanged;
         Unloaded += (_, _) => model.PropertyChanged -= OnModelChanged;

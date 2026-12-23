@@ -361,6 +361,17 @@ public sealed class SessionRequestTests : IDisposable
     }
 
     [Fact]
+    public void Synchronize_request_gives_the_result()
+    {
+        var id = WriteRequest(new { action = "Synchronize", origin = "CommandLine" });
+
+        _channel.Step(true);
+
+        Assert.True(Answer(id).GetProperty("ok").GetBoolean());
+        Assert.Equal("Synchronisé.", Answer(id).GetProperty("message").GetString());
+    }
+
+    [Fact]
     public void Heartbeat_follows_the_setting_and_its_period()
     {
         _channel.Step(true);
@@ -511,5 +522,7 @@ public sealed class SessionRequestTests : IDisposable
         }
 
         public void ShowDashboard() => DashboardShown = true;
+
+        public (bool Succeeded, string Message) Synchronize() => (true, "Synchronisé.");
     }
 }

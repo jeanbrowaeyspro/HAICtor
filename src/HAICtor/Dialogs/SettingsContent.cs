@@ -14,6 +14,7 @@ using HAICtor.Core.Reminders;
 using HAICtor.Core.Sessions;
 using HAICtor.Core.Speech;
 using HAICtor.Core.Settings;
+using HAICtor.Core.Providers.Common;
 using HAICtor.Core.Sync;
 using HAICtor.Reminders;
 using HAICtor.Settings;
@@ -34,6 +35,8 @@ public sealed partial class SettingsContent
 
     private readonly ConfigSyncViewModel? _sync;
 
+    private readonly CommonSourceViewModel? _commonSource;
+
     private readonly RemindersViewModel? _reminders;
 
     private readonly ExtensionsViewModel? _extensions;
@@ -48,11 +51,13 @@ public sealed partial class SettingsContent
     /// <param name="commands">Commandes personnalisées de la session affichée, null pour ne pas afficher leur onglet.</param>
     /// <param name="accounts">Compte Claude de Claude Code, null pour ne pas afficher l'onglet Connexions.</param>
     /// <param name="speech">Fichiers vocaux et leur téléchargement, null pour désactiver "Écouter" et le téléchargement.</param>
+    /// <param name="commonSource">Source commune des agents, null pour ne pas afficher sa rubrique dans l'onglet de synchronisation.</param>
     public SettingsContent(AppSettings settings, StartupRegistration startup, ConfigSyncViewModel? sync = null,
         RemindersViewModel? reminders = null, ExtensionsViewModel? extensions = null,
         CustomCommandsViewModel? commands = null,
-        AccountsViewModel? accounts = null, SpeechDownload? speech = null)
+        AccountsViewModel? accounts = null, SpeechDownload? speech = null, CommonSourceViewModel? commonSource = null)
     {
+        _commonSource = commonSource;
         _accounts = accounts;
         _commands = commands;
         _sync = sync;
@@ -407,7 +412,7 @@ public sealed partial class SettingsContent
                 tabs.SelectedItem = remindersTab;
         }
         if (_sync is not null)
-            AddTab(tabs, "Synchronization", Scrolling(new ConfigSyncView(_sync)));
+            AddTab(tabs, "Synchronization", Scrolling(new ConfigSyncView(_sync, commonSource: _commonSource)));
         if (_extensions is not null)
             AddTab(tabs, "Extensions", new ExtensionsView(_extensions));
         if (_commands is not null)

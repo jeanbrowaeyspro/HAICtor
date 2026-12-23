@@ -28,7 +28,8 @@ Voix (transcription) :
 - Après la parole, la session vocale lance seule un tour de Codex avec le texte dicté, même avec `clientManagedHandoffs` ou une consigne contraire. `turn/interrupt` dès `turn/started` l'arrête en 53 ms, sans jetons comptés.
 - Le modèle vocal répond aussi à voix haute (son à ignorer).
 - Vrai micro du PC, 20 s de français courant : transcription fidèle, texte au fil de la parole (environ 1 s après). Jauges 5 h et semaine inchangées après l'essai.
-- Non essayé : arrêt au relâchement du bouton, début de phrase dit dès l'ouverture de l'écoute.
+- Depuis .NET avec WebView2 (déjà utilisé par HAICtor), sans fenêtre visible : liaison et transcription bonnes, micro simulé par un fichier. Le micro, l'annulation d'écho et le son sont ceux du navigateur.
+- Non essayé : arrêt au relâchement du bouton.
 
 Sessions :
 - Image jointe vue, fichier cité lu par une commande de l'agent.
@@ -36,7 +37,11 @@ Sessions :
 - Une commande slash envoyée comme message n'est pas exécutée, elle est lue comme du texte.
 - `skills/list` donne les skills. `model/list` donne modèles, niveaux de réflexion et types d'entrée. `account/rateLimits/read` donne les jauges 5 h et semaine.
 - `thread/list` marque "vscode" aussi bien les sessions de HAICtor que celles de l'application : HAICtor retient lui-même les siennes.
-- Non essayé : sessions créées dans le terminal (aucune sur le poste), `codex resume`, compactage, question de l'agent à l'utilisateur.
+- Session créée dans le terminal : listée par `thread/list` (source "cli"), rouverte par `codex resume` avec son historique.
+- `turn/interrupt` et `turn/steer` : bons.
+- Question de l'agent : reçue et répondue en mode plan seulement. Hors mode plan, l'agent n'a pas d'outil de question, même avec l'option `default_mode_request_user_input`, et attend plusieurs minutes.
+- Compactage (`thread/compact/start`) : historique toujours lisible, une entrée `contextCompaction` s'ajoute.
+- Résumé de fin de tour sur copie éphémère : 2 s avec `gpt-6-luna`, format "DONE / LEFT" respecté.
 
 Modes (écriture dans le dossier puis hors du dossier) :
 - Manuel : demande pour toute commande, lectures comprises.
@@ -123,7 +128,7 @@ Modes (écriture dans le dossier puis hors du dossier) :
 ## Sécurités conservées et risques
 
 - L'interface `app-server` est expérimentale : elle peut changer d'une version de Codex à l'autre.
-- La voix demande une liaison WebRTC dans HAICtor (bibliothèque .NET ou WebView2, à choisir), soit plus de travail que le reste.
+- La voix passe par une liaison WebRTC tenue dans un WebView2 sans fenêtre (pas de bibliothèque supplémentaire ; SIPSorcery écartée : restriction d'usage dans sa licence et pas d'annulation d'écho).
 - La voix est prévue par OpenAI pour converser : le blocage du tour automatique repose sur une interruption.
 - Le résumé de fin de tour et la dictée peuvent consommer le forfait ChatGPT.
 
@@ -133,7 +138,7 @@ Modes (écriture dans le dossier puis hors du dossier) :
 - Nouveau dossier `HAICtor.Core/Providers/Codex` : client JSON-RPC, conversion en `TranscriptEntry`, liste des sessions, comptes et quota.
 - Transport JSON-RPC commun avec le client de Vibe (pas de code écrit deux fois).
 - Lancement et arrêt des sessions, liste des modèles, Options (prérequis, connexion), jauges.
-- Dictée : moteur choisi selon le fournisseur de la session, derrière le même bouton. Capture du micro et liaison WebRTC pour Codex.
+- Dictée : moteur choisi selon le fournisseur de la session, derrière le même bouton. Micro et liaison WebRTC de Codex dans un WebView2 sans fenêtre.
 - Annonce vocale : résumé selon le fournisseur de la session.
 - Ligne de travail : jetons du tour fournis par chaque agent, Mistral compris.
 - Traductions dans `FrenchCatalog.cs`, tests avec un faux `codex app-server`.

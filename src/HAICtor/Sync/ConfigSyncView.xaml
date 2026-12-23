@@ -11,7 +11,7 @@
 
     <StackPanel>
         <TextBlock Style="{StaticResource MutedWrapText}"
-                   Text="{l:Tr 'Synchronized through a private GitHub repository: CLAUDE.md, settings.json, commands, skills, agents, output styles, the HAICtor settings and the sidebar organization. Never credentials, keys, histories or caches.'}" />
+                   Text="{l:Tr 'Synchronized through a private GitHub repository: CLAUDE.md, settings.json, commands, skills, agents, output styles, the common source of the agents, the HAICtor settings and the sidebar organization. Never credentials, keys, histories or caches.'}" />
 
         <TextBlock Style="{StaticResource SpacedSectionTitle}" Text="{l:Tr 'GitHub account'}" />
         <DockPanel>
@@ -94,5 +94,7 @@
                          Visibility="{Binding IsBusy, Converter={StaticResource Visible}}" />
             <TextBlock x:Name="StatusLine" Text="{Binding StatusText}" TextWrapping="Wrap" />
         </DockPanel>
+
+        <ContentControl x:Name="CommonSourceHost" Focusable="False" />
     </StackPanel>
 </UserControl>

@@ -39,6 +39,15 @@ internal sealed class SingleInstance : IDisposable
         return null;
     }
 
+    /// <summary>HAICtor est ouvert dans cette session Windows.</summary>
+    public static bool IsRunning()
+    {
+        if (!Mutex.TryOpenExisting(Name, out var mutex))
+            return false;
+        mutex.Dispose();
+        return true;
+    }
+
     /// <summary>
     /// Rappel de <paramref name="window"/> à chaque nouveau lancement de HAICtor, puis <paramref name="shown"/> (demandes
     /// déposées par ce lancement).

@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using HAICtor.Core.Diagnostics;
 using HAICtor.Core.Localization;
 using HAICtor.Core.Requests;
 using HAICtor.Core.Settings;
@@ -19,6 +20,9 @@ internal static class PilotConsole
 
     /// <summary>Réponse attendue au plus tard : le canal lit les demandes chaque seconde.</summary>
     private static readonly TimeSpan AnswerTimeout = TimeSpan.FromSeconds(15);
+
+    /// <summary>Une synchronisation passe par GitHub : réponse attendue plus longtemps.</summary>
+    private static readonly TimeSpan SyncTimeout = TimeSpan.FromSeconds(110);
 
     /// <summary>Signe de vie plus vieux : HAICtor est fermé ou n'accepte plus les demandes.</summary>
     private static readonly TimeSpan HeartbeatMaxAge = TimeSpan.FromSeconds(15);
@@ -40,8 +44,7 @@ internal static class PilotConsole
         AttachConsole(AttachParentProcess);
         Localizer.Instance.SetLanguage(AppSettings.Load(paths).Language);
         var directory = paths.SessionRequestsDirectory;
-        var heartbeat = Path.Combine(directory, SessionRequestChannel.HeartbeatName);
-        if (!File.Exists(heartbeat) || DateTime.UtcNow - File.GetLastWriteTimeUtc(heartbeat) > HeartbeatMaxAge)
+        if (!AcceptsRequests(directory))
         {
             Console.Error.WriteLine(Localizer.Instance["HAICtor is not running or does not accept session requests"]);
             return 1;
@@ -60,7 +63,7 @@ internal static class PilotConsole
             return 1;
         }
         var answerFile = Path.Combine(directory, id + ".reponse.json");
-        var deadline = DateTime.UtcNow + AnswerTimeout;
+        var deadline = DateTime.UtcNow + (command.Action == PilotCommands.SyncAction ? SyncTimeout : AnswerTimeout);
         while (DateTime.UtcNow < deadline)
         {
             if (TryReadAnswer(answerFile, out var answer))
@@ -73,6 +76,42 @@ internal static class PilotConsole
         TryDelete(requestFile);
         Console.Error.WriteLine(Localizer.Instance["No answer from HAICtor"]);
         return 1;
+    }
+
+    /// <summary>
+    /// Synchronise et imprime le bilan ; rend le code de sortie. HAICtor ouvert : c'est lui qui synchronise, deux
+    /// programmes ne travaillent jamais dans le même clone. Fermé : cet exe le fait, sans fenêtre.
+    /// </summary>
+    public static async Task<int> SynchronizeAsync(AppPaths paths, PilotCommand command)
+    {
+        if (AcceptsRequests(paths.SessionRequestsDirectory))
+            return await Task.Run(() => Run(paths, command));
+        AttachConsole(AttachParentProcess);
+        var settings = AppSettings.Load(paths);
+        Localizer.Instance.SetLanguage(settings.Language);
+        if (SingleInstance.IsRunning())
+        {
+            Console.Error.WriteLine(Localizer.Instance["HAICtor is open but does not accept requests: synchronize from its options."]);
+            return 1;
+        }
+        try
+        {
+            var (succeeded, message) = await Sync.ConfigSyncSetup.SyncOnceAsync(paths, settings);
+            (succeeded ? Console.Out : Console.Error).WriteLine(message);
+            return succeeded ? 0 : 1;
+        }
+        catch (Exception exception)
+        {
+            Log.Error("Synchronisation par la ligne de commande en échec", exception);
+            Console.Error.WriteLine(exception.Message);
+            return 1;
+        }
+    }
+
+    private static bool AcceptsRequests(string directory)
+    {
+        var heartbeat = Path.Combine(directory, SessionRequestChannel.HeartbeatName);
+        return File.Exists(heartbeat) && DateTime.UtcNow - File.GetLastWriteTimeUtc(heartbeat) <= HeartbeatMaxAge;
     }
 
     /// <summary>Réponse lue d'un coup (écrite par renommage) ; faux tant qu'elle n'est pas là ou lisible.</summary>

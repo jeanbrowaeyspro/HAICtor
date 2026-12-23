@@ -30,6 +30,7 @@ internal sealed class SessionRequestService : ISessionRequestTarget, IDisposable
     private readonly Dispatcher _dispatcher;
     private readonly Action<Guid, string> _notify;
     private readonly Action _bringToFront;
+    private readonly Func<Task<(bool Succeeded, string Message)>> _synchronize;
     private readonly SessionRequestChannel _channel;
     private readonly WakeableLoop _loop;
     private readonly CancellationTokenSource _stopping = new();
@@ -40,9 +41,11 @@ internal sealed class SessionRequestService : ISessionRequestTarget, IDisposable
     private string? _lastError;
 
     /// <param name="notify">Notification Windows : session concernée et message.</param>
+    /// <param name="synchronize">Synchronisation des réglages, appelée sur le fil de l'interface.</param>
     /// <param name="bringToFront">Fenêtre principale restaurée et mise au premier plan (session ou tableau de bord affiché).</param>
     public SessionRequestService(AppPaths paths, AppSettings settings, WorkspaceStore store, SidebarViewModel sidebar,
-        SessionManager sessions, Dispatcher dispatcher, string version, Action<Guid, string> notify, Action bringToFront)
+        SessionManager sessions, Dispatcher dispatcher, string version, Action<Guid, string> notify, Action bringToFront,
+        Func<Task<(bool Succeeded, string Message)>> synchronize)
     {
         _settings = settings;
         _store = store;
@@ -51,6 +54,7 @@ internal sealed class SessionRequestService : ISessionRequestTarget, IDisposable
         _dispatcher = dispatcher;
         _notify = notify;
         _bringToFront = bringToFront;
+        _synchronize = synchronize;
         _channel = new SessionRequestChannel(paths.SessionRequestsDirectory, version, this,
             defaultOptions: () => _store.DefaultLaunchOptions());
         _loop = new WakeableLoop(_ => Task.FromResult(Step()), TimeSpan.FromSeconds(2));
@@ -213,6 +217,13 @@ internal sealed class SessionRequestService : ISessionRequestTarget, IDisposable
         _sidebar.IsDashboardSelected = true;
         _bringToFront();
     }, DispatcherPriority.Normal, _stopping.Token);
+
+    public (bool Succeeded, string Message) Synchronize()
+    {
+        var synchronization = _dispatcher.InvokeAsync(_synchronize, DispatcherPriority.Normal, _stopping.Token).Task.Unwrap();
+        synchronization.Wait(_stopping.Token);
+        return synchronization.Result;
+    }
 
     public void Dispose()
     {

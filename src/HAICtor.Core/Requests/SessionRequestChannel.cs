@@ -73,6 +73,9 @@ public interface ISessionRequestTarget
 
     /// <summary>Affiche le tableau de bord, fenêtre mise au premier plan.</summary>
     void ShowDashboard();
+
+    /// <summary>Synchronise les réglages et attend la fin ; rend la réussite et le bilan.</summary>
+    (bool Succeeded, string Message) Synchronize();
 }
 
 /// <summary>Réponse écrite dans <c>&lt;guid&gt;.reponse.json</c>.</summary>
@@ -285,6 +288,7 @@ public sealed class SessionRequestChannel
                 "lastmessage" => LastMessage(request),
                 "sendprompt" => SendPrompt(request),
                 "showdashboard" => ShowDashboard(request),
+                "synchronize" => Synchronize(request),
                 _ => Refuse(Localizer.Instance.Format("Unknown action: {0}", action)),
             };
         }
@@ -384,6 +388,13 @@ public sealed class SessionRequestChannel
         _target.ShowDashboard();
         Log.Info($"Tableau de bord affiché à la demande de {Named(Text(request, "origin"))}");
         return new SessionRequestAnswer(true, Localizer.Instance["Dashboard shown"]);
+    }
+
+    private SessionRequestAnswer Synchronize(JsonElement request)
+    {
+        var (succeeded, message) = _target.Synchronize();
+        Log.Info($"Synchronisation à la demande de {Named(Text(request, "origin"))} : {message}");
+        return new SessionRequestAnswer(succeeded, message);
     }
 
     /// <summary>Session désignée par sessionId ou title ; refus si aucune des deux, ou identifiant invalide.</summary>

@@ -1,3 +1,4 @@
+using HAICtor.Core.Providers.Common;
 using HAICtor.Core.Transcripts;
 
 namespace HAICtor.Core.Memory;
@@ -15,11 +16,14 @@ public sealed class MemoryScope
 
     private readonly IReadOnlyList<MemoryFile> _fixedFiles;
     private readonly string? _memoryFolder;
+    private readonly CommonSource? _source;
 
-    private MemoryScope(IReadOnlyList<MemoryFile> fixedFiles, string? memoryFolder, IReadOnlyList<WatchedFolder> watched)
+    private MemoryScope(IReadOnlyList<MemoryFile> fixedFiles, string? memoryFolder, IReadOnlyList<WatchedFolder> watched,
+        CommonSource? source = null)
     {
         _fixedFiles = fixedFiles;
         _memoryFolder = memoryFolder;
+        _source = source;
         WatchedFolders = watched;
     }
 
@@ -51,15 +55,25 @@ public sealed class MemoryScope
         ]);
     }
 
-    /// <summary>Utilisateur : CLAUDE.md du dossier de config de Claude Code.</summary>
-    public static MemoryScope ForUser(string configDirectory) =>
+    /// <summary>
+    /// Utilisateur : HAICtor.md et règles de la source commune des agents si elle existe, puis CLAUDE.md du dossier de
+    /// config de Claude Code.
+    /// </summary>
+    public static MemoryScope ForUser(string configDirectory, CommonSource? source = null) =>
         new([new MemoryFile(Path.Combine(configDirectory, "CLAUDE.md"), "CLAUDE.md", false)], null,
-            [new WatchedFolder(configDirectory, false)]);
+            [new WatchedFolder(configDirectory, false), .. source is null ? Array.Empty<WatchedFolder>() : [new WatchedFolder(source.Directory, true)]],
+            source);
 
     /// <summary>Fichiers présents, dans l'ordre d'affichage.</summary>
     public IReadOnlyList<MemoryFile> ListFiles()
     {
-        var files = _fixedFiles.Where(file => File.Exists(file.Path)).ToList();
+        var files = new List<MemoryFile>();
+        if (_source is { Exists: true })
+        {
+            files.Add(new MemoryFile(_source.InstructionsFile, CommonSource.InstructionsName, false));
+            files.AddRange(_source.Rules().Select(rule => new MemoryFile(rule, Path.GetRelativePath(_source.Directory, rule), false)));
+        }
+        files.AddRange(_fixedFiles.Where(file => File.Exists(file.Path)));
         if (_memoryFolder is not null && Directory.Exists(_memoryFolder))
         {
             files.AddRange(Directory.EnumerateFiles(_memoryFolder, "*.md")

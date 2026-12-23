@@ -427,8 +427,60 @@ public static class FrenchCatalog
             "Limites d'utilisation du compte, lues à {0} dans la barre d'état de Claude Code",
         ["General"] = "Général",
         ["Synchronization"] = "Synchronisation",
-        ["Synchronized through a private GitHub repository: CLAUDE.md, settings.json, commands, skills, agents, output styles, the HAICtor settings and the sidebar organization. Never credentials, keys, histories or caches."] =
-            "Synchronisés par un dépôt GitHub privé : CLAUDE.md, settings.json, commandes, skills, agents, styles de sortie, réglages de HAICtor et organisation de la barre latérale. Jamais les identifiants, clés, historiques ni caches.",
+        // Source commune des agents
+        ["Synchronization is not ready."] = "La synchronisation n'est pas prête.",
+        ["Common source of the agents"] = "Source commune des agents",
+        ["link in place"] = "renvoi en place",
+        ["link absent"] = "renvoi absent",
+        ["link modified by hand"] = "renvoi modifié à la main",
+        ["Your general instructions and your rules are written once, in the .haictor folder of your profile, and each agent (Claude Code, Codex, Mistral Vibe) reads them there. HAICtor then changes the instruction files of the agents."] = "Vos consignes générales et vos règles sont écrites une seule fois, dans le dossier .haictor de votre profil, où chaque agent (Claude Code, Codex, Mistral Vibe) les lit. HAICtor modifie alors les fichiers de consignes des agents.",
+        ["Codex runs the link only once you have approved it: type /hooks in Codex."] = "Codex n'exécute le renvoi qu'une fois approuvé : tapez /hooks dans Codex.",
+        ["Activate..."] = "Activer...",
+        ["Deactivate..."] = "Désactiver...",
+        ["Apply the proposal..."] = "Appliquer la proposition...",
+        ["Discard the proposal"] = "Abandonner la proposition",
+        ["Put back"] = "Remettre en place",
+        ["{0} cannot be read: correct it, then try again."] = "{0} est illisible : corrigez-le, puis recommencez.",
+        ["{0} declares its hooks in a list: write them as [[hooks]] blocks, then try again."] = "{0} déclare ses hooks dans une liste : écrivez-les en blocs [[hooks]], puis recommencez.",
+        ["{0} is missing from the proposal."] = "{0} manque dans la proposition.",
+        ["Unexpected file in the proposal: {0}"] = "Fichier inattendu dans la proposition : {0}",
+        ["Modified since the proposal was requested, request it again: {0}"] = "Modifié depuis la demande de proposition, à redemander : {0}",
+        ["The common source cannot be activated without a complete proposal."] = "La source commune ne peut pas être activée sans une proposition complète.",
+        ["The agent is preparing the proposal: answer it in its session, then refresh."] = "L'agent prépare la proposition : répondez-lui dans sa session, puis actualisez.",
+        ["Not found in the proposal: {0}"] = "Absente de la proposition : {0}",
+        ["Written several times: {0}"] = "Écrite plusieurs fois : {0}",
+        ["The proposal cannot be applied."] = "La proposition ne peut pas être appliquée.",
+        ["Proposal ready. Lines not found: {0}. Repeated lines: {1}. Read the files before you apply it."] = "Proposition prête. Lignes absentes : {0}. Lignes répétées : {1}. Relisez les fichiers avant de l'appliquer.",
+        ["HAICtor.md is already on this computer. Add the links to it in the files of each agent? The current files are kept and restored if you deactivate the common source."] = "HAICtor.md est déjà sur ce poste. Ajouter les renvois vers lui dans les fichiers de chaque agent ? Les fichiers actuels sont gardés, et rétablis si vous désactivez la source commune.",
+        ["A session is going to propose how to split your instructions between a common part and a part for each agent. Nothing changes before you apply its proposal."] = "Une session va proposer le découpage de vos consignes entre une partie commune et une partie propre à chaque agent. Rien ne change avant que vous appliquiez sa proposition.",
+        ["Replace the instruction files of the agents with the proposal? The current files are kept and restored if you deactivate the common source. Your other computers must have this version of HAICtor before their next synchronization."] = "Remplacer les fichiers de consignes des agents par la proposition ? Les fichiers actuels sont gardés, et rétablis si vous désactivez la source commune. Vos autres postes doivent avoir cette version de HAICtor avant leur prochaine synchronisation.",
+        ["Discard this proposal?"] = "Abandonner cette proposition ?",
+        ["Put the link of this agent back in place? Its current files are copied first."] = "Remettre en place le renvoi de cet agent ? Ses fichiers actuels sont d'abord copiés.",
+        ["Deactivate the common source? The original files of each agent are restored as they were. HAICtor.md and the rules stay on this computer, but changes made to them since the activation are not carried over to the agents."] = "Désactiver la source commune ? Les fichiers d'origine de chaque agent sont rétablis à l'identique. HAICtor.md et les règles restent sur ce poste, mais leurs modifications depuis l'activation ne sont pas reportées dans les agents.",
+        ["Common source activated."] = "Source commune activée.",
+        ["Common source deactivated, original files restored."] = "Source commune désactivée, fichiers d'origine rétablis.",
+        ["Link in place."] = "Renvoi en place.",
+        ["HAICtor is open but does not accept requests: synchronize from its options."] = "HAICtor est ouvert mais n'accepte pas les demandes : synchronisez depuis ses options.",
+        [Providers.Common.SplitProposal.Prompt] = """
+            Propose le découpage de mes consignes d'agents entre une partie commune et une partie propre à chaque agent. Ne modifie aucun fichier hors du dossier "proposed" du dossier courant : j'appliquerai moi-même la proposition dans HAICtor.
+
+            "current" contient une copie de mes fichiers : "claude" (CLAUDE.md, rules), "codex" et "vibe" (AGENTS.md, hooks), et "haictor" si une source commune existe déjà. Agents présents sur ce poste : {0}. Lis tous ces fichiers, puis écris dans "proposed" :
+            - "haictor/HAICtor.md" : les consignes générales, valables pour tout agent.
+            - "haictor/rules/<domaine>.md" : une règle par domaine. Garde tel quel l'en-tête "paths" des règles existantes.
+            - "claude/CLAUDE.md", "codex/AGENTS.md", "vibe/AGENTS.md" : seulement ce qui nomme un outil, un modèle ou une fonction de cet agent. Pas de fichier s'il n'y a rien.
+            - "claude/rules/<nom>.md" : seulement les règles qui n'ont de sens que pour Claude Code.
+            - "codex/hooks.json" et "vibe/hooks.toml" : seulement si le fichier actuel contient un hook qui donne à l'agent les consignes d'un autre agent. Écris alors le fichier complet sans ce hook.
+
+            Règles à suivre :
+            - Chaque consigne est écrite une seule fois dans l'ensemble des fichiers. Rien n'est perdu, reformulé ni ajouté : déplace des lignes entières telles quelles, HAICtor les compare ligne à ligne.
+            - N'écris pas les renvois vers HAICtor.md, HAICtor les ajoute. Retire les phrases qui renvoient un agent vers les fichiers d'un autre.
+            - Consigne que tu hésites à placer, ou qui en contredit une autre : pose-moi la question.
+
+            À la fin, dis-moi dans un court tableau ce qui va où et ce que tu as retiré, puis de relire la proposition et de l'appliquer dans HAICtor, Options, onglet Synchronisation.
+            """.ReplaceLineEndings("\n"),
+
+        ["Synchronized through a private GitHub repository: CLAUDE.md, settings.json, commands, skills, agents, output styles, the common source of the agents, the HAICtor settings and the sidebar organization. Never credentials, keys, histories or caches."] =
+            "Synchronisés par un dépôt GitHub privé : CLAUDE.md, settings.json, commandes, skills, agents, styles de sortie, source commune des agents, réglages de HAICtor et organisation de la barre latérale. Jamais les identifiants, clés, historiques ni caches.",
         ["GitHub account"] = "Compte GitHub",
         ["Connect"] = "Se connecter",
         ["Disconnect"] = "Se déconnecter",

@@ -2,6 +2,7 @@ using System.Windows;
 using HAICtor.Core.Chat.QuickActions;
 using HAICtor.Core.Extensions;
 using HAICtor.Core.Prerequisites;
+using HAICtor.Core.Providers.Common;
 using HAICtor.Core.Reminders;
 using HAICtor.Core.Settings;
 using HAICtor.Core.Storage;
@@ -13,10 +14,22 @@ namespace HAICtor.Sync;
 /// <summary>Synchronisation des réglages de l'application : GitHub CLI et git trouvés dans le PATH, clone dans les données de HAICtor.</summary>
 public static class ConfigSyncSetup
 {
+    /// <summary>
+    /// Une synchronisation HAICtor fermé (commande --sync), sans fenêtre : mêmes réglages et mêmes dossiers que
+    /// l'application, enregistrés aussitôt.
+    /// </summary>
+    public static async Task<(bool Succeeded, string Message)> SyncOnceAsync(AppPaths paths, AppSettings settings)
+    {
+        using var reminders = new ReminderScheduler(new ReminderStore(paths.RemindersFile));
+        using var sync = Create(paths, settings, () => settings.Save(paths), new WorkspaceStore(paths), () => { }, reminders,
+            CommonSourceManager.Create(paths, TranscriptLocator.ConfigDirectory()));
+        return await sync.SyncOnceAsync();
+    }
+
     /// <param name="applied">Appelé sur le fil de l'interface après l'import des réglages de HAICtor venus du dépôt.</param>
     /// <param name="workspaceApplied">Appelé sur le fil de l'interface après l'import de l'organisation de la barre latérale.</param>
     public static ConfigSyncViewModel Create(AppPaths paths, AppSettings settings, Action applied, WorkspaceStore store,
-        Action workspaceApplied, ReminderScheduler reminders)
+        Action workspaceApplied, ReminderScheduler reminders, CommonSourceManager source)
     {
         var tools = ExternalTools.Shared;
         var gh = tools.GitHubCli;
@@ -58,7 +71,9 @@ public static class ConfigSyncSetup
             workspaceFile: paths.WorkspaceFile,
             exportReminders: ExportReminders,
             importReminders: ImportReminders,
-            remindersFile: paths.RemindersFile);
+            remindersFile: paths.RemindersFile,
+            sourceDirectory: source.Source.Directory,
+            refreshSource: source.Refresh);
     }
 
     /// <summary>Dépôts GitHub des plugins modifiables : un clone par dépôt dans les données locales de HAICtor.</summary>

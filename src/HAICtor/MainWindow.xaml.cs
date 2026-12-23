@@ -117,7 +117,8 @@ public partial class MainWindow : Window
         Notifications = new WaitingNotifications(Sessions, SidebarModel, settings, this, new TrayNotificationDisplay(),
             new PiperSpeech(SpeechFiles, () => SpeechFiles.VoiceFor(settings.AnnounceVoice), () => settings.AnnounceVolume, Dispatcher));
         SessionRequests = new SessionRequestService(paths, settings, store, SidebarModel, Sessions, Dispatcher, AboutContent.Version,
-            (id, message) => Notifications.ShowMessage("HAICtor", message, id), () => this.BringToFront());
+            (id, message) => Notifications.ShowMessage("HAICtor", message, id), () => this.BringToFront(),
+            () => _sync?.SyncOnceAsync() ?? Task.FromResult((false, Localizer.Instance["Synchronization is not ready."])));
         Prerequisites = new PrerequisitesOpener(settings, paths, this, PrerequisiteUpdatesItem, Sessions.FreeVibeAsync,
             (title, message) => Notifications.ShowMessage(title, message));
         Reminders = new ReminderScheduler(new ReminderStore(paths.RemindersFile));
@@ -463,6 +464,7 @@ public partial class MainWindow : Window
             Sessions.KeepForRestart();
         Sessions.Dispose();
         SidebarModel.Dispose();
+        _commonSource?.Dispose();
         _sync?.Dispose();
         base.OnClosed(e);
     }
@@ -522,7 +524,8 @@ public partial class MainWindow : Window
 
     private void OnAboutClick(object sender, RoutedEventArgs e) => AboutContent.CreateDialog().ShowModal();
 
-    private void OnGlobalMemoryClick(object sender, RoutedEventArgs e) => Panels.MemoryPanel.ShowGlobal();
+    private void OnGlobalMemoryClick(object sender, RoutedEventArgs e) => 
+        Panels.MemoryPanel.ShowGlobal(Core.Providers.Common.CommonSource.ForProfile(_paths.UserProfile));
 
     /// <summary>Recherche et installation des mises à jour.</summary>
     internal UpdateService Updates { get; } = new();
@@ -557,7 +560,7 @@ public partial class MainWindow : Window
         extensions.PluginsChanged += (_, _) => Sessions.Plugins.ReloadAll();
         var content = new SettingsContent(_settings, new StartupRegistration(), _sync, reminders, extensions,
             new Core.Chat.QuickActions.CustomCommandsViewModel(CreateCommandManager), accounts,
-            SpeechDownload);
+            SpeechDownload, _commonSource);
         content.PrerequisitesButton.Click += (_, _) =>
             Prerequisites.Show().Closed += (_, _) => content.RefreshPrerequisiteUpdatesBox();
         if (content.CreateDialog(showReminders).ShowModal() != 0)
@@ -619,7 +622,10 @@ public partial class MainWindow : Window
         try
         {
             _ringer.Start();
-            _sync = ConfigSyncSetup.Create(_paths, _settings, ApplySyncedSettings, _store, () => SidebarModel.Rebuild(), Reminders);
+            var source = Core.Providers.Common.CommonSourceManager.Create(_paths, TranscriptLocator.ConfigDirectory());
+            _commonSource = new(source, _dialogs, OpenProposalSession, () => _sync?.SourceChangedAsync().Forget());
+            _commonSource.Start();
+            _sync = ConfigSyncSetup.Create(_paths, _settings, ApplySyncedSettings, _store, () => SidebarModel.Rebuild(), Reminders, source);
             Core.Chat.QuickActions.PluginRepository.Current = ConfigSyncSetup.CreatePlugins(_paths);
             _sync.StartAsync().Forget();
             ClaudeApp.Start();
@@ -692,6 +698,14 @@ public partial class MainWindow : Window
 
     /// <summary>Synchronisation des réglages par GitHub, prête une fois la fenêtre affichée.</summary>
     private ConfigSyncViewModel? _sync;
+
+    /// <summary>Source commune des consignes des agents, prête une fois la fenêtre affichée.</summary>
+    private Core.Providers.Common.CommonSourceViewModel? _commonSource;
+
+    /// <summary>Session qui propose le découpage des consignes, ouverte comme sur demande d'un autre logiciel.</summary>
+    private void OpenProposalSession(string folder, string prompt) =>
+        SessionRequests.Open(new(folder, Localizer.Instance["Common source of the agents"], "HAICtor", "", prompt));
+
     private readonly WorkspaceStore _store;
 
     /// <summary>Réglages de HAICtor reçus d'un autre poste : thème, langue et menus suivent, puis ils sont enregistrés.</summary>
