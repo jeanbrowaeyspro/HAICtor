@@ -125,7 +125,13 @@ Modes (écriture dans le dossier puis hors du dossier) :
 - Ce qui est dit et répondu (`thread/realtime/transcript/delta`, rôles `user` et `assistant`) apparaît dans le fil.
 - Autorisations : celles du mode de la session.
 - Essai du 2026-12-23, vrai micro et haut-parleurs du PC, WebView2 sans fenêtre, environ 30 s : son joué, français bien compris, réponses vocales en 2 à 6 s, pas d'écho repris comme parole, aucun tour Codex lancé pour du simple bavardage, jauges inchangées.
-- Non essayé : demande de travail dans la session, coupure de parole, conversation longue, autorisation demandée pendant la conversation.
+- Essai du 2026-12-23, voix de synthèse à la place du micro, 2 min 30 :
+  - Demande de travail : un tour Codex part environ 3 s après le début de la phrase, avec les consignes et outils habituels, puis la voix lit le résultat.
+  - La voix peut annoncer un résultat provisoire avant la fin du tour ("je ne trouve pas le fichier"), puis le corriger.
+  - Coupure de parole : la réponse en cours s'arrête en 2 s environ et la nouvelle demande est traitée.
+  - Autorisation : le tour attend, la voix dit qu'une demande est affichée, puis annonce le refus. Fichier inchangé.
+  - Forfait : jauge 5 h de 19 à 21 %, semaine de 9 à 10 %.
+- Non essayé : accepter une autorisation à la voix, conversation longue, écho pendant une coupure de parole au haut-parleur.
 
 ## Fonctions sans équivalent
 
