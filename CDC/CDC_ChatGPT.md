@@ -1,0 +1,71 @@
+# Cahier des charges : ChatGPT dans HAICtor
+
+## Objet
+
+Utiliser ChatGPT dans HAICtor à côté de Claude Code et de Mistral Vibe : même arborescence, même fil de chat, mêmes réglages de session quand ils ont un équivalent.
+
+## Principes retenus
+
+- Claude Code et Mistral Vibe restent pilotés comme aujourd'hui.
+- Règles déjà retenues pour tout agent : pas de lecture d'écran pour le fil, HAICtor ne modifie pas le poste, textes communs disant "l'agent", liste unique des modèles (`CDC_Choix_Modele_Agent.md`).
+
+## Existant
+
+- Deux fournisseurs : Claude Code (ConPTY, .jsonl, hooks) et Mistral Vibe (ACP, `CDC_Mistral_Vibe.md`).
+- Côté HAICtor, à réutiliser : `HAICtor.Core/Providers`, `IRunningSession`, `ISessionConsole`, `ISessionOptionsTarget`, conversion en `TranscriptEntry`.
+- Poste (2026-12-23) : Codex CLI 0.180.0 installé, connecté avec le compte ChatGPT.
+- `codex app-server` (marqué expérimental) : JSON-RPC sur stdin / stdout. D'après le schéma généré par la version 0.180.0, non essayé :
+  - sessions : `thread/start`, `resume`, `fork`, `list`, `archive`, `delete`, `revert`, `name/set`, `compact/start`
+  - tour : `turn/start`, `steer`, `interrupt`, réponse, réflexion et étapes au fil de l'eau
+  - autorisations : commande, modification de fichier, question à l'utilisateur
+  - compte : connexion, `model/list`, `account/rateLimits/read`, jetons (`thread/tokenUsage/updated`)
+
+## Pilotage envisagé
+
+Codex, l'agent de code de ChatGPT, par `codex app-server` : un processus sans fenêtre, sur le modèle de l'intégration Mistral (à confirmer, question 1).
+
+## Lancement et cycle d'une session
+
+(à rédiger)
+
+## Fil de chat
+
+(à rédiger)
+
+## Autorisations et modes
+
+(à rédiger)
+
+## Modèle, compactage, jetons et jauges
+
+(à rédiger)
+
+## Fonctions sans équivalent
+
+(à rédiger)
+
+## Sécurités conservées et risques
+
+- L'interface `app-server` est expérimentale : elle peut changer d'une version de Codex à l'autre.
+
+## Modifications prévues
+
+(à rédiger)
+
+## Décisions et questions ouvertes
+
+### Décisions prises
+
+Aucune.
+
+### Questions ouvertes
+
+Priorité haute :
+
+1. Que recouvre "ChatGPT" : des sessions d'agent Codex (fichiers, commandes, dans un dossier), une simple conversation comme chatgpt.com, ou les deux ?
+2. Sessions Codex créées hors HAICtor : les reprendre dans l'arborescence ?
+3. Périmètre de la première version (fil, autorisations, images, commandes et skills, jauges, terminal) ?
+
+Priorité moyenne :
+
+4. Correspondance des modes d'autorisation HAICtor avec ceux de Codex.
