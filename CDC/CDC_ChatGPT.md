@@ -27,7 +27,7 @@ Codex, l'agent de code de ChatGPT, par `codex app-server` : un processus sans fe
 
 ## Lancement et cycle d'une session
 
-(à rédiger)
+- Sessions Codex créées hors HAICtor (terminal, application) : listées par `thread/list`, jamais par lecture des fichiers de Codex, rangées par dossier dans le projet correspondant, sinon dans "Non classées".
 
 ## Fil de chat
 
@@ -58,14 +58,14 @@ Codex, l'agent de code de ChatGPT, par `codex app-server` : un processus sans fe
 ### Décisions prises
 
 - Sessions d'agent Codex (fichiers, commandes, dans un dossier), pas de conversation simple par API (Jean, 2026-12-23).
+- Sessions Codex créées hors HAICtor reprises dans l'arborescence, rangées par dossier dans le projet correspondant, sinon dans "Non classées" (Jean, 2026-12-23).
 
 ### Questions ouvertes
 
 Priorité haute :
 
-1. Sessions Codex créées hors HAICtor : les reprendre dans l'arborescence ?
-2. Périmètre de la première version (fil, autorisations, images, commandes et skills, jauges, terminal) ?
+1. Périmètre de la première version (fil, autorisations, images, commandes et skills, jauges, terminal) ?
 
 Priorité moyenne :
 
-3. Correspondance des modes d'autorisation HAICtor avec ceux de Codex.
+2. Correspondance des modes d'autorisation HAICtor avec ceux de Codex.
