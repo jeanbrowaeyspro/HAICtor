@@ -58,4 +58,54 @@ public sealed class ChatInputRenderTests
             }
         });
     }
+
+    /// <summary>Bouton de la conversation vocale : à gauche du micro, seulement pour un agent qui parle, message d'échec sous la saisie.</summary>
+    [Theory]
+    [InlineData(ThemeChoice.Dark, LanguageChoice.French, "La conversation avec Codex s'est arrêtée : réseau coupé")]
+    [InlineData(ThemeChoice.Light, LanguageChoice.English, "The conversation with Codex stopped: réseau coupé")]
+    public void Conversation_button_sits_beside_the_microphone(ThemeChoice choice, LanguageChoice language, string message)
+    {
+        using var temp = new TempDirectory();
+        var captures = Environment.GetEnvironmentVariable("HAICTOR_CAPTURES") ?? temp.Path;
+        UiThread.Run(() =>
+        {
+            Localizer.Instance.SetLanguage(language);
+            using var theme = new ThemeManager(UiThread.Application);
+            theme.Apply(choice);
+            try
+            {
+                var voice = new ChatConversationTests.FakeConversation();
+                var chat = new ChatViewModel(new RecordingConsole(), new RecordingResponder(), transcriber: new AgentDictationTests.FakeTranscriber(),
+                    agentName: "Codex", conversation: voice);
+                chat.Ready();
+                chat.SetDraft(string.Join(" ", Enumerable.Repeat("Texte assez long pour passer sous les boutons de la saisie.", 4)));
+                var view = new ChatView { DataContext = chat };
+                var host = new Border { Child = view };
+                host.SetResourceReference(Border.BackgroundProperty, "HaictorPanelBrush");
+                void Capture(string state) => UiThread.Render(host, 640, 260, Path.Combine(captures, $"conversation-{choice}-{state}.png"));
+                Capture("repos");
+                Assert.Equal(Visibility.Visible, view.ConversationButton.Visibility);
+                Assert.True(view.ConversationButton.TranslatePoint(new Point(view.ConversationButton.ActualWidth, 0), host).X
+                    <= view.MicButton.TranslatePoint(new Point(), host).X);
+
+                view.ConversationButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                Capture("ouverture");
+                Assert.Equal(ConversationState.Opening, chat.Conversation!.State);
+                voice.Listen();
+                Capture("ecoute");
+                voice.Fail("réseau coupé");
+                Capture("echec");
+                Assert.Contains(message, SubagentsPanelRenderTests.VisibleTexts(host));
+
+                view.DataContext = new ChatViewModel(new RecordingConsole(), new RecordingResponder());
+                Capture("claude");
+                Assert.Equal(Visibility.Collapsed, view.ConversationButton.Visibility);
+            }
+            finally
+            {
+                theme.Apply(ThemeChoice.Light);
+                Localizer.Instance.SetLanguage(LanguageChoice.English);
+            }
+        });
+    }
 }

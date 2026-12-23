@@ -664,7 +664,7 @@
                             Width="28" Height="28" Padding="0" Focusable="False" ToolTipService.ShowOnDisabled="True"
                             IsEnabled="{Binding Conversation.IsAvailable, FallbackValue=False}" Click="OnConversationClick"
                             Visibility="{Binding Conversation, Converter={StaticResource VisibleIfSet}}">
-                        <TextBlock FontFamily="{StaticResource IconFont}" FontSize="14">
+                        <TextBlock FontFamily="{StaticResource IconFont}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="Text" Value="&#xE717;" />

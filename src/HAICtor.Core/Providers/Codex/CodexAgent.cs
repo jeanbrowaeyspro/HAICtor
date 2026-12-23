@@ -493,7 +493,7 @@ public sealed class CodexAgent : IChatAgent
             _post(() =>
             {
                 _skills = skills;
-                Transcript.SetSkills([new AgentCommand(SessionCommands.Compact[1..], "Compact the conversation"),
+                Transcript.SetSkills([new AgentCommand(SessionCommands.Compact[1..], "Clear conversation history but keep a summary in context"),
                     .. skills.Select(skill => new AgentCommand(skill.Name, skill.Description) { IsSkill = true })]);
             });
         }

@@ -1150,7 +1150,7 @@ internal sealed partial class SessionManager : IDisposable
         ShownSessionChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>Session Claude ou Mistral arrêtée : minuteries arrêtées s'il n'en reste aucune, état Arrêtée dans la barre latérale.</summary>
+    /// <summary>Session arrêtée : minuteries arrêtées s'il n'en reste aucune, état Arrêtée dans la barre latérale.</summary>
     private void MarkEnded(Session session)
     {
         if (_active.Count == 0 && _agents.Count == 0)

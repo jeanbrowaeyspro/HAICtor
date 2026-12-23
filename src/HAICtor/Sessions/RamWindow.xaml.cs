@@ -118,7 +118,7 @@ public partial class RamWindow : Window
 
     /// <summary>
     /// Groupes du tableau : HAICtor et ses sessions (application puis sessions), puis chaque famille hors de HAICtor
-    /// (Claude, Vibe) s'il y en a.
+    /// (Claude, Vibe, Codex) s'il y en a.
     /// </summary>
     private List<RamLine> GroupLines(RamReport report)
     {

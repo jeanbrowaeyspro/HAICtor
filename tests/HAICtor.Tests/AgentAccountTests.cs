@@ -77,7 +77,7 @@ public class AgentAccountTests
     }
 
     /// <summary>Claude Code absent : seul le compte de l'agent est en jeu.</summary>
-    private sealed class NoClaudeAuth : IClaudeAuth
+    internal sealed class NoClaudeAuth : IClaudeAuth
     {
         public bool IsAvailable => false;
 

@@ -135,7 +135,7 @@ public sealed class AppSettings
     public bool SleepSkipsRemoteControl { get; set; }
 
     /// <summary>
-    /// Mémoire (Mo) de HAICtor et de ses sessions (Claude Code, Mistral) au-dessus de laquelle les sessions inactives
+    /// Mémoire (Mo) de HAICtor et de ses sessions (tous les agents) au-dessus de laquelle les sessions inactives
     /// sont mises en veille, les plus anciennes d'abord, jusqu'à repasser dessous ; 0 pour les mettre en veille quelle
     /// que soit la mémoire.
     /// </summary>

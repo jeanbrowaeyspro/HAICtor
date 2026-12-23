@@ -51,7 +51,17 @@ internal sealed partial class SessionManager
             ResponseFinished?.Invoke(this, EventArgs.Empty);
         };
         if (codex.Chat.Conversation is { } conversation)
+        {
             conversation.Cue += cue => DictationCue?.Invoke(this, cue);
+            // Une seule conversation à la fois : deux sessions se répondraient l'une à l'autre.
+            conversation.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName != nameof(ChatConversation.IsActive) || !conversation.IsActive)
+                    return;
+                foreach (var other in Running.Select(running => running.Chat.Conversation).Where(other => other is { IsActive: true } && other != conversation).ToList())
+                    other!.Toggle();
+            };
+        }
         codex.Chat.Duplicate = message => DuplicateCodexAsync(codex, message!).Forget();
         return codex;
     }

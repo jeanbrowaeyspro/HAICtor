@@ -8,7 +8,7 @@ using HAICtor.Statistics;
 namespace HAICtor.Sessions;
 
 /// <summary>
-/// Mémoire des 10 dernières minutes en aires empilées : HAICtor et ses sessions en bas, Claude et Vibe hors de HAICtor,
+/// Mémoire des 10 dernières minutes en aires empilées : HAICtor et ses sessions en bas, agents hors de HAICtor,
 /// puis les autres programmes. Échelle : toute la RAM du PC, ou sans les autres programmes (<see cref="Zoom"/>). Info-bulle et
 /// repère vertical au relevé le plus proche de la souris.
 /// </summary>
@@ -18,7 +18,7 @@ public sealed class RamChart : ChartBase
     private bool _zoom;
     private RamReport? _hovered;
 
-    /// <summary>Échelle limitée aux agents (HAICtor, Claude, Vibe), sans les autres programmes.</summary>
+    /// <summary>Échelle limitée aux agents (HAICtor et les siens, ceux lancés ailleurs), sans les autres programmes.</summary>
     public bool Zoom
     {
         get => _zoom;

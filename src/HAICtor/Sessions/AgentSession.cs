@@ -8,6 +8,7 @@ using HAICtor.Core.Diff;
 using HAICtor.Core.Memory;
 using HAICtor.Core.Model;
 using HAICtor.Core.Notifications;
+using HAICtor.Core.Localization;
 using HAICtor.Core.Providers;
 using HAICtor.Core.Providers.Rpc;
 using HAICtor.Core.Relay;
@@ -351,7 +352,7 @@ internal abstract class AgentSession : IRunningSession, ISessionConsole, ISessio
     }
 
     private static List<CompletionItem> Completions(IReadOnlyList<AgentCommand> commands) => commands
-        .Select(command => new CompletionItem("/" + command.Name, command.Description,
+        .Select(command => new CompletionItem("/" + command.Name, command.IsSkill ? command.Description : Localizer.Instance[command.Description],
             command.IsSkill ? CompletionKind.Skill : CompletionKind.Command))
         .ToList();
 

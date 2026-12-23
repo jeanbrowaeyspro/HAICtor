@@ -7,7 +7,7 @@ using HAICtor.Core.Sessions;
 namespace HAICtor.Sessions;
 
 /// <summary>
-/// Changement de fournisseur d'une session en cours (modèle de l'autre fournisseur choisi dans la barre) : la
+/// Changement de fournisseur d'une session en cours (modèle d'un autre fournisseur choisi dans la barre) : la
 /// conversation est résumée en arrière-plan par le plus petit modèle de l'agent en cours, puis le message suivant part
 /// au nouvel agent précédé du résumé. Le fil d'avant reste affiché au-dessus.
 /// </summary>
@@ -20,7 +20,7 @@ internal sealed partial class SessionManager
     private readonly HashSet<Guid> _switching = [];
 
     /// <summary>
-    /// Sessions arrêtées relancées sur un modèle de l'autre fournisseur : modèle visé et message saisi, qui attend la
+    /// Sessions arrêtées relancées sur un modèle d'un autre fournisseur : modèle visé et message saisi, qui attend la
     /// bascule une fois l'agent d'avant prêt.
     /// </summary>
     private readonly Dictionary<Guid, (string Model, string? Prompt)> _switchOnReady = [];
@@ -29,7 +29,7 @@ internal sealed partial class SessionManager
     private readonly Dictionary<Guid, string> _heldMessages = [];
 
     /// <summary>
-    /// Modèle choisi d'une session déjà lancée qui appartient à l'autre fournisseur, null sinon. Un modèle absent du
+    /// Modèle choisi d'une session déjà lancée qui appartient à un autre fournisseur, null sinon. Un modèle absent du
     /// catalogue (liste d'un agent pas encore lue) ne dit rien du fournisseur.
     /// </summary>
     private string? OtherProviderModel(Session session)

@@ -15,7 +15,7 @@ namespace HAICtor.Core.Chat;
 /// quand une question ou une autorisation attend. La minuterie s'arrête par <see cref="Dispose"/>.
 /// </summary>
 /// <param name="activity">Dernière activité de la session ; null quand Claude Code ne tourne pas.</param>
-/// <param name="turnRunning">Tour en cours d'un agent sans activité de session (Mistral Vibe), hors question ou autorisation.</param>
+/// <param name="turnRunning">Tour en cours d'un agent sans activité de session (Mistral Vibe, Codex), hors question ou autorisation.</param>
 /// <param name="thread">Fil d'un agent sans activité de session, pour ses jetons du tour et ses tâches.</param>
 /// <param name="step">Étape dont l'appel d'outil n'a pas encore de résultat ; null sans outil en cours.</param>
 public sealed class ChatWorkLine(Func<SessionActivity?> activity, Func<ChatStepItem?> step, TimeProvider clock, Func<bool>? turnRunning = null,
