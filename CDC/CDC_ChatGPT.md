@@ -17,17 +17,31 @@ Ouvrir dans HAICtor des sessions Codex, l'agent de code de ChatGPT, à côté de
 - Deux fournisseurs : Claude Code (ConPTY, .jsonl, hooks) et Mistral Vibe (ACP, `CDC_Mistral_Vibe.md`).
 - Côté HAICtor, à réutiliser : `HAICtor.Core/Providers`, `IRunningSession`, `ISessionConsole`, `ISessionOptionsTarget`, conversion en `TranscriptEntry`.
 - Poste (2026-12-23) : Codex CLI 0.180.0 installé, connecté avec le compte ChatGPT.
-- `codex app-server` est marqué expérimental. Les méthodes citées ici viennent du schéma généré par la version 0.180.0, aucune n'est encore essayée.
+- `codex app-server` est marqué expérimental. Essayé avec la version 0.180.0 le 2026-12-23.
 - Dictée actuelle : celle de Claude Code, lue à l'écran de son terminal (`CDC_Dictee_Vocale.md`). Annonce vocale : résumé par une copie jetable de la session Claude (`CDC_Annonce_Vocale.md`).
 
-## Essais avant implémentation
+## Essais du 2026-12-23
 
-- Cycle complet : `initialize`, `thread/start`, un tour, fin de tour, reprise dans un nouveau processus.
-- Autorisations des quatre modes, dont le mode plan.
-- Image et fichier joints.
-- `thread/list` sur des sessions créées dans le terminal et dans l'application.
-- Voix (`thread/realtime`) : transcription seule, en français, avec le compte ChatGPT.
-- Commandes et skills disponibles (`skills/list`), effet d'une commande slash envoyée comme message.
+Voix (transcription) :
+- Refusée en transport websocket avec le compte ChatGPT ("realtime conversation requires API key auth").
+- Acceptée en WebRTC, protocole `v3`, sortie `audio` (la sortie `text` n'existe qu'en `v2`, refusé). Transcription française exacte (phrase de synthèse), texte reçu au fil de la parole par `thread/realtime/transcript/delta`, rôle `user`.
+- Après la parole, la session vocale lance seule un tour de Codex avec le texte dicté, même avec `clientManagedHandoffs` ou une consigne contraire. `turn/interrupt` dès `turn/started` l'arrête en 53 ms, sans jetons comptés.
+- Le modèle vocal répond aussi à voix haute (son à ignorer).
+- Non essayé : vrai micro, arrêt au relâchement du bouton, consommation du forfait par la voix.
+
+Sessions :
+- Image jointe vue, fichier cité lu par une commande de l'agent.
+- `thread/name/set`, `list`, `resume` (historique avec messages et commandes), `archive`, `unarchive`, `delete`, `fork` éphémère (pour le résumé) : bons.
+- Une commande slash envoyée comme message n'est pas exécutée, elle est lue comme du texte.
+- `skills/list` donne les skills. `model/list` donne modèles, niveaux de réflexion et types d'entrée. `account/rateLimits/read` donne les jauges 5 h et semaine.
+- `thread/list` marque "vscode" aussi bien les sessions de HAICtor que celles de l'application : HAICtor retient lui-même les siennes.
+- Non essayé : sessions créées dans le terminal (aucune sur le poste), `codex resume`, compactage, question de l'agent à l'utilisateur.
+
+Modes (écriture dans le dossier puis hors du dossier) :
+- Manuel : demande pour toute commande, lectures comprises.
+- Modifications acceptées : écrit dans le dossier sans demander, demande pour l'extérieur.
+- Auto : aucune question, écriture hors du dossier comprise (validée par `auto_review`).
+- Plan : rien d'écrit, plan rendu.
 
 ## Lancement et cycle d'une session
 
@@ -56,17 +70,18 @@ Ouvrir dans HAICtor des sessions Codex, l'agent de code de ChatGPT, à côté de
 
 - Envoi : `turn/start`, texte, images et fichiers joints. Message pendant un tour : `turn/steer`. Arrêt : `turn/interrupt`.
 - Questions de l'agent (`item/tool/requestUserInput`) : affichées dans le fil comme les questions de Claude.
-- Menu des commandes et skills fourni par `skills/list`.
+- Menu des skills fourni par `skills/list`. Les commandes slash de Codex ne passent pas par `app-server` : HAICtor ne propose que celles qu'il sait faire lui-même (ex. compacter).
 
 ## Autorisations et modes
 
-| HAICtor | Codex (réglage à confirmer à l'essai) | Effet attendu |
+| HAICtor | Codex | Effet attendu |
 |---|---|---|
-| Manuel | approbation `untrusted`, bac à sable `read-only` | demande avant toute modification ou commande sensible |
+| Manuel | approbation `untrusted`, bac à sable `read-only` | demande avant toute commande ou modification |
 | Modifications acceptées | approbation `on-request`, bac à sable `workspace-write` | écrit dans le dossier sans demander |
-| Auto | comme ci-dessus, demandes jugées par `auto_review` | pas de question à l'utilisateur dans les cas courants |
+| Auto | comme ci-dessus, demandes jugées par `auto_review` | pas de question à l'utilisateur, `auto_review` juge les demandes |
 | Plan | mode de collaboration `plan` | prépare un plan sans agir |
 
+- `approvalsReviewer` réglé à chaque fois (`user` hors Auto) : Codex peut le mettre à `auto_review` par défaut.
 - L'accès total sans demande (`danger-full-access`) n'est pas proposé.
 - Demandes (commande, modification de fichier, droits supplémentaires) affichées dans le fil comme celles de Claude.
 - Mode par défaut : le même réglage que pour les nouvelles sessions Claude.
@@ -80,7 +95,8 @@ Ouvrir dans HAICtor des sessions Codex, l'agent de code de ChatGPT, à côté de
 
 ## Dictée et annonce vocales
 
-- Dictée d'une session Codex : voix de Codex. Mêmes bouton, geste, raccourci, sons et affichage en direct dans la saisie que la dictée actuelle.
+- Dictée d'une session Codex : voix de Codex, en WebRTC (`v3`), dans un fil éphémère réservé à la dictée, jamais dans la session affichée. Tout tour lancé dans ce fil est interrompu aussitôt.
+- Mêmes bouton, geste, raccourci, sons et affichage en direct dans la saisie que la dictée actuelle.
 - Le texte dicté n'est jamais envoyé seul.
 - Annonce vocale : résumé de fin de tour fait par Codex sur une copie jetable de la session (`thread/fork`), avec un petit modèle, sans outils. La copie n'apparaît pas dans l'arborescence.
 
@@ -92,7 +108,8 @@ Ouvrir dans HAICtor des sessions Codex, l'agent de code de ChatGPT, à côté de
 ## Sécurités conservées et risques
 
 - L'interface `app-server` est expérimentale : elle peut changer d'une version de Codex à l'autre.
-- Voix non essayée, disponibilité avec le compte ChatGPT inconnue. Si l'essai échoue, le choix du moteur de dictée est à reprendre.
+- La voix demande une liaison WebRTC dans HAICtor (bibliothèque .NET ou WebView2, à choisir), soit plus de travail que le reste.
+- La voix est prévue par OpenAI pour converser : le blocage du tour automatique repose sur une interruption.
 - Le résumé de fin de tour et la dictée peuvent consommer le forfait ChatGPT.
 
 ## Modifications prévues
@@ -101,7 +118,7 @@ Ouvrir dans HAICtor des sessions Codex, l'agent de code de ChatGPT, à côté de
 - Nouveau dossier `HAICtor.Core/Providers/Codex` : client JSON-RPC, conversion en `TranscriptEntry`, liste des sessions, comptes et quota.
 - Transport JSON-RPC commun avec le client de Vibe (pas de code écrit deux fois).
 - Lancement et arrêt des sessions, liste des modèles, Options (prérequis, connexion), jauges.
-- Dictée : moteur choisi selon le fournisseur de la session, derrière le même bouton.
+- Dictée : moteur choisi selon le fournisseur de la session, derrière le même bouton. Capture du micro et liaison WebRTC pour Codex.
 - Annonce vocale : résumé selon le fournisseur de la session.
 - Traductions dans `FrenchCatalog.cs`, tests avec un faux `codex app-server`.
 
