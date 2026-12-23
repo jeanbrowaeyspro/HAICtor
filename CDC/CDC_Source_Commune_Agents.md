@@ -30,6 +30,7 @@ Faire de HAICtor la source des consignes, des skills et des plugins de l'utilisa
 
 - Contenu : `HAICtor.md`, règles par domaine, skills, plugins.
 - Skills au format `SKILL.md`.
+- Emplacement local proposé : `%USERPROFILE%\.haictor\`, à côté des dossiers des agents et lisible par eux.
 - `HAICtor.md` ne contient que ce qui vaut pour tout agent. Ce qui nomme un outil ou un modèle propre à un agent reste dans une partie réservée à cet agent.
 
 ## Distribution aux agents
@@ -40,11 +41,15 @@ Faire de HAICtor la source des consignes, des skills et des plugins de l'utilisa
 
 ## Plugins et dépôts
 
-(à rédiger)
+Hors première version : skills, plugins et marketplaces restent comme aujourd'hui.
 
 ## Synchronisation
 
-(à rédiger)
+- Source commune dans le dépôt privé de synchronisation, sous `haictor/`, avec la même liste blanche et le même contrôle des secrets que le reste (`ConfigSelection`, `SecretScanner`).
+- HAICtor ouvert : synchronisation comme aujourd'hui.
+- HAICtor fermé : les agents lisent les fichiers locaux, les changements partent au lancement suivant.
+- Commande `sync` ajoutée aux commandes de pilotage (`PilotCommands`) : synchronise sans fenêtre et affiche le résultat dans la console.
+- Aucune tâche planifiée.
 
 ## Reprise de l'existant
 
@@ -55,7 +60,9 @@ Faire de HAICtor la source des consignes, des skills et des plugins de l'utilisa
 
 ## Interface
 
-(à rédiger)
+- Paramètres, onglet "Synchronisation" : activation de la source commune (désactivée par défaut), état de chaque agent présent (renvoi en place, absent, modifié à la main), désactivation avec retour aux fichiers d'origine.
+- Activation : ouverture de la session qui propose le découpage, puis validation.
+- Vue des consignes globales : `HAICtor.md` et les règles, modifiables.
 
 ## Sécurités conservées et risques
 
@@ -77,6 +84,7 @@ Principe : un mot témoin, inventé pour l'essai, écrit à un seul endroit. Un 
 | Hors HAICtor | Application fermée, sessions lancées au terminal | Mêmes réponses |
 | Reprise sans perte | Avant et après la bascule, liste des consignes comparée ligne à ligne | Aucune consigne perdue ni en double |
 | Retour arrière | Désactivation de la fonction | Les fichiers d'origine de chaque agent sont rétablis à l'identique |
+| Commande | HAICtor fermé, règle modifiée puis `sync` | Le changement est dans le dépôt, aucune fenêtre ouverte |
 | Second poste | Synchronisation puis activation sur une machine vierge | Le premier essai y réussit |
 
 - Sessions d'essai en ligne de commande sans fenêtre (`claude -p`, `codex exec`, `vibe -p`), lancées après accord de l'utilisateur.
@@ -85,7 +93,11 @@ Principe : un mot témoin, inventé pour l'essai, écrit à un seul endroit. Un 
 
 ## Modifications prévues
 
-(à rédiger)
+- `HAICtor.Core/Sync` : source commune dans la liste blanche.
+- `HAICtor.Core/Providers` : par agent, mise en place, contrôle et retrait du renvoi (un même contrat pour les trois).
+- `HAICtor.Core/Memory` : `HAICtor.md` parmi les consignes affichées.
+- `HAICtor.Core/Requests/PilotCommands` et `HAICtor/App` : commande `sync`.
+- Paramètres : partie "source commune" et textes dans les deux langues.
 
 ## Décisions et questions ouvertes
 
@@ -97,12 +109,13 @@ Principe : un mot témoin, inventé pour l'essai, écrit à un seul endroit. Un 
 - La source des consignes et des skills n'est jamais dans le dépôt de développement de HAICtor (Jean, 2026-12-23).
 - La source commune est rangée dans le dépôt privé de synchronisation de l'utilisateur (Jean, 2026-12-23).
 - À l'activation, un agent propose le découpage du `CLAUDE.md` existant entre partie commune et partie propre à Claude, l'utilisateur valide. Rien n'est remplacé sans son accord (Jean, 2026-12-23).
+- Synchronisation au prochain lancement de HAICtor, plus une commande `sync`, sans tâche planifiée (Jean, 2026-12-23).
 
 ### Questions ouvertes
 
-Priorité moyenne :
+Priorité haute :
 
-1. Synchronisation quand HAICtor est fermé.
+1. Emplacement local de la source : `%USERPROFILE%\.haictor\` ?
 
 Après la première version :
 
