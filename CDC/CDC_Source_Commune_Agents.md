@@ -92,16 +92,20 @@ Principe : un mot témoin, inventé pour l'essai, écrit à un seul endroit. Un 
 - La source commune est gérée par HAICtor et s'adresse à tout utilisateur, l'application étant publique (Jean, 2026-12-23).
 - Renvoi vers `HAICtor.md`, pas de fichier généré avec le contenu : une même chose ne s'écrit pas deux fois (Jean, 2026-12-23).
 - La source des consignes et des skills n'est jamais dans le dépôt de développement de HAICtor (Jean, 2026-12-23).
+- La source commune est rangée dans le dépôt privé de synchronisation de l'utilisateur (Jean, 2026-12-23).
 
 ### Questions ouvertes
 
 Priorité haute :
 
-1. Emplacement de la source et dépôt : dépôt de synchronisation actuel, ou dépôt distinct ?
-2. Un skill modifié par un agent : comment il revient dans la source.
+1. À l'activation, qui sépare le `CLAUDE.md` existant entre partie commune et partie propre à Claude : l'utilisateur à la main, ou un agent qui propose et l'utilisateur qui valide ?
 
 Priorité moyenne :
 
-3. Plugins activés selon le projet.
-4. Synchronisation quand HAICtor est fermé.
-5. Mémoire des agents : dans le périmètre ou plus tard.
+2. Synchronisation quand HAICtor est fermé.
+
+Après la première version :
+
+3. Un skill modifié par un agent : comment il revient dans la source.
+4. Plugins activés selon le projet.
+5. Mémoire des agents.
