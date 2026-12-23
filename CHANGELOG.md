@@ -4,6 +4,10 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 `## [X.Y.0]` (livraison). La publication (publier.cmd, script commun du skill publication-versions) vérifie la
 rubrique et en reprend le texte comme notes de la Release.
 
+## [2.9.11] - 2026-12-23
+
+- Sessions Mistral : la ligne "L'agent travaille" s'affiche sous le fil pendant un tour, avec l'étape en cours et le temps écoulé, comme sur une session Claude.
+
 ## [2.9.10] - 2026-12-23
 
 - Sessions Mistral : dictée vocale avec le même bouton micro, le même raccourci et les mêmes sons que sur une session Claude. Le micro et la transcription sont ceux de Vibe (Voxtral), la langue est détectée automatiquement.

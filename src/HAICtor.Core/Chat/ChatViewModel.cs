@@ -98,7 +98,8 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         _decisions = decisions?.Read().ToList() ?? [];
         _clock = clock ?? TimeProvider.System;
         _queue = new ChatSendQueue(Items, console, _clock, () => IsRunning);
-        Work = new ChatWorkLine(() => _activity, () => _lastStep is { Call.HasResult: false } step ? step : null, _clock);
+        Work = new ChatWorkLine(() => _activity, () => _lastStep is { Call.HasResult: false } step ? step : null, _clock,
+            HasTerminal ? null : () => IsRunning && Permissions.Count == 0 && _question is null);
         PastedImages = pastedImages;
         SendCommand = new RelayCommand(() => SendAsync().Forget());
         InterruptCommand = new RelayCommand(() => _console.SendTextAsync(Escape, submit: false).Forget());
@@ -656,6 +657,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
                 });
         }
         UpdateTerminalQuestion();
+        Work.Update();
     }
 
     /// <summary>Demande rendue au terminal : Claude Code y pose sa question.</summary>

@@ -8,14 +8,16 @@ using HAICtor.Core.ViewModels;
 namespace HAICtor.Core.Chat;
 
 /// <summary>
-/// Ligne d'activité sous le fil d'un chat, tirée du .jsonl et des hooks, jamais de l'écran du terminal : étape en
+/// Ligne d'activité sous le fil d'un chat, tirée du .jsonl et des hooks (tour en cours pour Mistral Vibe), jamais de l'écran du terminal : étape en
 /// cours ("Commande Lister le projet"), sinon "L'agent travaille…", puis le temps écoulé depuis le début du travail vu
 /// par HAICtor, les jetons de sortie du tour et les sous-agents en cours. Relue chaque seconde pendant le travail. Rien
 /// quand une question ou une autorisation attend. La minuterie s'arrête par <see cref="Dispose"/>.
 /// </summary>
 /// <param name="activity">Dernière activité de la session ; null quand Claude Code ne tourne pas.</param>
+/// <param name="turnRunning">Tour en cours d'un agent sans activité de session (Mistral Vibe), hors question ou autorisation.</param>
 /// <param name="step">Étape dont l'appel d'outil n'a pas encore de résultat ; null sans outil en cours.</param>
-public sealed class ChatWorkLine(Func<SessionActivity?> activity, Func<ChatStepItem?> step, TimeProvider clock) : ObservableObject, IDisposable
+public sealed class ChatWorkLine(Func<SessionActivity?> activity, Func<ChatStepItem?> step, TimeProvider clock, Func<bool>? turnRunning = null)
+    : ObservableObject, IDisposable
 {
     /// <summary>Mise à jour du temps écoulé.</summary>
     private static readonly TimeSpan WorkTick = TimeSpan.FromSeconds(1);
@@ -62,7 +64,7 @@ public sealed class ChatWorkLine(Func<SessionActivity?> activity, Func<ChatStepI
     {
         var now = clock.GetUtcNow();
         var current = activity();
-        var working = current?.IsWorkingAt(now) == true;
+        var working = current?.IsWorkingAt(now) ?? turnRunning?.Invoke() == true;
         _workingSince = working ? _workingSince ?? now : null;
         if (working && _workTimer is null)
             _workTimer = clock.CreateUiTimer(Update, WorkTick, WorkTick);

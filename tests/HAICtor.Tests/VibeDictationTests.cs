@@ -44,7 +44,7 @@ public sealed class VibeDictationTests
         Assert.Equal([DictationCue.Failed], _cues);
     }
 
-    private sealed class FakeTranscriber : IVoiceTranscriber
+    internal sealed class FakeTranscriber : IVoiceTranscriber
     {
         public string? StartError;
         public event Action<string>? TranscriptionDelta;

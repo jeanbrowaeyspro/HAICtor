@@ -81,6 +81,19 @@ public sealed class ChatTurnTests
     }
 
     [Fact]
+    public void Work_line_follows_the_turn_of_a_session_without_activity()
+    {
+        var chat = new ChatViewModel(new RecordingConsole(), new RecordingResponder(), transcriber: new VibeDictationTests.FakeTranscriber());
+
+        chat.ApplyRelay(new HookSnapshot(SessionState.Running, DateTimeOffset.Now, false), []);
+        Assert.True(chat.Work.IsWorking);
+        Assert.Equal(Localizer.Instance["The agent is working…"], chat.Work.Message);
+
+        chat.ApplyRelay(new HookSnapshot(SessionState.Idle, DateTimeOffset.Now, false), []);
+        Assert.False(chat.Work.IsWorking);
+    }
+
+    [Fact]
     public void Files_sent_by_SendUserFile_are_shown_in_the_thread()
     {
         var chat = Create();
