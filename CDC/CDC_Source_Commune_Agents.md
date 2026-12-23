@@ -34,7 +34,9 @@ Faire de HAICtor la source des consignes, des skills et des plugins de l'utilisa
 
 ## Distribution aux agents
 
-(à rédiger)
+- Le fichier d'instructions d'un agent ne contient qu'un renvoi vers `HAICtor.md` et les consignes propres à cet agent. Aucun contenu commun recopié.
+- Renvoi exécuté par l'agent quand il le permet, plutôt que demandé en texte : import `@chemin` de Claude Code, hook de début de session de Vibe (comme aujourd'hui).
+- Codex : mécanisme à essayer (import, hook ou simple phrase dans `AGENTS.md`).
 
 ## Plugins et dépôts
 
@@ -68,18 +70,18 @@ Faire de HAICtor la source des consignes, des skills et des plugins de l'utilisa
 ### Décisions prises
 
 - La source commune est gérée par HAICtor et s'adresse à tout utilisateur, l'application étant publique (Jean, 2026-12-23).
+- Renvoi vers `HAICtor.md`, pas de fichier généré avec le contenu : une même chose ne s'écrit pas deux fois (Jean, 2026-12-23).
 
 ### Questions ouvertes
 
 Priorité haute :
 
-1. Fichier d'instructions de chaque agent : généré par HAICtor avec le contenu complet, ou simple renvoi vers `HAICtor.md` ?
-2. Première version : consignes et règles seules, ou aussi skills et plugins ?
-3. Emplacement de la source et dépôt : dépôt de synchronisation actuel, ou dépôt distinct ?
-4. Un skill modifié par un agent : comment il revient dans la source.
+1. Première version : consignes et règles seules, ou aussi skills et plugins ?
+2. Emplacement de la source et dépôt : dépôt de synchronisation actuel, ou dépôt distinct ?
+3. Un skill modifié par un agent : comment il revient dans la source.
 
 Priorité moyenne :
 
-5. Plugins activés selon le projet.
-6. Synchronisation quand HAICtor est fermé.
-7. Mémoire des agents : dans le périmètre ou plus tard.
+4. Plugins activés selon le projet.
+5. Synchronisation quand HAICtor est fermé.
+6. Mémoire des agents : dans le périmètre ou plus tard.
