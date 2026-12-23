@@ -56,6 +56,14 @@ public sealed class UsageTracker
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>Compte déconnecté par l'utilisateur : limites oubliées, jauges masquées.</summary>
+    public void Clear()
+    {
+        _fiveHour = _sevenDay = null;
+        _account = null;
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
     /// <summary>Limites retenues à l'heure <paramref name="now"/>, null tant qu'aucune source ne les a données.</summary>
     public UsageSnapshot? Current(DateTimeOffset now)
     {

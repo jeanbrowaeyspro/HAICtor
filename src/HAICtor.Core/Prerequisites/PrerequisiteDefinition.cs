@@ -55,6 +55,9 @@ public sealed class PrerequisiteDefinition
     /// <summary>Facultatif (ex. Mistral Vibe) : absent, il n'est ni coché d'office ni signalé au premier lancement.</summary>
     public bool Optional { get; set; }
 
+    /// <summary>Agent que HAICtor pilote : un seul suffit, son absence ne compte pas si un autre est installé.</summary>
+    public bool Agent { get; set; }
+
     public string RoleEn { get; set; } = "";
 
     public string RoleFr { get; set; } = "";

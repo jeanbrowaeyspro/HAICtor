@@ -35,11 +35,14 @@ public interface IClaudeAuth
     /// connexion quand Claude Code l'affiche. Se termine une fois la connexion faite.
     /// </summary>
     Task LoginAsync(Action<string> onUrl, CancellationToken cancellation = default);
+
+    /// <summary>Déconnexion du compte : Claude Code oublie ses identifiants.</summary>
+    Task LogoutAsync(CancellationToken cancellation = default);
 }
 
 /// <summary>
 /// Claude Code lancé sans fenêtre : "claude auth status --json" pour l'état, "claude auth login --claudeai" pour la
-/// connexion. Claude Code garde lui-même ses identifiants, HAICtor ne les lit jamais.
+/// connexion, "claude auth logout" pour la déconnexion. Claude Code garde lui-même ses identifiants, HAICtor ne les lit jamais.
 /// </summary>
 /// <param name="variables">Variables d'environnement de la session (ex. CLAUDE_CONFIG_DIR), null pour celles de HAICtor.</param>
 public sealed partial class ClaudeAuth(IProcessRunner runner, string? claude, string? pathVariable = null,
@@ -71,6 +74,14 @@ public sealed partial class ClaudeAuth(IProcessRunner runner, string? claude, st
 
         var result = await RunAsync(["auth", "login", "--claudeai"], LoginTimeout, OnLine, cancellation).ConfigureAwait(false);
         cancellation.ThrowIfCancellationRequested();
+        Check(result);
+    }
+
+    public async Task LogoutAsync(CancellationToken cancellation = default) =>
+        Check(await RunAsync(["auth", "logout"], StatusTimeout, null, cancellation).ConfigureAwait(false));
+
+    private static void Check(ProcessResult result)
+    {
         if (!result.Succeeded)
             throw new ClaudeAuthException(result.Output.Trim().Length > 0
                 ? result.Output.Trim()

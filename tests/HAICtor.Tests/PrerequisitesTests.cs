@@ -162,6 +162,21 @@ public sealed class PrerequisitesTests
     public void Install_TitleSuffix(int done, int total, double? fraction, string expected) =>
         Assert.Equal(expected, InstallProgress.TitleSuffix(done, total, fraction));
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task ClaudeCode_IsNotRequired_WhenAnotherAgentIsInstalled(bool codexInstalled, bool claudeRequired)
+    {
+        var agents = PrerequisiteCatalog.Load(PrerequisiteCatalog.DefaultPath).Where(p => p.Agent).ToList();
+        Assert.Equal(["Claude Code", "Mistral Vibe", "Codex"], agents.Select(p => p.Name));
+        var runner = new FakeProcessRunner(_ => (0, "codex-cli 0.180.0\n"));
+        var model = new PrerequisitesViewModel(agents, runner,
+            new ExecutableLocator(() => @"C:\Apps", path => codexInstalled && path == @"C:\Apps\codex.exe"), FetchLatest);
+        await model.DetectAsync(checkLatest: false);
+        Assert.Equal(claudeRequired, model.HasMissing);
+        Assert.Equal([claudeRequired, false, false], model.Items.Select(i => i.IsSelected));
+    }
+
     [Fact]
     public async Task Model_DetectsThenInstallsAndUpdatesSelected()
     {

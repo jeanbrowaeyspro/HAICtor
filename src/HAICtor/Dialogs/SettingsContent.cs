@@ -85,7 +85,7 @@ public sealed partial class SettingsContent
         autoCompact.Children.Add(new TextBlock { Text = "%", VerticalAlignment = VerticalAlignment.Center });
         var options = settings.NewSessionOptions;
         PermissionModeBox = ChoiceBox(SessionCommands.PermissionModes, options.PermissionMode);
-        ModelBox = ChoiceBox(SessionCommands.Models, options.Model);
+        ModelBox = ChoiceBox(ModelCatalog.SettingChoices(options.Model), options.Model);
         EffortBox = ChoiceBox(SessionCommands.Efforts, options.Effort);
         TurnSummaryModelBox = ChoiceBox(TurnSummarizer.ModelChoices, SessionCommands.CurrentModel(settings.TurnSummaryModel));
         WaitReminderBox = ShortBox(Math.Max(0, settings.NotifyAgainAfterMinutes).ToString(CultureInfo.InvariantCulture));
@@ -405,7 +405,7 @@ public sealed partial class SettingsContent
         var tabs = new TabControl();
         AddTab(tabs, "General", Scrolling(Panel));
         if (_accounts is not null)
-            AddTab(tabs, "Connections", Scrolling(new AccountsView(_accounts)));
+            AddTab(tabs, "Connections", Scrolling(new AccountsView(_accounts) { Margin = new Thickness(0, 12, 0, 0) }));
         if (_reminders is not null)
         {
             var remindersTab = AddTab(tabs, "Reminders", new RemindersView(_reminders));

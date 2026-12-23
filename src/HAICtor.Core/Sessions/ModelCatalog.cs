@@ -54,13 +54,32 @@ public static class ModelCatalog
     /// Liste de la barre d'une session : modèle des nouvelles sessions marqué. "Modèle par
     /// défaut" (choix laissé à Claude Code) n'y est que s'il est celui de la session ou des nouvelles sessions.
     /// Chez Codex, seule la dernière version de chaque famille y est proposée, avec celle de la session et le défaut.
+    /// Claude Code absent du poste : ses modèles n'y sont pas, sauf celui de la session.
     /// </summary>
-    public static IReadOnlyList<SessionChoice<string>> ChoicesFor(string current) =>
-    [
-        .. Models.Where(choice => choice.Value.Length > 0 || current.Length == 0 || _default.Length == 0)
-            .Where(choice => choice.Group != CodexGroup || choice.Value == current || choice.Value == _default || IsLatestCodex(choice.Value))
-            .Select(choice => choice with { IsDefault = choice.Value.Length > 0 && choice.Value == _default }),
-    ];
+    public static IReadOnlyList<SessionChoice<string>> ChoicesFor(string current)
+    {
+        var hasClaude = AgentAvailability.IsInstalled(SessionProvider.Claude);
+        return
+        [
+            .. Models.Where(choice => choice.Value.Length > 0 || current.Length == 0 || _default.Length == 0)
+                .Where(choice => hasClaude || choice.Group != ClaudeGroup || choice.Value == current)
+                .Where(choice => choice.Group != CodexGroup || choice.Value == current || choice.Value == _default || IsLatestCodex(choice.Value))
+                .Select(choice => choice with { IsDefault = choice.Value.Length > 0 && choice.Value == _default }),
+        ];
+    }
+
+    /// <summary>
+    /// Liste d'un réglage des nouvelles sessions : "Modèle par défaut", puis les modèles de tous les agents. Un modèle
+    /// choisi dont l'agent n'a pas encore donné sa liste reste proposé sous son identifiant, pour ne pas perdre le choix.
+    /// </summary>
+    public static IReadOnlyList<SessionChoice<string>> SettingChoices(string current)
+    {
+        var choices = Models.Where(choice => choice.Value.Length == 0)
+            .Concat(ChoicesFor(current).Where(choice => choice.Value.Length > 0)).ToList();
+        if (choices.All(choice => choice.Value != current))
+            choices.Add(new SessionChoice<string>(current, current));
+        return choices;
+    }
 
     /// <summary>Modèle des nouvelles sessions (réglage général), vide : celui de Claude Code.</summary>
     public static void SetDefault(string model)
@@ -118,6 +137,9 @@ public static class ModelCatalog
         .. _claudeListed.Select(ModelPricing.ClaudeFamily).OfType<string>().Distinct().Except(KnownFamilies)
             .Select(family => KeyValuePair.Create(family, ModelPricing.LatestClaude(family, _claudeUsed.Concat(_claudeListed)) ?? family)),
     ];
+
+    /// <summary>Les modèles de Vibe sont connus.</summary>
+    public static bool HasMistral => _mistral.Count > 0;
 
     /// <summary>Modèles fournis par Vibe ; une liste identique ne change rien.</summary>
     public static void SetMistral(IReadOnlyList<AcpChoice> models)

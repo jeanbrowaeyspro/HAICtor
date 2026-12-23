@@ -38,6 +38,12 @@
 - Autorisation au niveau "Tout piloter" : relecture, confirmation orale, puis réponse.
 - Annonces : pas de parole par-dessus Jean, silence, bilan au retour.
 
+## Un seul compte sur les trois (2.9.12)
+- Une nouvelle session dont l'agent n'est pas installé ou pas connecté part chez un agent utilisable (`AgentAvailability`). Un modèle choisi pour la session elle-même et les sessions déjà lancées gardent leur agent.
+- À valider par Jean à l'usage : bouton "Se déconnecter" du compte Claude puis reconnexion, nouvelle session sur un poste où seul ChatGPT est connecté, puis seul Mistral, écran Connexions au démarrage dans ces deux cas.
+- Limites sans Claude : le point de situation du tableau de bord et le résumé de fin de tour d'une session Mistral ne sont pas disponibles (désactivés par défaut).
+- Modèle par défaut Mistral ou ChatGPT : une session créée dans les premières secondes après le démarrage, avant la lecture de la liste de l'agent, part chez Claude s'il est utilisable.
+
 ## Liste unique des modèles et changement d'agent (CDC\CDC_Choix_Modele_Agent.md, 2.3.2)
 - Validé par Jean à l'usage le 2026-12-10 : liste Claude puis Mistral dès le démarrage, nouvelle session lancée sur un modèle Mistral, passage Claude vers Mistral puis retour vers Claude sur une même session (pastille verte, message saisi pendant le résumé, fil d'avant affiché au-dessus), terminal Vibe, nom automatique d'une session Mistral.
 - Validé par Jean à l'usage le 2026-12-10 : plus petit modèle Mistral pour le résumé choisi par son nom (flash, small, mini, sinon le premier de la liste).

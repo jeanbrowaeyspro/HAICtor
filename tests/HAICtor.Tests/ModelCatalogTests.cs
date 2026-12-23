@@ -136,6 +136,15 @@ public sealed class ModelCatalogTests : IDisposable
     }
 
     [Fact]
+    public void SettingChoices_OfferEveryAgent_AndKeepAModelNotReadYet()
+    {
+        Assert.Equal(["", "fable", "opus", "sonnet", "haiku", "mistral-large-4-0", "zai-glm-5-3-flash"],
+            ModelCatalog.SettingChoices("").Select(choice => choice.Value));
+        var choices = ModelCatalog.SettingChoices("gpt-6-sol").Select(choice => choice.Value).ToList();
+        Assert.Equal(("", "gpt-6-sol"), (choices[0], choices[^1]));
+    }
+
+    [Fact]
     public void Models_ListClaudeThenMistral_WithTheirProvider()
     {
         var models = ModelCatalog.Models;

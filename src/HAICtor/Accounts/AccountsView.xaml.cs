@@ -43,6 +43,8 @@ public partial class AccountsView : UserControl
 
     private async void OnConnectClaudeClick(object sender, RoutedEventArgs e) => await _model.ConnectClaudeAsync();
 
+    private async void OnDisconnectClaudeClick(object sender, RoutedEventArgs e) => await _model.DisconnectClaudeAsync();
+
     private void OnCancelClaudeClick(object sender, RoutedEventArgs e) => _model.CancelClaudeConnect();
 
     private void OnOpenLoginPageClick(object sender, RoutedEventArgs e)

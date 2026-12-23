@@ -114,6 +114,51 @@ public sealed partial class SessionManagerTests
         return codex;
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void NewSession_GoesToCodex_WhenClaudeIsUnusable(bool claudeInstalled)
+    {
+        UiThread.Run(() =>
+        {
+            using var agent = new FakeCodex();
+            using var fixture = new Fixture(_ => Command("ping -n 60 127.0.0.1"), codexPath: () => agent.Executable);
+            var installed = AgentAvailability.IsInstalled;
+            // Seul compte : ChatGPT, dont les modèles ne sont pas encore lus.
+            AgentAvailability.IsInstalled = provider => provider == SessionProvider.Codex || provider == SessionProvider.Claude && claudeInstalled;
+            AgentAvailability.SetConnected(SessionProvider.Claude, false);
+            AgentAvailability.SetConnected(SessionProvider.Codex, true);
+            try
+            {
+                fixture.Environment.LaunchOptions = new SessionOptions { Model = "opus", Effort = "max" };
+                var session = fixture.Store.AddSession(fixture.Project, fixture.Environment, "Un seul compte");
+                fixture.Sidebar.Rebuild();
+                fixture.Manager.Start(session);
+                var codex = Assert.IsType<CodexSession>(fixture.Manager.FindRunning(session));
+                PumpUntil(() => codex.IsAtRest);
+                Assert.Equal((SessionProvider.Codex, "essai-astra"), (session.Provider, codex.Controls.Model));
+                Assert.Equal(claudeInstalled, ModelCatalog.ChoicesFor("essai-astra").Any(choice => choice.Group == ModelCatalog.ClaudeGroup));
+
+                // Session Claude déjà lancée : elle garde son agent et ses choix.
+                var started = fixture.Store.AddSession(fixture.Project, fixture.Environment, "Déjà lancée");
+                started.NeverStarted = false;
+                fixture.Environment.LaunchOptions = new SessionOptions { Model = "opus" };
+                Assert.Equal("opus", fixture.Store.ChosenOptionsOf(started).Model);
+
+                // Environnement avec son propre compte Claude : l'état lu du compte par défaut ne le concerne pas.
+                fixture.Environment.Variables = new() { ["CLAUDE_CONFIG_DIR"] = @"C:\cfg" };
+                var own = fixture.Store.AddSession(fixture.Project, fixture.Environment, "Autre compte");
+                Assert.Equal(claudeInstalled ? SessionProvider.Claude : SessionProvider.Codex, fixture.Store.ProviderOfNewSession(own));
+            }
+            finally
+            {
+                AgentAvailability.IsInstalled = installed;
+                AgentAvailability.SetConnected(SessionProvider.Claude, null);
+                AgentAvailability.SetConnected(SessionProvider.Codex, null);
+            }
+        });
+    }
+
     [Fact]
     public void Codex_ReadsModelsPlanAndOutsideThreads()
     {

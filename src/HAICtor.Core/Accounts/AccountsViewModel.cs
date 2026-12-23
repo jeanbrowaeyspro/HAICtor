@@ -26,6 +26,8 @@ public sealed class AccountsViewModel : ObservableObject, IDisposable
         _claude = claude;
         Sync = sync;
         Agents = [.. agents.Where(auth => auth.IsAvailable).Select(auth => new AgentAccountViewModel(auth))];
+        foreach (var agent in Agents)
+            agent.PropertyChanged += OnAgentChanged;
         _context = SynchronizationContext.Current;
         UpdateClaudeStatus();
         if (sync is not null)
@@ -45,13 +47,29 @@ public sealed class AccountsViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(NeedsGitHub));
     }
 
+    private void OnAgentChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(AgentAccountViewModel.IsConnected))
+            return;
+        OnPropertyChanged(nameof(NeedsAccount));
+        OnPropertyChanged(nameof(NeedsClaude));
+    }
+
     public ConfigSyncViewModel? Sync { get; }
 
     /// <summary>Comptes des autres agents installés.</summary>
     public IReadOnlyList<AgentAccountViewModel> Agents { get; }
 
-    /// <summary>Claude Code est installé mais pas connecté (connexion absente ou expirée).</summary>
-    public bool NeedsClaude => _claude.IsAvailable && _claudeStatus?.LoggedIn == false;
+    /// <summary>
+    /// Aucun agent installé n'est connecté à son compte : un seul suffit. Un état qui n'a pas pu être lu n'est pas compté
+    /// comme une connexion manquante.
+    /// </summary>
+    public bool NeedsAccount => (_claude.IsAvailable || Agents.Count > 0)
+        && (!_claude.IsAvailable || _claudeStatus?.LoggedIn == false)
+        && Agents.All(agent => agent.Connected == false);
+
+    /// <summary>Claude Code est installé mais pas connecté (connexion absente ou expirée), et aucun autre agent ne l'est.</summary>
+    public bool NeedsClaude => _claude.IsAvailable && NeedsAccount;
 
     /// <summary>GitHub CLI est installé mais pas connecté.</summary>
     public bool NeedsGitHub => Sync is { IsGitHubCliAvailable: true, IsConnected: false };
@@ -59,6 +77,14 @@ public sealed class AccountsViewModel : ObservableObject, IDisposable
     public bool IsClaudeConnected => _claudeStatus?.LoggedIn == true;
 
     public bool CanConnectClaude => _claude.IsAvailable && !_isBusy && !IsClaudeConnected;
+
+    public bool CanDisconnectClaude => !_isBusy && IsClaudeConnected;
+
+    /// <summary>État du compte de Claude Code, null s'il n'est pas connu.</summary>
+    public bool? ClaudeConnected => _claudeStatus?.LoggedIn;
+
+    /// <summary>Compte de Claude Code déconnecté par l'utilisateur.</summary>
+    public event EventHandler? ClaudeDisconnected;
 
     public bool IsBusy
     {
@@ -68,6 +94,7 @@ public sealed class AccountsViewModel : ObservableObject, IDisposable
             if (!SetField(ref _isBusy, value))
                 return;
             OnPropertyChanged(nameof(CanConnectClaude));
+            OnPropertyChanged(nameof(CanDisconnectClaude));
             OnPropertyChanged(nameof(IsWaitingForClaude));
         }
     }
@@ -94,14 +121,14 @@ public sealed class AccountsViewModel : ObservableObject, IDisposable
         private set => SetField(ref _claudeStatusText, value);
     }
 
-    /// <summary>Lit l'état des deux connexions ; vrai si l'une manque.</summary>
+    /// <summary>Lit l'état des connexions ; vrai si aucun agent n'est connecté ou si GitHub ne l'est pas.</summary>
     public async Task<bool> CheckAsync()
     {
-        await CheckClaudeAsync();
+        await Task.WhenAll([CheckClaudeAsync(), .. Agents.Select(agent => agent.CheckAsync())]);
         if (Sync is not null)
             await Sync.AccountChecked;
         OnPropertyChanged(nameof(NeedsGitHub));
-        return NeedsClaude || NeedsGitHub;
+        return NeedsAccount || NeedsGitHub;
     }
 
     /// <summary>Lit l'état de la connexion de Claude Code ; état inconnu si la lecture échoue.</summary>
@@ -160,13 +187,42 @@ public sealed class AccountsViewModel : ObservableObject, IDisposable
 
     public void CancelClaudeConnect() => _login?.Cancel();
 
+    /// <summary>Déconnecte Claude Code de son compte, puis relit l'état.</summary>
+    public async Task DisconnectClaudeAsync()
+    {
+        if (!CanDisconnectClaude)
+            return;
+        IsBusy = true;
+        string? failure = null;
+        try
+        {
+            await _claude.LogoutAsync();
+        }
+        catch (Exception exception) when (exception is ClaudeAuthException or IOException or InvalidOperationException
+                                              or System.ComponentModel.Win32Exception)
+        {
+            failure = exception.Message;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+        await CheckClaudeAsync();
+        if (ClaudeConnected == false)
+            ClaudeDisconnected?.Invoke(this, EventArgs.Empty);
+        else if (failure is not null)
+            ClaudeStatusText = Localizer.Instance.Format("The disconnection of {0} failed: {1}", "Claude Code", failure);
+    }
+
     private void SetClaudeStatus(ClaudeStatus? status)
     {
         _claudeStatus = status;
         UpdateClaudeStatus();
+        OnPropertyChanged(nameof(NeedsAccount));
         OnPropertyChanged(nameof(NeedsClaude));
         OnPropertyChanged(nameof(IsClaudeConnected));
         OnPropertyChanged(nameof(CanConnectClaude));
+        OnPropertyChanged(nameof(CanDisconnectClaude));
     }
 
     private void UpdateClaudeStatus() =>

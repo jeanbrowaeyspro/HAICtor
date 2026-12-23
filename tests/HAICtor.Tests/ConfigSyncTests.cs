@@ -163,6 +163,24 @@ public sealed class ConfigSyncTests
                 Assert.Equal(new Thickness(2), screen.ClaudeSection.BorderThickness);
                 Assert.Equal(new Thickness(2), screen.GitHubSection.BorderThickness);
                 Assert.IsType<ConfigSyncView>(screen.GitHubHost.Content);
+                Assert.Equal(Visibility.Collapsed, screen.ClaudeDisconnectButton.Visibility);
+
+                // Onglet Connexions, compte connecté : bouton de déconnexion, première section détachée des onglets.
+                using var connected = new AccountsViewModel(
+                    new ClaudeAuth(new FakeProcessRunner(_ => (0, """{"loggedIn": true}""")), @"C:\outils\claude.exe"), null);
+                connected.CheckClaudeAsync().GetAwaiter().GetResult();
+                var settings = new SettingsContent(new AppSettings(), new StartupRegistration(@"Software\HAICtor.Tests"), accounts: connected);
+                var settingsTabs = Assert.IsType<TabControl>(settings.CreateContent());
+                settingsTabs.SelectedIndex = 1;
+                var settingsHost = new Border { Child = settingsTabs, Padding = new Thickness(16) };
+                settingsHost.SetResourceReference(Border.BackgroundProperty, "ApplicationBackgroundBrush");
+                settingsHost.SetResourceReference(TextElement.ForegroundProperty, "TextFillColorPrimaryBrush");
+                UiThread.Render(settingsHost, 620, 240,
+                    Environment.GetEnvironmentVariable("HAICTOR_CAPTURES") is { } folder ? Path.Combine(folder, "settings_accounts_dark.png") : null);
+                var tab = Assert.IsType<AccountsView>(((ScrollViewer)((TabItem)settingsTabs.Items[1]).Content).Content);
+                Assert.Equal(Visibility.Visible, tab.ClaudeDisconnectButton.Visibility);
+                Assert.Equal(Visibility.Collapsed, tab.ClaudeConnectButton.Visibility);
+                Assert.Equal(12, tab.Margin.Top);
             }
             finally
             {

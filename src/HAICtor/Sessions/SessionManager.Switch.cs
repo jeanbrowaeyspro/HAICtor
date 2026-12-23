@@ -34,7 +34,7 @@ internal sealed partial class SessionManager
     /// </summary>
     private string? OtherProviderModel(Session session)
     {
-        var model = _store.ChosenOptionsOf(session).Model;
+        var model = session.LaunchOptions?.Model ?? "";
         return model.Length > 0 && ModelCatalog.Models.Any(choice => choice.Value == model)
             && ModelCatalog.ProviderOf(model) != session.Provider ? model : null;
     }
