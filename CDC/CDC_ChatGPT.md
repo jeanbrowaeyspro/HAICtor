@@ -4,6 +4,8 @@
 
 Ouvrir dans HAICtor des sessions Codex, l'agent de code de ChatGPT, à côté de Claude Code et de Mistral Vibe : même arborescence, même fil de chat, mêmes réglages de session quand ils ont un équivalent.
 
+Deux usages de la voix s'y ajoutent : la dictée, qui remplit la saisie, et la conversation vocale (GPT-Live), où l'agent écoute, répond à voix haute et fait le travail dans la session.
+
 ## Principes retenus
 
 - ChatGPT est intégré sous forme de sessions Codex, avec l'abonnement ChatGPT (Jean, 2026-12-23).
@@ -124,6 +126,9 @@ Modes (écriture dans le dossier puis hors du dossier) :
 - Liaison : celle des essais de dictée (`thread/realtime`, WebRTC, `v3`), ouverte cette fois sur le fil de la session, sans interrompre les tours lancés, avec le son du modèle joué.
 - Ce qui est dit et répondu (`thread/realtime/transcript/delta`, rôles `user` et `assistant`) apparaît dans le fil.
 - Autorisations : celles du mode de la session.
+- Dictée et conversation s'excluent (un seul usage du micro), et une seule conversation est ouverte à la fois, toutes sessions confondues.
+- Sons de la dictée au début et à la fin de l'écoute. L'annonce vocale attend la fin d'une conversation, et une session qui converse n'est pas mise en veille.
+- Le mot clé prononcé pendant une conversation l'arrête.
 - Essai du 2026-12-23, vrai micro et haut-parleurs du PC, WebView2 sans fenêtre, environ 30 s : son joué, français bien compris, réponses vocales en 2 à 6 s, pas d'écho repris comme parole, aucun tour Codex lancé pour du simple bavardage, jauges inchangées.
 - Essai du 2026-12-23, voix de synthèse à la place du micro, 2 min 30 :
   - Demande de travail : un tour Codex part environ 3 s après le début de la phrase, avec les consignes et outils habituels, puis la voix lit le résultat.
@@ -131,6 +136,7 @@ Modes (écriture dans le dossier puis hors du dossier) :
   - Coupure de parole : la réponse en cours s'arrête en 2 s environ et la nouvelle demande est traitée.
   - Autorisation : le tour attend, la voix dit qu'une demande est affichée, puis annonce le refus. Fichier inchangé.
   - Forfait : jauge 5 h de 19 à 21 %, semaine de 9 à 10 %.
+- Essai du 2026-12-23 avec le code de HAICtor, voix enregistrée à la place du micro et son coupé : dictée fidèle, conversation ouverte en 2 s environ, demande lue dans le fil, autorisation demandée dans l'application. Résumé sur une copie jetable obtenu en 2 s pendant une autorisation en attente, qui reste en attente.
 - Non essayé : accepter une autorisation à la voix, conversation longue, écho pendant une coupure de parole au haut-parleur.
 
 ## Fonctions sans équivalent
@@ -153,6 +159,7 @@ Modes (écriture dans le dossier puis hors du dossier) :
 - Lancement et arrêt des sessions, liste des modèles, Options (prérequis, connexion), jauges.
 - Dictée : moteur choisi selon le fournisseur de la session, derrière le même bouton. Micro et liaison WebRTC de Codex dans un WebView2 sans fenêtre.
 - Annonce vocale : résumé selon le fournisseur de la session.
+- Conversation vocale : bouton à côté du micro, mot clé de la session affichée, même liaison WebRTC que la dictée, ouverte sur le fil de la session.
 - Ligne de travail : jetons du tour fournis par chaque agent, Mistral compris.
 - Traductions dans `FrenchCatalog.cs`, tests avec un faux `codex app-server`.
 

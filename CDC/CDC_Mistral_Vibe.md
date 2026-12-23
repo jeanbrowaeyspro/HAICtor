@@ -42,7 +42,7 @@ Ouvrir dans HAICtor des sessions Mistral Vibe à côté des sessions Claude Code
 
 - Fournisseur d'une session et changement en cours de session : voir `CDC_Choix_Modele_Agent.md` (le fournisseur suit le modèle choisi, plus d'entrée "Nouvelle session Mistral"). Un même projet peut mêler sessions Claude et Mistral.
 - Première version : fil (réponse, réflexion, étapes), jetons en direct, arborescence, reprise, autorisations, images et fichiers joints, menu des commandes et skills fourni par Vibe.
-- Hors première version : dictée vocale (ajoutée en 2.9.10, `VibeDictation`) et annonce vocale de fin de tour.
+- Hors première version : dictée vocale (ajoutée en 2.9.10, `AgentDictation`, commune avec Codex) et annonce vocale de fin de tour.
 - Sessions Vibe créées hors HAICtor (terminal, application Vibe) : reprises dans l'arborescence comme celles de l'application Claude, rangées par dossier dans le projet correspondant, sinon dans "Non classées". La liste vient de `session/list` de Vibe, jamais de la lecture de ses fichiers.
 - Un processus `vibe-acp` par session ouverte, lancé sans fenêtre dans le dossier de la session, arrêté à la fermeture de la session ou de HAICtor (objet de tâche Windows comme pour Claude).
 - Nouvelle session : `session/new` (dossier, serveurs MCP). Reprise : `session/load`, qui rejoue l'historique dans le fil.
@@ -92,7 +92,7 @@ Ouvrir dans HAICtor des sessions Mistral Vibe à côté des sessions Claude Code
 
 - Modèle et niveau de réflexion choisis dans la barre de session, dans la liste unique Claude et Mistral (`CDC_Choix_Modele_Agent.md`), appliqués par `session/set_config_option`.
 - Compactage : celui de Vibe (seuil automatique, `/compact`). Pas de bascule propre à HAICtor. Le résumé s'affiche dans le fil, l'historique reste à l'écran.
-- Session : jetons et occupation de la fenêtre de contexte depuis `usage_update`.
+- Session : jetons et occupation de la fenêtre de contexte depuis `usage_update`. Jetons du tour sur la ligne "L'agent travaille" : différence avec le cumul au début du tour (2.9.11).
 - Compte : quota Mistral affiché avec les jauges du compte, à côté de celles de Claude, pas dans la barre de session (Jean, 2026-12-10). Lu par la commande `/usage` envoyée à Vibe à la fin de chaque tour d'une session Mistral (pas de jeton consommé, rien dans l'historique). Le texte "Vibe plan: N% used, resets on <date>." est analysé : s'il change de forme, la jauge est masquée, sans erreur. Jauge "Forfait Vibe" avec sa date de remise à zéro, comme les jauges 5 h et semaine.
 
 ## Fonctions sans équivalent Vibe
