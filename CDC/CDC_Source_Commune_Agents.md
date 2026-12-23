@@ -108,11 +108,13 @@ Principe : un mot témoin, inventé pour l'essai, écrit à un seul endroit. Un 
 - Un agent qui corrige un skill le modifie directement dans la source.
 - HAICtor détecte la modification et la publie automatiquement (version augmentée, envoi).
 - Dépôt de plugins d'une équipe : source supplémentaire au format inchangé, distribuée aux trois agents, publication comprise.
-- Plugins actifs choisis par projet dans HAICtor, pour les trois agents.
+- Plugins actifs choisis par projet dans HAICtor, pour les trois agents. Projet sans choix : liste par défaut définie une fois par l'utilisateur.
+- Plugins de tiers (catalogue officiel, etc.) : eux aussi installés, mis à jour et distribués par HAICtor.
 
 ### Mémoire
 
 - Mémoire commune dans la source, lue et écrite par tous les agents, synchronisée.
+- Mémoire déjà constituée par Claude : reprise dans la source à l'activation, après validation de l'utilisateur.
 
 ### Ménage
 
@@ -135,4 +137,4 @@ Principe : un mot témoin, inventé pour l'essai, écrit à un seul endroit. Un 
 
 ### Questions ouvertes
 
-Questions ouvertes pour la première version : aucune.
+Questions ouvertes : aucune.
