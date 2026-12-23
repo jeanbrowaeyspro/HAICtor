@@ -49,6 +49,7 @@ Codex, l'agent de code de ChatGPT, par `codex app-server` : un processus sans fe
 ## Sécurités conservées et risques
 
 - L'interface `app-server` est expérimentale : elle peut changer d'une version de Codex à l'autre.
+- Voix de Codex (`thread/realtime`) non essayée : transcription seule, langue française, compte ChatGPT et micro à vérifier. Si l'essai échoue, le choix du moteur de dictée est à reprendre.
 
 ## Modifications prévues
 
@@ -61,14 +62,14 @@ Codex, l'agent de code de ChatGPT, par `codex app-server` : un processus sans fe
 - Sessions d'agent Codex (fichiers, commandes, dans un dossier), pas de conversation simple par API (Jean, 2026-12-23).
 - Sessions Codex créées hors HAICtor reprises dans l'arborescence, rangées par dossier dans le projet correspondant, sinon dans "Non classées" (Jean, 2026-12-23).
 - Première version complète : fil en direct, autorisations, images et fichiers joints, commandes et skills, jetons, jauges du forfait, terminal à la demande, dictée et annonce vocales (Jean, 2026-12-23).
+- Dictée d'une session Codex par la voix de Codex, à essayer avant implémentation (Jean, 2026-12-23).
 
 ### Questions ouvertes
 
 Priorité haute :
 
-1. Dictée dans une session Codex : avec quel moteur ?
-2. Annonce vocale d'une session Codex : quel agent fait le résumé de fin de tour ?
+1. Annonce vocale d'une session Codex : quel agent fait le résumé de fin de tour ?
 
 Priorité moyenne :
 
-3. Correspondance des modes d'autorisation HAICtor avec ceux de Codex.
+2. Correspondance des modes d'autorisation HAICtor avec ceux de Codex.

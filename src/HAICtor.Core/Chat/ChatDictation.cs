@@ -95,7 +95,7 @@ public abstract class ChatDictation(TimeProvider clock, Func<string> getDraft, A
     public int Level
     {
         get => _level;
-        private set
+        protected set
         {
             if (SetField(ref _level, value))
                 OnPropertyChanged(nameof(LevelGlyph));
@@ -109,7 +109,7 @@ public abstract class ChatDictation(TimeProvider clock, Func<string> getDraft, A
     public string? Message
     {
         get => _message;
-        private set => SetField(ref _message, value);
+        protected set => SetField(ref _message, value);
     }
 
     /// <summary>Le compte de la session permet la dictée ; faux pour un compte sans dictée, null tant que ce n'est pas connu.</summary>
