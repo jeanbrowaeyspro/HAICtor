@@ -690,6 +690,8 @@ public static class FrenchCatalog
         ["Scroll Lock"] = "Arrêt défil",
         ["Claude Code did not start the dictation. Its message, if any, is shown in the terminal."] =
             "Claude Code n'a pas démarré la dictée. Son message éventuel s'affiche dans le terminal.",
+        ["Mistral Vibe did not start the dictation."] = "Mistral Vibe n'a pas démarré la dictée.",
+        ["Mistral Vibe dictation failed: {0}"] = "Échec de la dictée de Mistral Vibe : {0}",
         ["The dictated text did not arrive in time and was removed."] = "Le texte dicté n'est pas arrivé à temps, il a été retiré.",
         ["Hold down to dictate"] = "Maintenir enfoncé pour dicter",
         ["Click to dictate, click again to stop"] = "Cliquer pour dicter, cliquer de nouveau pour arrêter",

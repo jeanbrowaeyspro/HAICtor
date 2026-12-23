@@ -15,7 +15,7 @@ namespace HAICtor.Core.Providers.Vibe;
 /// comprises), arrêt du tour, demandes d'autorisation, réglages (mode, modèle, réflexion) et quota du forfait.
 /// Tout ce qui arrive de l'agent passe par <c>post</c> (fil de l'interface) avant de toucher l'état.
 /// </summary>
-public sealed class VibeAgent : IDisposable
+public sealed class VibeAgent : IVoiceTranscriber, IDisposable
 {
     /// <summary>Identifiant du réglage du modèle dans Vibe.</summary>
     public const string ModelConfigId = "model";
@@ -124,8 +124,33 @@ public sealed class VibeAgent : IDisposable
     {
         client.SessionUpdate += (sessionId, parameters) => _post(() => OnSessionUpdate(sessionId, parameters));
         client.PermissionHandler = OnPermissionAsync;
+        client.Transcription += (text, error) => _post(() =>
+        {
+            if (error is not null)
+                TranscriptionFailed?.Invoke(error);
+            else if (text is not null)
+                TranscriptionDelta?.Invoke(text);
+        });
         return client;
     }
+
+    public event Action<string>? TranscriptionDelta;
+
+    public event Action<string>? TranscriptionFailed;
+
+    public Task<string?> StartTranscriptionAsync() => _client.VoiceAsync("transcribeStart");
+
+    /// <summary>Rend la main après les morceaux de texte déjà reçus, postés avant sur le même fil.</summary>
+    public async Task<string?> StopTranscriptionAsync()
+    {
+        var error = await _client.VoiceAsync("transcribeStop");
+        var applied = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _post(() => applied.TrySetResult());
+        await applied.Task;
+        return error;
+    }
+
+    public Task CancelTranscriptionAsync() => _client.VoiceAsync("transcribeCancel");
 
     /// <summary>Connexion au compte Mistral par le navigateur, puis ouverture comme <see cref="OpenAsync"/>.</summary>
     public async Task LoginAsync()

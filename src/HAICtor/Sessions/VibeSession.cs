@@ -77,7 +77,7 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
             Changes = new DiffViewModel(workingDirectory, text => SendTextAsync(text, submit: true));
             Memory = new MemoryViewModel(MemoryScope.ForProject(workingDirectory, TranscriptLocator.ProjectsRoot()), ShellLauncher.Open);
             Files = new Core.Preview.FilesViewModel(workingDirectory, ShellLauncher.Open);
-            Chat = new ChatViewModel(this, this, pastedImages) { HasTerminal = false };
+            Chat = new ChatViewModel(this, this, pastedImages, transcriber: Agent);
             Chat.Input.Controls = Controls;
             Chat.Input.SetProject(workingDirectory, TranscriptLocator.ConfigDirectory());
             Chat.Input.AgentCommands = [];
@@ -442,7 +442,9 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
 
     private VibeProcess StartVibe()
     {
-        var vibe = new VibeProcess(_vibeAcp, _workingDirectory, _variables, $"Session Mistral \"{Session.Name}\"");
+        // Dictée activée pour les seules sessions de HAICtor, sans toucher à la configuration de Vibe.
+        var variables = new Dictionary<string, string>(_variables) { ["VIBE_VOICE_MODE_ENABLED"] = "true" };
+        var vibe = new VibeProcess(_vibeAcp, _workingDirectory, variables, $"Session Mistral \"{Session.Name}\"");
         vibe.Exited += (_, _) => _dispatcher.BeginInvoke(() =>
         {
             if (vibe == _vibe)
@@ -481,6 +483,7 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
             return;
         }
         _inTerminal = true;
+        Chat.Dictation.Cancel();
         var vibe = _vibe;
         _vibe = null;
         vibe.Dispose();

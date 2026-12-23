@@ -158,6 +158,7 @@ internal sealed partial class SessionManager
         vibe.Agent.Transcript.TitleChanged += (_, _) => Dispatcher.BeginInvoke(() => _store.ApplyTitle(session, vibe.Agent.Transcript.Title));
         ShowEarlier(session, info, vibe.Chat);
         vibe.Chat.StopRequested += (_, _) => Stop(session);
+        vibe.Chat.Dictation.Cue += cue => DictationCue?.Invoke(this, cue);
         vibe.Chat.Starting(prompt);
         Show(session, vibe.View);
         // Après l'affichage, qui garde la saisie du chat arrêté remplacé : sauf si c'est le message qui lance la session.

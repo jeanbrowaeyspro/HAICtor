@@ -89,8 +89,9 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
     /// <param name="clock">Horloge de l'heure d'envoi des bulles provisoires ; null : horloge du système.</param>
     /// <param name="decisions">Journal des réponses aux demandes d'autorisation ; null : elles ne sont pas montrées.</param>
     public ChatViewModel(ISessionConsole console, IPermissionResponder responder, PastedImageFolder? pastedImages = null, TimeProvider? clock = null,
-        PermissionDecisionLog? decisions = null)
+        PermissionDecisionLog? decisions = null, IVoiceTranscriber? transcriber = null)
     {
+        HasTerminal = transcriber is null;
         _console = console;
         _responder = responder;
         _decisionLog = decisions;
@@ -105,17 +106,19 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         ShowTerminalCommand = new RelayCommand(() => IsTerminalShown = true);
         ToggleViewCommand = new RelayCommand(() => IsTerminalShown = !IsTerminalShown);
         Input = new ChatInput(this);
-        Dictation = new ChatDictation(console, _clock, () => Draft, text => Draft = text);
+        Dictation = transcriber is null
+            ? new ClaudeDictation(console, _clock, () => Draft, text => Draft = text)
+            : new VibeDictation(transcriber, _clock, () => Draft, text => Draft = text);
     }
 
-    /// <summary>Dictée de Claude Code reprise dans la saisie.</summary>
+    /// <summary>Dictée de l'agent reprise dans la saisie.</summary>
     public ChatDictation Dictation { get; }
 
     /// <summary>
-    /// Dictée possible : Claude Code lancé et prêt, sa saisie à l'écran, ni retour en arrière ni question. Possible
+    /// Dictée possible : agent lancé et prêt (pour Claude Code, sa saisie à l'écran), ni retour en arrière ni question. Possible
     /// aussi pendant un tour de Claude.
     /// </summary>
-    private void RefreshDictation() => Dictation.Refresh(CanSend && _activity?.Screen is { InputBox: true });
+    private void RefreshDictation() => Dictation.Refresh(CanSend && (!HasTerminal || _activity?.Screen is { InputBox: true }));
 
     /// <summary>Aides de la saisie : menu "/", mention "@", historique des messages, raccourcis.</summary>
     public ChatInput Input { get; }
@@ -192,7 +195,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>L'agent de la session tourne dans un terminal (Claude Code) ; faux pour un agent piloté sans terminal.</summary>
-    public bool HasTerminal { get; init; } = true;
+    public bool HasTerminal { get; }
 
     /// <summary>Ligne d'activité sous le fil, avec le bouton d'interruption.</summary>
     public ChatWorkLine Work { get; }

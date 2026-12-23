@@ -1,7 +1,6 @@
 using HAICtor.Core.Activity;
 using HAICtor.Core.Diagnostics;
 using HAICtor.Core.Localization;
-using HAICtor.Core.Sessions;
 using HAICtor.Core.Threading;
 using HAICtor.Core.ViewModels;
 using static HAICtor.Core.ClaudeCode.ClaudeCodeFormat;
@@ -14,17 +13,17 @@ public enum DictationState
     /// <summary>Au repos.</summary>
     Idle,
 
-    /// <summary>Enregistrement : la touche de la dictée est maintenue dans Claude Code.</summary>
+    /// <summary>Enregistrement : l'agent écoute le micro.</summary>
     Recording,
 
-    /// <summary>Enregistrement arrêté : attente du texte final, puis vidage de la saisie de Claude Code.</summary>
+    /// <summary>Enregistrement arrêté : attente du texte final, puis fin de la dictée.</summary>
     Waiting,
 }
 
 /// <summary>Moments de la dictée signalés par un son.</summary>
 public enum DictationCue
 {
-    /// <summary>Claude Code écoute vraiment : on peut parler.</summary>
+    /// <summary>L'agent écoute vraiment : on peut parler.</summary>
     Started,
 
     /// <summary>L'écoute s'est arrêtée, quelle qu'en soit la cause.</summary>
@@ -35,37 +34,21 @@ public enum DictationCue
 }
 
 /// <summary>
-/// Dictée de Claude Code reprise dans la saisie de HAICtor : pendant l'enregistrement, la touche de la dictée (mode hold)
-/// est répétée dans le terminal ; le texte dicté, lu dans la saisie de Claude Code à chaque changement de l'écran,
-/// remplace le passage dicté de la saisie de HAICtor, au curseur de départ. Au texte final, la saisie de Claude Code est
-/// vidée (un Ctrl+U par ligne d'écran) et la saisie de HAICtor rendue modifiable.
+/// Dictée de l'agent de la session reprise dans la saisie de HAICtor : le passage dicté s'écrit en direct au curseur de
+/// départ, la saisie est en lecture seule jusqu'au texte final. L'écoute elle-même est faite par la classe dérivée.
 /// </summary>
-/// <param name="console">Terminal de la session.</param>
 /// <param name="clock">Horloge des minuteries.</param>
 /// <param name="getDraft">Lecture de la saisie de HAICtor.</param>
 /// <param name="setDraft">Écriture de la saisie de HAICtor.</param>
-public sealed class ChatDictation(ISessionConsole console, TimeProvider clock, Func<string> getDraft, Action<string> setDraft)
+public abstract class ChatDictation(TimeProvider clock, Func<string> getDraft, Action<string> setDraft)
     : ObservableObject, IDisposable
 {
-    /// <summary>Intervalle de répétition de la touche, comme une touche maintenue.</summary>
-    public static readonly TimeSpan RepeatInterval = TimeSpan.FromMilliseconds(40);
-
-    /// <summary>Attente de l'écoute après l'arrêt de l'enregistrement, quand Claude Code ne l'a pas encore montrée.</summary>
-    public static readonly TimeSpan StartGrace = TimeSpan.FromSeconds(1.5);
-
     /// <summary>Attente du texte final après l'arrêt de l'enregistrement.</summary>
     public static readonly TimeSpan FinalTimeout = TimeSpan.FromSeconds(10);
 
-    /// <summary>Ctrl+U renvoyé à cet intervalle tant que la saisie de Claude Code n'est pas vide.</summary>
-    public static readonly TimeSpan ClearRetry = TimeSpan.FromMilliseconds(300);
-
-    /// <summary>Durée au-delà de laquelle le vidage de la saisie de Claude Code est abandonné.</summary>
-    public static readonly TimeSpan ClearTimeout = TimeSpan.FromSeconds(3);
-
-    private const string NotStartedMessage = "Claude Code did not start the dictation. Its message, if any, is shown in the terminal.";
     private const string TimeoutMessage = "The dictated text did not arrive in time and was removed.";
 
-    private enum Phase
+    protected enum Phase
     {
         Idle,
         Recording,
@@ -74,15 +57,10 @@ public sealed class ChatDictation(ISessionConsole console, TimeProvider clock, F
     }
 
     private Phase _phase;
-    private ITimer? _repeat;
     private ITimer? _deadline;
     private string _before = "";
     private string _after = "";
     private int _caretEnd;
-    private bool _listened;
-    private string? _screenText;
-    private string? _clearedText;
-    private DateTimeOffset _clearUntil;
     private bool? _accountAllows;
     private bool _canDictate;
     private bool _isAvailable;
@@ -94,6 +72,13 @@ public sealed class ChatDictation(ISessionConsole console, TimeProvider clock, F
 
     /// <summary>Début réel de l'écoute, fin de l'écoute ou échec du démarrage.</summary>
     public event Action<DictationCue>? Cue;
+
+    protected TimeProvider Clock => clock;
+
+    protected Phase CurrentPhase => _phase;
+
+    /// <summary>L'agent a commencé à écouter depuis le dernier démarrage.</summary>
+    protected bool Listened { get; private set; }
 
     /// <summary>État montré par le bouton micro.</summary>
     public DictationState State => _phase switch
@@ -152,8 +137,8 @@ public sealed class ChatDictation(ISessionConsole console, TimeProvider clock, F
     }
 
     /// <summary>
-    /// Claude Code écoute sa saisie (lancé, prêt, ni menu ni question à la place de la saisie). Un menu qui apparaît
-    /// pendant l'enregistrement l'arrête : la touche répétée y choisirait une option.
+    /// L'agent peut écouter (lancé, prêt, ni menu ni question à la place de la saisie). Un menu qui apparaît pendant
+    /// l'enregistrement l'arrête.
     /// </summary>
     public void Refresh(bool canDictate)
     {
@@ -176,25 +161,22 @@ public sealed class ChatDictation(ISessionConsole console, TimeProvider clock, F
         var draft = getDraft();
         caret = Math.Clamp(caret, 0, draft.Length);
         (_before, _after, _caretEnd) = (draft[..caret], draft[caret..], caret);
-        _listened = false;
-        _screenText = null;
+        Listened = false;
         Message = null;
         SetPhase(Phase.Recording);
         Log.Info("Dictée : début de l'enregistrement.");
-        Send(Voice.HoldKey);
-        _repeat = clock.CreateUiTimer(() => Send(Voice.HoldKey), RepeatInterval, RepeatInterval);
+        BeginRecording();
     }
 
-    /// <summary>Arrête l'enregistrement : le texte final est attendu, puis la saisie de Claude Code vidée.</summary>
+    /// <summary>Arrête l'enregistrement : le texte final est attendu.</summary>
     public void Stop()
     {
         if (_phase != Phase.Recording)
             return;
-        DisposeTimer(ref _repeat);
         Level = -1;
         SetPhase(Phase.Stopping);
         Log.Info("Dictée : fin de l'enregistrement, attente du texte final.");
-        _deadline = clock.CreateUiTimer(OnDeadline, _listened ? FinalTimeout : StartGrace, Timeout.InfiniteTimeSpan);
+        EndRecording();
     }
 
     /// <summary>Démarre ou arrête la dictée (geste "clic / clic").</summary>
@@ -206,8 +188,8 @@ public sealed class ChatDictation(ISessionConsole console, TimeProvider clock, F
             Start(caret);
     }
 
-    /// <summary>Claude Code s'est arrêté : la dictée s'arrête là, la saisie garde le texte déjà reçu.</summary>
-    public void Cancel()
+    /// <summary>L'agent s'est arrêté : la dictée s'arrête là, la saisie garde le texte déjà reçu.</summary>
+    public virtual void Cancel()
     {
         if (_phase == Phase.Idle)
             return;
@@ -216,52 +198,41 @@ public sealed class ChatDictation(ISessionConsole console, TimeProvider clock, F
         SetPhase(Phase.Idle);
     }
 
-    /// <summary>Écran de Claude Code relu : texte dicté, écoute, niveau du micro, fin sans parole, saisie vidée.</summary>
-    public void OnScreen(TerminalScreen screen)
+    /// <summary>Écran du terminal relu ; sans effet pour un agent sans terminal.</summary>
+    public virtual void OnScreen(TerminalScreen screen)
     {
-        var dictation = screen.Dictation;
-        _screenText = dictation?.Text;
-        switch (_phase)
-        {
-            case Phase.Recording or Phase.Stopping when dictation is { NoSpeech: true }:
-                Log.Info("Dictée : aucune parole reconnue.");
-                Show("");
-                BeginClearing();
-                break;
-            case Phase.Recording or Phase.Stopping:
-                OnDictation(dictation);
-                break;
-            case Phase.Clearing:
-                ContinueClearing();
-                break;
-        }
     }
 
-    private void OnDictation(DictationScreen? dictation)
+    /// <summary>Lance l'écoute.</summary>
+    protected abstract void BeginRecording();
+
+    /// <summary>Arrête l'écoute et attend le texte final.</summary>
+    protected abstract void EndRecording();
+
+    /// <summary>L'agent écoute : on peut parler.</summary>
+    protected void Listening()
     {
-        if (dictation is { Listening: true } && !_listened)
-        {
-            _listened = true;
-            if (_phase == Phase.Stopping)
-                RestartDeadline(FinalTimeout);
-            else
-                Cue?.Invoke(DictationCue.Started);
-        }
-        if (_phase == Phase.Recording)
-            Level = dictation?.Level ?? -1;
-        if (!_listened)
+        if (Listened)
             return;
-        if (dictation is { Text.Length: > 0 })
-            Show(dictation.Text);
-        if (_phase == Phase.Stopping && dictation is not { Listening: true } && (dictation?.Level ?? -1) < 0)
-        {
-            Log.Info("Dictée : texte final reçu.");
-            BeginClearing();
-        }
+        Listened = true;
+        if (_phase == Phase.Recording)
+            Cue?.Invoke(DictationCue.Started);
+    }
+
+    /// <summary>La dictée n'a pas démarré.</summary>
+    protected void Fail() => Cue?.Invoke(DictationCue.Failed);
+
+    /// <summary>Texte final non reçu dans le délai : passage dicté retiré.</summary>
+    protected void Expire(string notStarted)
+    {
+        Message = Localizer.Instance[Listened ? TimeoutMessage : notStarted];
+        if (!Listened)
+            Fail();
+        Show("");
     }
 
     /// <summary>Passage dicté écrit dans la saisie entre le texte d'avant et celui d'après, séparé par une espace au besoin.</summary>
-    private void Show(string text)
+    protected void Show(string text)
     {
         var start = text.Length > 0 && _before.Length > 0 && !char.IsWhiteSpace(_before[^1]) ? _before + " " : _before;
         var end = text.Length > 0 && _after.Length > 0 && !char.IsWhiteSpace(_after[0]) ? " " + _after : _after;
@@ -269,79 +240,28 @@ public sealed class ChatDictation(ISessionConsole console, TimeProvider clock, F
         setDraft(start + text + end);
     }
 
-    /// <summary>Vidage de la saisie de Claude Code : un Ctrl+U tout de suite, puis un à chaque ligne effacée.</summary>
-    private void BeginClearing()
+    protected void Finish()
     {
         DisposeTimers();
         Level = -1;
-        SetPhase(Phase.Clearing);
-        _clearedText = _screenText;
-        _clearUntil = clock.GetUtcNow() + ClearTimeout;
-        Send(Voice.ClearLine);
-        if (_screenText is not { Length: > 0 })
-            Finish();
-        else
-            _deadline = clock.CreateUiTimer(OnClearRetry, ClearRetry, ClearRetry);
-    }
-
-    private void ContinueClearing()
-    {
-        if (_screenText is not { Length: > 0 } text)
-            Finish();
-        else if (text != _clearedText)
-        {
-            _clearedText = text;
-            Send(Voice.ClearLine);
-        }
-    }
-
-    private void OnClearRetry()
-    {
-        if (_phase != Phase.Clearing)
-            return;
-        if (_screenText is not { Length: > 0 })
-            Finish();
-        else if (clock.GetUtcNow() >= _clearUntil)
-        {
-            Log.Warning("Dictée : la saisie de Claude Code ne s'est pas vidée.");
-            Finish();
-        }
-        else
-            Send(Voice.ClearLine);
-    }
-
-    private void OnDeadline()
-    {
-        if (_phase != Phase.Stopping)
-            return;
-        Log.Warning(_listened ? "Dictée : texte final non reçu, passage dicté retiré." : "Dictée : Claude Code n'a pas commencé l'écoute.");
-        Message = Localizer.Instance[_listened ? TimeoutMessage : NotStartedMessage];
-        if (!_listened)
-            Cue?.Invoke(DictationCue.Failed);
-        Show("");
-        BeginClearing();
-    }
-
-    private void Finish()
-    {
-        DisposeTimers();
         SetPhase(Phase.Idle);
         Finished?.Invoke(_caretEnd);
     }
 
-    private void RestartDeadline(TimeSpan delay)
+    /// <summary>Minuterie d'attente remplacée.</summary>
+    protected void SetDeadline(TimerCallback callback, TimeSpan delay, TimeSpan? period = null)
     {
         DisposeTimer(ref _deadline);
-        _deadline = clock.CreateUiTimer(OnDeadline, delay, Timeout.InfiniteTimeSpan);
+        _deadline = clock.CreateUiTimer(() => callback(null), delay, period ?? Timeout.InfiniteTimeSpan);
     }
 
-    private void SetPhase(Phase phase)
+    protected void SetPhase(Phase phase)
     {
         if (_phase == phase)
             return;
         var wasActive = IsActive;
         var state = State;
-        var listening = _phase == Phase.Recording && _listened;
+        var listening = _phase == Phase.Recording && Listened;
         _phase = phase;
         if (listening)
             Cue?.Invoke(DictationCue.Stopped);
@@ -351,19 +271,13 @@ public sealed class ChatDictation(ISessionConsole console, TimeProvider clock, F
             OnPropertyChanged(nameof(IsActive));
     }
 
-    private void Send(string keys) => console.SendTextAsync(keys, submit: false).Forget();
-
-    private static void DisposeTimer(ref ITimer? timer)
+    protected static void DisposeTimer(ref ITimer? timer)
     {
         timer?.Dispose();
         timer = null;
     }
 
-    private void DisposeTimers()
-    {
-        DisposeTimer(ref _repeat);
-        DisposeTimer(ref _deadline);
-    }
+    protected virtual void DisposeTimers() => DisposeTimer(ref _deadline);
 
     public void Dispose() => DisposeTimers();
 }

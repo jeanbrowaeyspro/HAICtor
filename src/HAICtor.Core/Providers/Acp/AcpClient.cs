@@ -70,6 +70,9 @@ public sealed class AcpClient : IDisposable
     /// <summary>Notification session/update : identifiant de session et paramètres complets.</summary>
     public event Action<string, JsonElement>? SessionUpdate;
 
+    /// <summary>Morceau de texte dicté (Vibe : _voice/transcriptionDelta), ou erreur de la transcription.</summary>
+    public event Action<string?, string?>? Transcription;
+
     /// <summary>
     /// Demande d'autorisation ; la réponse est l'identifiant du choix retenu, ou null pour "annulée" (tour arrêté).
     /// Sans gestionnaire, la demande est annulée.
@@ -155,6 +158,18 @@ public sealed class AcpClient : IDisposable
     public Task DeleteSessionAsync(string sessionId, CancellationToken cancellation = default) =>
         _connection.RequestAsync("session/delete", new JsonObject { ["sessionId"] = sessionId }, cancellation);
 
+    /// <summary>
+    /// Dictée de Vibe (_voice/transcribeStart, transcribeStop, transcribeCancel) ; rend le message d'échec, null si la
+    /// demande est acceptée. La langue est détectée par le modèle de transcription.
+    /// </summary>
+    public async Task<string?> VoiceAsync(string action, CancellationToken cancellation = default)
+    {
+        var result = await _connection.RequestAsync("_voice/" + action, new JsonObject(), cancellation);
+        return result.ValueKind == JsonValueKind.Object && result.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.True
+            ? null
+            : JsonText.Text(result, "error") ?? "?";
+    }
+
     public void Dispose()
     {
         _connection.Notification -= OnNotification;
@@ -200,7 +215,9 @@ public sealed class AcpClient : IDisposable
 
     private void OnNotification(string method, JsonElement parameters)
     {
-        if (method == "session/update" && JsonText.Text(parameters, "sessionId") is { } sessionId)
+        if (method == "_voice/transcriptionDelta")
+            Transcription?.Invoke(JsonText.Text(parameters, "text"), JsonText.Text(parameters, "error"));
+        else if (method == "session/update" && JsonText.Text(parameters, "sessionId") is { } sessionId)
             SessionUpdate?.Invoke(sessionId, parameters);
     }
 

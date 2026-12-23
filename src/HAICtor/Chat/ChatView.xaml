@@ -595,8 +595,8 @@
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
-                    <!-- Dictée de Claude Code : rouge avec le niveau du micro pendant l'enregistrement, attente du texte
-                         final ensuite, grisé quand Claude Code n'écoute pas sa saisie ou que le compte n'a pas la dictée. -->
+                    <!-- Dictée de l'agent : rouge avec le niveau du micro pendant l'enregistrement, attente du texte
+                         final ensuite, grisé quand l'agent ne peut pas écouter ou que le compte n'a pas la dictée. -->
                     <Button x:Name="MicButton" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,4,4"
                             Width="28" Height="28" Padding="0" Focusable="False" ToolTipService.ShowOnDisabled="True"
                             IsEnabled="{Binding Dictation.IsAvailable}"

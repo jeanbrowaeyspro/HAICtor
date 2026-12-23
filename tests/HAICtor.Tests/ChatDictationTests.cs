@@ -16,7 +16,7 @@ public sealed class ChatDictationTests
 
     public ChatDictationTests()
     {
-        _dictation = new ChatDictation(_console, _clock, () => _draft, text => _draft = text);
+        _dictation = new ClaudeDictation(_console, _clock, () => _draft, text => _draft = text);
         _dictation.Finished += caret => _caret = caret;
         _dictation.Cue += _cues.Add;
         _dictation.Refresh(true);
@@ -31,7 +31,7 @@ public sealed class ChatDictationTests
     public void Shows_text_live_then_clears_Claude_Code_input()
     {
         _dictation.Start(6);
-        _clock.Advance(ChatDictation.RepeatInterval);
+        _clock.Advance(ClaudeDictation.RepeatInterval);
         Assert.Equal((DictationState.Recording, 2), (_dictation.State, Count(Voice.HoldKey)));
         _dictation.OnScreen(Screen("", listening: true, level: 2));
         _dictation.OnScreen(Screen("Bonjour", listening: true, level: 3));
@@ -40,7 +40,7 @@ public sealed class ChatDictationTests
 
         _dictation.Stop();
         Assert.Equal([DictationCue.Started, DictationCue.Stopped], _cues);
-        _clock.Advance(ChatDictation.RepeatInterval);
+        _clock.Advance(ClaudeDictation.RepeatInterval);
         Assert.Equal((DictationState.Waiting, 2, -1), (_dictation.State, Count(Voice.HoldKey), _dictation.Level));
         _dictation.OnScreen(Screen("Bonjour tout", listening: true, level: 1));
         Assert.Equal(0, Count(Voice.ClearLine));
@@ -68,7 +68,7 @@ public sealed class ChatDictationTests
         _clock.Advance(ChatDictation.FinalTimeout);
         Assert.Equal(("Avant après", DictationState.Waiting), (_draft, _dictation.State));
         Assert.NotNull(_dictation.Message);
-        _clock.Advance(ChatDictation.ClearTimeout);
+        _clock.Advance(ClaudeDictation.ClearTimeout);
         Assert.Equal(DictationState.Idle, _dictation.State);
         // Fin d'écoute signalée aussi quand elle s'arrête seule, sans parole.
         Assert.Equal([DictationCue.Started, DictationCue.Stopped, DictationCue.Started, DictationCue.Stopped], _cues);
@@ -79,7 +79,7 @@ public sealed class ChatDictationTests
     {
         _dictation.Start(0);
         _dictation.Stop();
-        _clock.Advance(ChatDictation.StartGrace);
+        _clock.Advance(ClaudeDictation.StartGrace);
         Assert.Equal((DictationState.Idle, "Avant après"), (_dictation.State, _draft));
         Assert.NotNull(_dictation.Message);
         Assert.Equal([DictationCue.Failed], _cues);

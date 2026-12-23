@@ -18,7 +18,7 @@ public sealed class WakeWordTests : IWakeWordHost
 
     public WakeWordTests()
     {
-        _dictation = new ChatDictation(_console, _clock, () => _draft, text => _draft = text);
+        _dictation = new ClaudeDictation(_console, _clock, () => _draft, text => _draft = text);
         _dictation.Refresh(true);
         Dictation = _dictation;
         _controller = new WakeWordController(this, _clock, () => "HAICtor", () => 50, () => _voiceSend, french: true);
@@ -196,7 +196,7 @@ public sealed class WakeWordTests : IWakeWordHost
     public void Keyword_relaunches_a_stopped_session_then_dictates_once_it_is_ready()
     {
         _dictation.Refresh(false);
-        var launched = new ChatDictation(_console, _clock, () => _draft, text => _draft = text);
+        var launched = new ClaudeDictation(_console, _clock, () => _draft, text => _draft = text);
         _relaunched = launched;
         _controller.OnResult("hector", 0.9);
         Assert.Equal(["relaunch", "front"], _actions);
@@ -213,7 +213,7 @@ public sealed class WakeWordTests : IWakeWordHost
         _controller.Dispose();
         _actions.Clear();
         launched.Refresh(false);
-        _relaunched = new ChatDictation(_console, _clock, () => _draft, text => _draft = text);
+        _relaunched = new ClaudeDictation(_console, _clock, () => _draft, text => _draft = text);
         Dictation = launched;
         _controller.OnResult("hector", 0.9);
         _clock.Advance(WakeWordController.LaunchLimit);
