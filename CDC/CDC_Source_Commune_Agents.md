@@ -30,7 +30,7 @@ Faire de HAICtor la source des consignes, des skills et des plugins de l'utilisa
 
 - Contenu : `HAICtor.md`, règles par domaine, skills, plugins.
 - Skills au format `SKILL.md`.
-- Emplacement local proposé : `%USERPROFILE%\.haictor\`, à côté des dossiers des agents et lisible par eux.
+- Emplacement local : `%USERPROFILE%\.haictor\`, à côté des dossiers des agents et lisible par eux.
 - `HAICtor.md` ne contient que ce qui vaut pour tout agent. Ce qui nomme un outil ou un modèle propre à un agent reste dans une partie réservée à cet agent.
 
 ## Distribution aux agents
@@ -110,15 +110,15 @@ Principe : un mot témoin, inventé pour l'essai, écrit à un seul endroit. Un 
 - La source commune est rangée dans le dépôt privé de synchronisation de l'utilisateur (Jean, 2026-12-23).
 - À l'activation, un agent propose le découpage du `CLAUDE.md` existant entre partie commune et partie propre à Claude, l'utilisateur valide. Rien n'est remplacé sans son accord (Jean, 2026-12-23).
 - Synchronisation au prochain lancement de HAICtor, plus une commande `sync`, sans tâche planifiée (Jean, 2026-12-23).
+- Source locale dans `%USERPROFILE%\.haictor\` (Jean, 2026-12-23).
+- Le dépôt local `claude-plugins` sera supprimé une fois ses plugins repris par la source commune et vérifiés, donc après la première version (Jean, 2026-12-23).
 
 ### Questions ouvertes
 
-Priorité haute :
-
-1. Emplacement local de la source : `%USERPROFILE%\.haictor\` ?
+Questions ouvertes pour la première version : aucune.
 
 Après la première version :
 
-2. Un skill modifié par un agent : comment il revient dans la source.
-3. Plugins activés selon le projet.
-4. Mémoire des agents.
+1. Un skill modifié par un agent : comment il revient dans la source.
+2. Plugins activés selon le projet.
+3. Mémoire des agents.
