@@ -62,6 +62,7 @@ public sealed class Supervisor : ObservableObject, IWakeWordSupervisor, IDisposa
     private ISupervisorVoice? _voice;
     private ITimer? _idle;
     private ITimer? _ending;
+    private ITimer? _limitEnd;
     private ConversationState _state;
     private CodexPlanUsage? _plan;
     private DateTimeOffset? _reportedLimit;
@@ -69,6 +70,7 @@ public sealed class Supervisor : ObservableObject, IWakeWordSupervisor, IDisposa
     private bool _handedOver;
     private bool _isSoundOff;
     private string? _message;
+    private bool _isLimitShown;
 
     /// <param name="post">Retour sur le fil de l'interface.</param>
     public Supervisor(ISupervisorHost host, SupervisorMemory memory, Func<SupervisorSettings> settings, TimeProvider clock, Action<Action> post)
@@ -177,6 +179,11 @@ public sealed class Supervisor : ObservableObject, IWakeWordSupervisor, IDisposa
     /// <summary>Réglages, installation ou heure de retour changés : disponibilité relue.</summary>
     public void RefreshAvailability()
     {
+        if (_isLimitShown && LimitedUntil is null)
+        {
+            _isLimitShown = false;
+            Message = null;
+        }
         OnPropertyChanged(nameof(IsEnabled));
         OnPropertyChanged(nameof(IsAvailable));
         OnPropertyChanged(nameof(CanToggle));
@@ -187,10 +194,7 @@ public sealed class Supervisor : ObservableObject, IWakeWordSupervisor, IDisposa
     /// <summary>Forfait ChatGPT relu, null quand le compte est déconnecté.</summary>
     public void OnPlan(CodexPlanUsage? plan)
     {
-        var wasLimited = LimitedUntil is not null;
         _plan = plan;
-        if (wasLimited && LimitedUntil is null)
-            Message = null;
         if (plan is null && IsActive)
             StopAsync().Forget();
         CheckLimit();
@@ -208,6 +212,11 @@ public sealed class Supervisor : ObservableObject, IWakeWordSupervisor, IDisposa
             : Localizer.Instance.Format("The ChatGPT subscription has reached its limit, back on {0} at {1}.",
                 until.ToLocalTime().ToString("dd/MM"), until.ToLocalTime().ToString("HH:mm"));
         Message = text;
+        _isLimitShown = true;
+        // Heure de retour passée : bouton et message remis sans attendre un relevé des jauges.
+        _limitEnd?.Dispose();
+        _limitEnd = until == DateTimeOffset.MaxValue ? null
+            : _clock.CreateUiTimer(RefreshAvailability, until - _clock.GetUtcNow() + TimeSpan.FromSeconds(1), Timeout.InfiniteTimeSpan);
         // L'heure de retour bouge de quelques secondes d'une lecture à l'autre.
         if (_memory.AnnouncedLimit is { } announced && (announced - until).Duration() < UnknownLimit)
             return;
@@ -449,6 +458,7 @@ public sealed class Supervisor : ObservableObject, IWakeWordSupervisor, IDisposa
     public void Dispose()
     {
         DisposeTimers();
+        _limitEnd?.Dispose();
         _voice?.Dispose();
         _voice = null;
     }

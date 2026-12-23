@@ -26,6 +26,18 @@
 - Le protocole `app-server` et la voix de Codex sont expérimentaux : à revérifier à chaque nouvelle version de Codex.
 - Bascule terminal vers chat corrigée le 2026-12-23 (reprise refusée "already has an active writer" sur la session du 23/12 21:33) : le retour au chat attend la mort des processus du terminal (10 s max), qui gardent le verrou d'écriture du fil chez Codex, et un échec de reprise laisse l'historique affiché au lieu de le remplacer par la notice. À valider par Jean à l'usage : aller-retour terminal sur une session Codex qui travaille, puis sur une session au repos.
 
+## Superviseur vocal (CDC\CDC_Superviseur_Vocal.md)
+
+Écrit et testé contre un faux serveur Codex, jamais essayé avec l'abonnement ChatGPT ni au micro. À valider :
+
+- Fil isolé (`isolatedDynamicTools`, sans environnement) accepté par Codex, et outils de HAICtor appelés pendant la conversation.
+- Modèles de voix acceptés avec l'abonnement (`SupervisorVoiceModel` de settings.json), et plus petit modèle de demandes qui cible la bonne session.
+- Consommation des jauges 5 h et semaine sur une longue conversation.
+- Limite atteinte pendant une conversation : annonce, fermeture, mot clé revenu à la dictée.
+- "Passe-moi" vers une session Codex puis "Reviens au superviseur", et passage du micro entre les deux.
+- Autorisation au niveau "Tout piloter" : relecture, confirmation orale, puis réponse.
+- Annonces : pas de parole par-dessus Jean, silence, bilan au retour.
+
 ## Liste unique des modèles et changement d'agent (CDC\CDC_Choix_Modele_Agent.md, 2.3.2)
 - Validé par Jean à l'usage le 2026-12-10 : liste Claude puis Mistral dès le démarrage, nouvelle session lancée sur un modèle Mistral, passage Claude vers Mistral puis retour vers Claude sur une même session (pastille verte, message saisi pendant le résumé, fil d'avant affiché au-dessus), terminal Vibe, nom automatique d'une session Mistral.
 - Validé par Jean à l'usage le 2026-12-10 : plus petit modèle Mistral pour le résumé choisi par son nom (flash, small, mini, sinon le premier de la liste).

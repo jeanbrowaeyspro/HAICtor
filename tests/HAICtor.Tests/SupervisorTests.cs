@@ -302,7 +302,9 @@ public sealed class SupervisorTests
         Assert.True(voice.IsDisposed);
         supervisor.OnPlan(Plan(100));
         Assert.Single(spoken);
+        Assert.NotNull(supervisor.Message);
         _clock.Advance(TimeSpan.FromHours(3));
+        Assert.Null(supervisor.Message);
         Assert.True(supervisor.IsAvailable);
         supervisor.OnPlan(null);
         Assert.False(supervisor.IsAvailable);

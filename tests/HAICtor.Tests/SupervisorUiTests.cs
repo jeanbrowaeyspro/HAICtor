@@ -9,7 +9,8 @@ using HAICtor.Core.Storage;
 using HAICtor.Core.Supervision;
 using HAICtor.Dialogs;
 using HAICtor.Panels;
-using HAICtor.Themes;
+using HAICtor.Settings;
+using HAICtor.Theming;
 
 namespace HAICtor.Tests;
 
@@ -70,7 +71,7 @@ public sealed class SupervisorUiTests
                 memory.Add(new SupervisorEntry(now, SupervisorEntryKind.Event, "Chariot a fini."));
                 var supervisor = new Supervisor(new SupervisorTests.FakeHost(), memory,
                     () => new SupervisorSettings(enabled, SupervisorActionLevel.Transmit, SupervisorInterruptLevel.Important, "", "", TimeSpan.Zero),
-                    new ChatViewModelTests.TestClock(now), action => action());
+                    new ChatViewModelTests.TestClock(now), action => action()) { CreateVoice = () => new SupervisorTests.FakeVoice() };
                 var view = new SupervisorPanel { DataContext = supervisor };
                 UiThread.Render(view, 760, 400);
                 Assert.Equal(Visibility.Collapsed, ((Border)view.FindName("Frame")).Visibility);

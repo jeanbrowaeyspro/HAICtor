@@ -1,6 +1,7 @@
 using HAICtor.Core.Activity;
 using HAICtor.Core.Chat;
 using HAICtor.Core.Speech;
+using HAICtor.Core.Supervision;
 using static HAICtor.Core.ClaudeCode.ClaudeCodeFormat;
 
 namespace HAICtor.Tests;
@@ -31,6 +32,17 @@ public sealed class WakeWordTests : IWakeWordHost
     public ChatDictation? Dictation { get; set; }
 
     public ChatConversation? Conversation { get; set; }
+
+    public IWakeWordSupervisor? Supervisor { get; set; }
+
+    private sealed class FakeSupervisor : IWakeWordSupervisor
+    {
+        public bool IsActive { get; private set; }
+
+        public bool IsAvailable { get; set; } = true;
+
+        public void Toggle() => IsActive = !IsActive;
+    }
 
     void IWakeWordHost.BringToFront() => _actions.Add("front");
 
@@ -277,5 +289,42 @@ public sealed class WakeWordTests : IWakeWordHost
         _controller.OnResult("hector", 1);
         Assert.False(voice.IsActive);
         Assert.False(_dictation.IsActive);
+    }
+
+    [Fact]
+    public void Keyword_opens_then_ends_the_supervisor_instead_of_the_dictation()
+    {
+        var supervisor = new FakeSupervisor();
+        Supervisor = supervisor;
+        _controller.OnResult("hector", 1);
+        Assert.True(supervisor.IsActive);
+        Assert.False(_dictation.IsActive);
+        // Micro tenu par le superviseur lui-même : le mot clé le referme quand même.
+        MicrophoneBusy = true;
+        _controller.OnResult("hector", 1);
+        Assert.False(supervisor.IsActive);
+        Assert.Empty(_actions);
+    }
+
+    [Fact]
+    public void Keyword_starts_the_dictation_when_the_supervisor_is_unavailable()
+    {
+        var supervisor = new FakeSupervisor { IsAvailable = false };
+        Supervisor = supervisor;
+        _controller.OnResult("hector", 1);
+        Assert.False(supervisor.IsActive);
+        Assert.Contains("start", _actions);
+    }
+
+    [Fact]
+    public void Send_command_does_not_open_the_supervisor()
+    {
+        _voiceSend = true;
+        _draft = "Continue";
+        var supervisor = new FakeSupervisor();
+        Supervisor = supervisor;
+        _controller.OnResult("hector envoie", 1);
+        Assert.False(supervisor.IsActive);
+        Assert.Contains("send", _actions);
     }
 }

@@ -1,6 +1,6 @@
 # Cahier des charges du superviseur vocal de HAICtor
 
-Document de travail du 2026-12-23. Les choix validés par Jean sont dans "Décisions prises", le reste est une proposition.
+Document de travail du 2026-12-23. Les choix validés par Jean sont dans "Décisions prises", le reste est une proposition. Le code est écrit et testé contre un faux serveur Codex, les essais avec l'abonnement restent à faire ("Questions ouvertes").
 
 ## Usage attendu
 
@@ -109,10 +109,20 @@ Lu dans le protocole de Codex 0.180.0 (schéma généré par `codex app-server g
 - Modèle de la voix : `thread/realtime/start` accepte `model` pour la session vocale seule. Valeurs acceptées avec l'abonnement inconnues.
 - Modèle qui traite les demandes : `model` à l'ouverture du fil, `model` et `effort` à chaque tour. Les deux modèles se règlent donc séparément.
 - Contexte de départ : `initialItems` (`v3`) reçoit au plus 128 éléments et 8 192 jetons estimés en tout. Les cartes y sont résumées, le détail d'une session se lit à la demande.
-- Outils du superviseur : `dynamicTools` à l'ouverture du fil, exécutés par HAICtor. Liste fermée (lire les cartes, lire une session, envoyer une consigne, ouvrir une session, gérer un suivi), où le niveau d'action est contrôlé.
+- Outils du superviseur : `dynamicTools` à l'ouverture du fil, exécutés par HAICtor. Liste fermée de 15 outils (`SupervisorTools`), où le niveau d'action est contrôlé. Le fil est isolé (`isolatedDynamicTools`, lecture seule, sans environnement) : une commande lancée malgré tout est interrompue.
 - Alerte pendant une conversation : `thread/realtime/appendSpeech` et `appendText` ajoutent un texte à la session vocale ouverte. Hors conversation, Piper lit l'alerte.
 
-## Modifications prévues
+## Réalisation
+
+- `HAICtor.Core/Supervision` : `Supervisor` (cycle de la conversation), `SupervisorTools`, `SupervisorWatcher`, `SupervisorMemory` (`supervisor.json`, propre au poste), `SupervisorPrompt`.
+- `CodexSupervisorVoice` : un `codex app-server` à part, fil éphémère, compte autre que ChatGPT refusé.
+- `SupervisorHost` : sessions lues et commandées par les mêmes chemins que l'interface.
+- Panneau dans le tableau de bord, indicateur dans la barre de menus, rubrique "Superviseur vocal" des Paramètres.
+- Annonces : le niveau d'interruption remplace le réglage de l'annonce vocale tant que le superviseur est activé.
+- Un plan s'approuve à l'écran seulement. Une réponse orale à un plan demande sa modification.
+- Conflits et erreurs répétées : lus dans les appels d'outils des sessions lancées, donc suivi partiel pour une session arrêtée ou une écriture faite par une commande.
+
+## Modifications prévues à l'origine
 
 - `CodexVoice`, `CodexAgent` : modèle de la voix, éléments de départ, outils fournis par HAICtor (aucun aujourd'hui).
 - `WakeWordController`, `MainWindow.WakeWord` : cible du mot clé selon le superviseur, l'abonnement et sa limite.
