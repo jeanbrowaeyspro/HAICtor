@@ -124,7 +124,8 @@ Modes (écriture dans le dossier puis hors du dossier) :
 - Liaison : celle des essais de dictée (`thread/realtime`, WebRTC, `v3`), ouverte cette fois sur le fil de la session, sans interrompre les tours lancés, avec le son du modèle joué.
 - Ce qui est dit et répondu (`thread/realtime/transcript/delta`, rôles `user` et `assistant`) apparaît dans le fil.
 - Autorisations : celles du mode de la session.
-- Non essayé : son joué, coupure de parole, conversation longue, autorisation demandée pendant la conversation, consommation du forfait.
+- Essai du 2026-12-23, vrai micro et haut-parleurs du PC, WebView2 sans fenêtre, environ 30 s : son joué, français bien compris, réponses vocales en 2 à 6 s, pas d'écho repris comme parole, aucun tour Codex lancé pour du simple bavardage, jauges inchangées.
+- Non essayé : demande de travail dans la session, coupure de parole, conversation longue, autorisation demandée pendant la conversation.
 
 ## Fonctions sans équivalent
 
