@@ -211,7 +211,6 @@ public sealed class StatisticsTests : IDisposable
         }
         UiThread.Run(() =>
         {
-            var language = Localizer.Instance.Choice;
             using var theme = new ThemeManager(UiThread.Application);
             using var http = new HttpClient();
             using var statistics = new StatisticsService(paths, new UsageTracker(), () => [], http);
@@ -248,7 +247,7 @@ public sealed class StatisticsTests : IDisposable
             {
                 window.Close();
                 theme.Apply(ThemeChoice.Light);
-                Localizer.Instance.SetLanguage(language);
+                Localizer.Instance.SetLanguage(LanguageChoice.English);
             }
         });
     }
