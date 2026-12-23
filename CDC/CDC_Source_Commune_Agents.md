@@ -91,6 +91,7 @@ Principe : un mot témoin, inventé pour l'essai, écrit à un seul endroit. Un 
 - Première version : consignes et règles seules. Skills et plugins restent comme aujourd'hui (Jean, 2026-12-23).
 - La source commune est gérée par HAICtor et s'adresse à tout utilisateur, l'application étant publique (Jean, 2026-12-23).
 - Renvoi vers `HAICtor.md`, pas de fichier généré avec le contenu : une même chose ne s'écrit pas deux fois (Jean, 2026-12-23).
+- La source des consignes et des skills n'est jamais dans le dépôt de développement de HAICtor (Jean, 2026-12-23).
 
 ### Questions ouvertes
 
