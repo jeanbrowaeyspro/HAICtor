@@ -48,7 +48,10 @@ Faire de HAICtor la source des consignes, des skills et des plugins de l'utilisa
 
 ## Reprise de l'existant
 
-(à rédiger)
+1. L'utilisateur active la fonction.
+2. Un agent propose le découpage : `HAICtor.md`, règles par domaine, partie propre à chaque agent.
+3. L'utilisateur relit et valide. Sans validation, rien ne change.
+4. Les fichiers d'origine sont sauvegardés, puis remplacés par les renvois.
 
 ## Interface
 
@@ -93,19 +96,16 @@ Principe : un mot témoin, inventé pour l'essai, écrit à un seul endroit. Un 
 - Renvoi vers `HAICtor.md`, pas de fichier généré avec le contenu : une même chose ne s'écrit pas deux fois (Jean, 2026-12-23).
 - La source des consignes et des skills n'est jamais dans le dépôt de développement de HAICtor (Jean, 2026-12-23).
 - La source commune est rangée dans le dépôt privé de synchronisation de l'utilisateur (Jean, 2026-12-23).
+- À l'activation, un agent propose le découpage du `CLAUDE.md` existant entre partie commune et partie propre à Claude, l'utilisateur valide. Rien n'est remplacé sans son accord (Jean, 2026-12-23).
 
 ### Questions ouvertes
 
-Priorité haute :
-
-1. À l'activation, qui sépare le `CLAUDE.md` existant entre partie commune et partie propre à Claude : l'utilisateur à la main, ou un agent qui propose et l'utilisateur qui valide ?
-
 Priorité moyenne :
 
-2. Synchronisation quand HAICtor est fermé.
+1. Synchronisation quand HAICtor est fermé.
 
 Après la première version :
 
-3. Un skill modifié par un agent : comment il revient dans la source.
-4. Plugins activés selon le projet.
-5. Mémoire des agents.
+2. Un skill modifié par un agent : comment il revient dans la source.
+3. Plugins activés selon le projet.
+4. Mémoire des agents.
