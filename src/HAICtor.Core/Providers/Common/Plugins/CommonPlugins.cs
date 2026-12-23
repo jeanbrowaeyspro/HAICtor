@@ -29,6 +29,10 @@ public sealed class CommonPlugins(CommonSource source, PluginDistribution distri
     /// <summary>Choix actuels, relus après une synchronisation (<see cref="SyncAsync"/>).</summary>
     public PluginChoices Choices => _choices ??= PluginChoices.Load(source.ChoicesFile);
 
+    /// <summary>Le fichier des choix a été changé hors de HAICtor (synchronisation, modification à la main).</summary>
+    public bool HasReceivedChoices() => _choices is not null && File.Exists(source.ChoicesFile)
+        && !File.ReadAllBytes(source.ChoicesFile).AsSpan().SequenceEqual(JsonFile.SyncBytes(_choices));
+
     /// <summary>Bilan de la dernière mise à jour d'un dépôt, null s'il n'y en a pas eu depuis le démarrage.</summary>
     public CheckoutReport? ReportOf(PluginSource entry) => _reports.GetValueOrDefault(entry.Name);
 
@@ -43,6 +47,11 @@ public sealed class CommonPlugins(CommonSource source, PluginDistribution distri
 
     private static bool IsInstalled(PluginSource entry, string plugin) =>
         entry.All || entry.Installed.Contains(plugin, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Plugins de ce poste : les agents de <paramref name="manager"/>, git et GitHub CLI donnés.</summary>
+    public static CommonPlugins Create(AppPaths paths, CommonSourceManager manager, IGitHubCli github, GitCommand git, string claudeDirectory) =>
+        new(manager.Source, new PluginDistribution(manager.Source, manager.Agents, Path.Combine(paths.CommonSourceDirectory, "plugins.json")),
+            github, git, claudeDirectory);
 
     /// <summary>
     /// Plugins installés et lisibles. Un dossier sans plugin.json (plugin décrit seulement par sa marketplace) reste géré

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using HAICtor.Core.Diff;
 using HAICtor.Core.Localization;
+using HAICtor.Core.Providers.Common.Plugins;
 using HAICtor.Core.ViewModels;
 
 namespace HAICtor.Core.Providers.Common;
@@ -34,14 +35,20 @@ public sealed class CommonSourceViewModel : ObservableObject, IDisposable
 
     /// <param name="openSession">Ouvre une session dans un dossier avec un premier message.</param>
     /// <param name="changed">Appelé après une activation, une désactivation ou une remise en place : la synchronisation suit.</param>
-    public CommonSourceViewModel(CommonSourceManager manager, IDialogs dialogs, Action<string, string> openSession, Action changed)
+    /// <param name="plugins">Plugins et mémoire de la source, null pour ne pas les proposer.</param>
+    public CommonSourceViewModel(CommonSourceManager manager, IDialogs dialogs, Action<string, string> openSession, Action changed,
+        CommonPluginsViewModel? plugins = null)
     {
         _manager = manager;
         _dialogs = dialogs;
         _openSession = openSession;
         _changed = changed;
+        Plugins = plugins;
         Reload();
     }
+
+    /// <summary>Plugins et mémoire partagés, proposés une fois la source active.</summary>
+    public CommonPluginsViewModel? Plugins { get; }
 
     public bool IsEnabled => _manager.IsEnabled;
 
@@ -164,9 +171,13 @@ public sealed class CommonSourceViewModel : ObservableObject, IDisposable
             Finish(() => _manager.Repair(row.Agent), "Link in place.");
     }
 
-    public void Disable()
+    public async Task DisableAsync()
     {
-        if (Confirm("Deactivate the common source? The original files of each agent are restored as they were. HAICtor.md and the rules stay on this computer, but changes made to them since the activation are not carried over to the agents."))
+        if (!Confirm("Deactivate the common source? The original files of each agent are restored as they were. HAICtor.md and the rules stay on this computer, but changes made to them since the activation are not carried over to the agents."))
+            return;
+        if (Plugins is not null && !await Plugins.WithdrawAsync())
+            StatusText = Plugins.StatusText;
+        else
             Finish(_manager.Disable, "Common source deactivated, original files restored.");
     }
 
@@ -203,5 +214,9 @@ public sealed class CommonSourceViewModel : ObservableObject, IDisposable
         }
     }
 
-    public void Dispose() => _watcher?.Dispose();
+    public void Dispose()
+    {
+        _watcher?.Dispose();
+        Plugins?.Dispose();
+    }
 }

@@ -1,0 +1,64 @@
+<UserControl x:Class="HAICtor.Sync.CommonPluginsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:HAICtor.Localization">
+    <StackPanel IsEnabled="{Binding IsIdle}">
+        <TextBlock Style="{StaticResource SectionTitle}" Margin="0,16,0,6" Text="{l:Tr 'Plugins of the agents'}" />
+        <TextBlock Style="{StaticResource MutedWrapText}"
+                   Text="{l:Tr 'The skills, commands and servers of your plugins are read in one place by all the agents. A correction made by an agent is published for you.'}" />
+        <Button x:Name="ShareButton" MinWidth="110" Margin="0,8,0,0" HorizontalAlignment="Left" Content="{l:Tr 'Share the plugins...'}"
+                Click="OnEnableClick" Visibility="{Binding CanEnable, Converter={StaticResource Visible}}" />
+
+        <StackPanel x:Name="SharedPanel" Visibility="{Binding IsEnabled, Converter={StaticResource Visible}}">
+            <ItemsControl ItemsSource="{Binding Sources}" Focusable="False" Margin="0,8,0,0">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Mode=OneWay}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <WrapPanel Margin="0,8,0,0">
+                <TextBlock Text="{l:Tr 'Active plugins:'}" VerticalAlignment="Center" Margin="0,0,8,4" />
+                <ComboBox ItemsSource="{Binding Scopes}" SelectedItem="{Binding Scope}" MinWidth="220" Margin="0,0,8,4" />
+                <Button Content="{l:Tr 'Use the default list'}" Margin="0,0,0,4" Click="OnUseDefaultListClick"
+                        Visibility="{Binding HasOwnList, Converter={StaticResource Visible}}" />
+            </WrapPanel>
+            <ScrollViewer x:Name="PluginList" MaxHeight="220" VerticalScrollBarVisibility="Auto" Margin="0,4,0,0">
+                <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Margin="0,0,12,0">
+                                <Button DockPanel.Dock="Right" Content="{l:Tr 'Uninstall'}" Margin="8,0,0,4" Click="OnRemoveClick"
+                                        Visibility="{Binding CanRemove, Converter={StaticResource Visible}}" />
+                                <CheckBox IsChecked="{Binding IsActive}" ToolTip="{Binding Description}">
+                                    <TextBlock TextTrimming="CharacterEllipsis">
+                                        <Run Text="{Binding Name, Mode=OneWay}" /><Run Text="{Binding Source, Mode=OneWay, StringFormat=' ({0})'}" />
+                                    </TextBlock>
+                                </CheckBox>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+            <WrapPanel Margin="0,8,0,0" Visibility="{Binding HasAvailable, Converter={StaticResource Visible}}">
+                <ComboBox ItemsSource="{Binding Available}" SelectedItem="{Binding SelectedAvailable}" MinWidth="280" Margin="0,0,8,4" />
+                <Button MinWidth="110" Margin="0,0,0,4" Content="{l:Tr 'Install'}" Click="OnInstallClick" />
+            </WrapPanel>
+            <WrapPanel Margin="0,8,0,0">
+                <Button MinWidth="110" Margin="0,0,8,4" Content="{l:Tr 'Update and publish'}" Click="OnSyncClick" />
+                <Button MinWidth="110" Margin="0,0,8,4" Content="{l:Tr 'Add a repository...'}" Click="OnAddSourceClick" />
+                <Button MinWidth="110" Margin="0,0,0,4" Content="{l:Tr 'Give the plugins back...'}" Click="OnDisableClick" />
+            </WrapPanel>
+        </StackPanel>
+
+        <TextBlock Style="{StaticResource SectionTitle}" Margin="0,16,0,6" Text="{l:Tr 'Memory of the agents'}" />
+        <TextBlock Style="{StaticResource MutedWrapText}"
+                   Text="{l:Tr 'What an agent remembers from one session to the next is written in one place, for all the agents and all your computers.'}" />
+        <Button x:Name="ShareMemoryButton" MinWidth="110" Margin="0,8,0,0" HorizontalAlignment="Left" Content="{l:Tr 'Share the memory...'}"
+                Click="OnShareMemoryClick" Visibility="{Binding CanShareMemory, Converter={StaticResource Visible}}" />
+        <Button x:Name="UnshareMemoryButton" MinWidth="110" Margin="0,8,0,0" HorizontalAlignment="Left" Content="{l:Tr 'Stop sharing the memory...'}"
+                Click="OnUnshareMemoryClick" Visibility="{Binding HasMemory, Converter={StaticResource Visible}}" />
+        <ProgressBar IsIndeterminate="{Binding IsBusy}" Margin="0,8,0,0" Visibility="{Binding IsBusy, Converter={StaticResource Visible}}" />
+        <TextBlock x:Name="StatusLine" Margin="0,8,0,8" Text="{Binding StatusText}" TextWrapping="Wrap" />
+    </StackPanel>
+</UserControl>

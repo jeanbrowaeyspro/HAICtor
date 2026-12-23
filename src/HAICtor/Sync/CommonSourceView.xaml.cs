@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using HAICtor.Core.Diagnostics;
 using HAICtor.Core.Providers.Common;
 
 namespace HAICtor.Sync;
@@ -14,6 +15,8 @@ public partial class CommonSourceView : UserControl
         _model = model;
         InitializeComponent();
         DataContext = model;
+        if (model.Plugins is { } plugins)
+            PluginsHost.Content = new CommonPluginsView(plugins);
         // Fichiers changés à la main ou proposition rendue depuis la dernière ouverture des Paramètres.
         model.Reload();
     }
@@ -38,5 +41,5 @@ public partial class CommonSourceView : UserControl
             _model.Repair(row);
     }
 
-    private void OnDisableClick(object sender, RoutedEventArgs e) => _model.Disable();
+    private void OnDisableClick(object sender, RoutedEventArgs e) => _model.DisableAsync().Forget();
 }

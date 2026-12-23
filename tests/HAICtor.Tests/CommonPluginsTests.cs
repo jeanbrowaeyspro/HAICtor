@@ -1,11 +1,16 @@
 using System.Text.Json;
+using System.Windows;
 using HAICtor.Core.Chat.Input;
 using HAICtor.Core.Chat.QuickActions;
+using HAICtor.Core.Localization;
 using HAICtor.Core.Memory;
 using HAICtor.Core.Prerequisites;
 using HAICtor.Core.Providers.Common;
 using HAICtor.Core.Providers.Common.Plugins;
+using HAICtor.Core.Settings;
 using HAICtor.Core.Sync;
+using HAICtor.Sync;
+using HAICtor.Theming;
 
 namespace HAICtor.Tests;
 
@@ -359,5 +364,111 @@ public sealed class CommonPluginsTests : IDisposable
         await computer.Plugins.SetMemoryAsync(false);
         Assert.Contains("D:/ailleurs", computer.Read(".claude/settings.json"));
         Assert.DoesNotContain("fait.md", await ContextAsync(computer, "vibe", ""));
+    }
+
+    [Fact]
+    public Task Settings_share_the_plugins_choose_them_by_project_and_give_them_back() => UiThread.Run(ShareFromSettingsAsync);
+
+    /// <summary>Exécuté sur le fil de l'interface : la vue suit les listes du modèle.</summary>
+    private async Task ShareFromSettingsAsync()
+    {
+        if (Git is null)
+            return;
+        await CreateRepositoryAsync("octo/outils");
+        await CreateRepositoryAsync("tiers/catalogue", "gamma", "delta");
+        var computer = CreateComputer();
+        InstallInClaude(computer);
+        Directory.CreateDirectory(computer.PathOf("projet"));
+        computer.Write(".claude/projects/C--a-Projet/s.jsonl", "{\"cwd\":\"C:\\\\a\\\\Projet\"}\n");
+        computer.Write(".claude/projects/C--a-Projet/memory/MEMORY.md", "- Fait\n");
+        var dialogs = new ScriptedDialogs();
+        foreach (var answer in new object?[] { true, "https://github.com/tiers/catalogue.git", true })
+            dialogs.Answers.Enqueue(answer);
+        var changes = 0;
+        using var model = new CommonPluginsViewModel(computer.Plugins, new CommonMemory(computer.Source, computer.PathOf(".claude/projects")),
+            computer.Source, dialogs, () => [("Projet", computer.PathOf("projet")), ("Sans dossier", "")], () => changes++);
+        Show("1_inactifs", view =>
+        {
+            Assert.Equal(Visibility.Visible, view.ShareButton.Visibility);
+            Assert.Equal(Visibility.Collapsed, view.SharedPanel.Visibility);
+        });
+
+        await model.EnableAsync();
+        await model.AddSourceAsync();
+        Assert.Equal(["delta", "gamma"], model.Available.Select(plugin => plugin.Name));
+        model.SelectedAvailable = model.Available[1];
+        await model.InstallAsync();
+        Assert.Equal([("alpha", true, false), ("beta", false, false), ("gamma", true, true)],
+            model.Rows.Select(row => (row.Name, row.IsActive, row.CanRemove)));
+
+        Assert.Equal(["Default list", "Projet"], model.Scopes.Select(scope => scope.Name));
+        model.Scope = model.Scopes[1];
+        Assert.False(model.HasOwnList);
+        model.Rows[1].IsActive = true;
+        await WaitAsync(() => model.HasOwnList);
+        Assert.True(computer.Enabled("projet/.claude/settings.local.json")["beta@skills-dir"]);
+        Show("2_projet", view => Assert.Equal(Visibility.Visible, view.SharedPanel.Visibility));
+        await model.UseDefaultListAsync();
+        Assert.False(model.HasOwnList);
+
+        await model.ShareMemoryAsync();
+        Assert.Contains("Projet (1)", dialogs.Questions[^1]);
+        Assert.True(model.HasMemory);
+        Show("3_memoire", view => Assert.Equal(Visibility.Visible, view.UnshareMemoryButton.Visibility));
+
+        Assert.True(await model.WithdrawAsync());
+        Assert.False(model.IsEnabled);
+        Assert.False(model.HasMemory);
+        Assert.False(Path.Exists(computer.PathOf(".codex/skills/alpha")));
+        Assert.True(computer.Enabled()["alpha@outils"]);
+        Assert.True(changes >= 6);
+
+        void Show(string name, Action<CommonPluginsView> check) => UiThread.Run(() =>
+        {
+            Localizer.Instance.SetLanguage(LanguageChoice.French);
+            using var theme = new ThemeManager(UiThread.Application);
+            theme.Apply(ThemeChoice.Dark);
+            try
+            {
+                var view = new CommonPluginsView(model);
+                var host = new System.Windows.Controls.Border { Child = view };
+                host.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "ApplicationBackgroundBrush");
+                host.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "TextFillColorPrimaryBrush");
+                UiThread.Render(host, 520, 560, Path.Combine(Environment.GetEnvironmentVariable("HAICTOR_CAPTURES") ?? _temp.Path, $"plugins_communs_{name}.png"));
+                check(view);
+            }
+            finally
+            {
+                theme.Apply(ThemeChoice.Light);
+                Localizer.Instance.SetLanguage(LanguageChoice.English);
+                model.Reload();
+            }
+        });
+    }
+
+    [Fact]
+    public async Task Choices_received_from_another_computer_are_seen_once()
+    {
+        if (Git is null)
+            return;
+        await CreateRepositoryAsync("octo/outils");
+        var computer = CreateComputer();
+        InstallInClaude(computer);
+        await computer.Plugins.EnableAsync();
+        Assert.False(computer.Plugins.HasReceivedChoices());
+
+        computer.Write(".haictor/plugins.json", computer.Read(".haictor/plugins.json").Replace("beta", "alpha"));
+        Assert.True(computer.Plugins.HasReceivedChoices());
+        Assert.Empty(await computer.Plugins.SyncAsync());
+
+        Assert.False(computer.Plugins.HasReceivedChoices());
+        Assert.Equal((false, true), (computer.Enabled()["alpha@skills-dir"], computer.Enabled()["beta@skills-dir"]));
+    }
+
+    private static async Task WaitAsync(Func<bool> condition)
+    {
+        for (var i = 0; i < 200 && !condition(); i++)
+            await Task.Delay(50);
+        Assert.True(condition());
     }
 }

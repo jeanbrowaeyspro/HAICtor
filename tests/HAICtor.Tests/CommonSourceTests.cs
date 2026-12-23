@@ -408,7 +408,7 @@ public sealed class CommonSourceTests : IDisposable
                 Assert.True(model.Agents.Single(row => row.Agent.Id == "vibe").CanRepair);
                 Render("3_active");
 
-                model.Disable();
+                model.DisableAsync().GetAwaiter().GetResult();
                 Assert.False(model.IsEnabled);
                 Assert.Equal(before, computer.Agents());
 

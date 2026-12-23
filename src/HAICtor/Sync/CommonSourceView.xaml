@@ -32,6 +32,7 @@
             </ItemsControl>
             <TextBlock Style="{StaticResource MutedWrapText}"
                        Text="{l:Tr 'Codex runs the link only once you have approved it: type /hooks in Codex.'}" />
+            <ContentControl x:Name="PluginsHost" Focusable="False" />
             <Button MinWidth="110" Margin="0,8,0,0" HorizontalAlignment="Left" Content="{l:Tr 'Deactivate...'}" Click="OnDisableClick" />
         </StackPanel>
 

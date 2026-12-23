@@ -120,7 +120,7 @@ public partial class MainWindow : Window
             new PiperSpeech(SpeechFiles, () => SpeechFiles.VoiceFor(settings.AnnounceVoice), () => settings.AnnounceVolume, Dispatcher));
         SessionRequests = new SessionRequestService(paths, settings, store, SidebarModel, Sessions, Dispatcher, AboutContent.Version,
             (id, message) => Notifications.ShowMessage("HAICtor", message, id), () => this.BringToFront(),
-            () => _sync?.SyncOnceAsync() ?? Task.FromResult((false, Localizer.Instance["Synchronization is not ready."])));
+            () => _sync is { } sync && _commonPlugins is { } plugins ? ConfigSyncSetup.SyncOnceAsync(sync, plugins) : Task.FromResult((false, Localizer.Instance["Synchronization is not ready."])));
         Prerequisites = new PrerequisitesOpener(settings, paths, this, PrerequisiteUpdatesItem, () => Sessions.FreeAgentAsync(Core.Model.SessionProvider.Mistral),
             (title, message) => Notifications.ShowMessage(title, message));
         Reminders = new ReminderScheduler(new ReminderStore(paths.RemindersFile));
@@ -625,11 +625,20 @@ public partial class MainWindow : Window
         {
             _ringer.Start();
             var source = Core.Providers.Common.CommonSourceManager.Create(_paths, TranscriptLocator.ConfigDirectory());
-            _commonSource = new(source, _dialogs, OpenProposalSession, () => _sync?.SourceChangedAsync().Forget());
+            _commonPlugins = ConfigSyncSetup.CreateCommonPlugins(_paths, source, () => _sync?.Account);
+            var plugins = new Core.Providers.Common.Plugins.CommonPluginsViewModel(_commonPlugins,
+                new(source.Source, TranscriptLocator.ProjectsRoot()), source.Source, _dialogs,
+                () => _store.Workspace.AllProjects().Select(project => (project.Name, project.Folder)), () =>
+                {
+                    Sessions.Plugins.ReloadAll();
+                    _sync?.SourceChangedAsync().Forget();
+                });
+            _commonSource = new(source, _dialogs, OpenProposalSession, () => _sync?.SourceChangedAsync().Forget(), plugins);
             _commonSource.Start();
             _sync = ConfigSyncSetup.Create(_paths, _settings, ApplySyncedSettings, _store, () => SidebarModel.Rebuild(), Reminders, source);
             Core.Chat.QuickActions.PluginRepository.Current = ConfigSyncSetup.CreatePlugins(_paths);
-            _sync.StartAsync().Forget();
+            Core.Chat.QuickActions.PluginRepository.Current.Shared = _commonPlugins;
+            StartSyncAsync(_sync, plugins).Forget();
             ClaudeApp.Start();
             SessionRequests.Start();
             StartClaudeCodeWatchAsync().Forget();
@@ -703,6 +712,16 @@ public partial class MainWindow : Window
 
     /// <summary>Source commune des consignes des agents, prête une fois la fenêtre affichée.</summary>
     private Core.Providers.Common.CommonSourceViewModel? _commonSource;
+
+    /// <summary>Plugins de la source commune, prêts une fois la fenêtre affichée.</summary>
+    private Core.Providers.Common.Plugins.CommonPlugins? _commonPlugins;
+
+    /// <summary>Réglages d'abord : les choix de plugins d'un autre poste arrivent avec eux.</summary>
+    private static async Task StartSyncAsync(ConfigSyncViewModel sync, Core.Providers.Common.Plugins.CommonPluginsViewModel plugins)
+    {
+        await sync.StartAsync();
+        await plugins.StartAsync();
+    }
 
     /// <summary>Session qui propose le découpage des consignes, ouverte comme sur demande d'un autre logiciel.</summary>
     private void OpenProposalSession(string folder, string prompt) =>
