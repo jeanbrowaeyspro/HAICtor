@@ -24,6 +24,7 @@
 - À valider par Jean à l'usage : nouvelle session depuis le menu, changement d'agent dans les deux sens, reprise d'une session, sessions Codex créées hors de HAICtor, archivage et suppression, connexion du compte, mise à jour de Codex depuis les prérequis.
 - Pas encore fait : sessions Codex dans les statistiques d'utilisation (non demandé par le cahier des charges).
 - Le protocole `app-server` et la voix de Codex sont expérimentaux : à revérifier à chaque nouvelle version de Codex.
+- Bascule terminal vers chat corrigée le 2026-12-23 (reprise refusée "already has an active writer" sur la session du 23/12 21:33) : le retour au chat attend la mort des processus du terminal (10 s max), qui gardent le verrou d'écriture du fil chez Codex, et un échec de reprise laisse l'historique affiché au lieu de le remplacer par la notice. À valider par Jean à l'usage : aller-retour terminal sur une session Codex qui travaille, puis sur une session au repos.
 
 ## Liste unique des modèles et changement d'agent (CDC\CDC_Choix_Modele_Agent.md, 2.3.2)
 - Validé par Jean à l'usage le 2026-12-10 : liste Claude puis Mistral dès le démarrage, nouvelle session lancée sur un modèle Mistral, passage Claude vers Mistral puis retour vers Claude sur une même session (pastille verte, message saisi pendant le résumé, fil d'avant affiché au-dessus), terminal Vibe, nom automatique d'une session Mistral.

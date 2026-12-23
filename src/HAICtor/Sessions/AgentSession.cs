@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows.Threading;
 using HAICtor.Chat;
 using HAICtor.Core.Activity;
@@ -408,18 +409,26 @@ internal abstract class AgentSession : IRunningSession, ISessionConsole, ISessio
         Dispatcher.BeginInvoke(() => Chat.IsTerminalShown = false);
     }
 
-    /// <summary>Retour au chat : l'interface texte est arrêtée, l'agent relancé, le fil qu'il redonne remplace l'ancien.</summary>
+    /// <summary>
+    /// Retour au chat : l'interface texte est arrêtée, l'agent relancé, le fil qu'il redonne remplace l'ancien. La reprise
+    /// attend la mort des processus du terminal, qui gardent parfois la session (verrou d'écriture de Codex). En cas
+    /// d'échec, le fil gardé par HAICtor reste affiché, seule la notice s'y ajoute.
+    /// </summary>
     private async Task LeaveTerminalAsync()
     {
         if (IsDisposed || !InTerminal)
             return;
+        var dying = Console.ProcessIds;
         Console.Stop();
         View.SetTerminal(null);
         _process = Watch(StartProcess());
         _replaying = true;
+        var resumed = false;
         try
         {
+            await WaitForExitAsync(dying);
             await ReopenAgentAsync(_process);
+            resumed = true;
         }
         catch (Exception exception) when (exception is RpcException or IOException)
         {
@@ -433,9 +442,39 @@ internal abstract class AgentSession : IRunningSession, ISessionConsole, ISessio
         }
         if (IsDisposed)
             return;
-        TakeReplay();
+        if (resumed)
+            TakeReplay();
         OnAgentChanged();
         OnOpened();
+    }
+
+    /// <summary>
+    /// Mort réelle des processus du terminal tués par l'arrêt, bornée à 10 s et hors du fil de l'interface : Codex garde le
+    /// verrou d'écriture du fil jusqu'à elle, la reprise échouerait sinon.
+    /// </summary>
+    private static Task WaitForExitAsync(IReadOnlyList<int> processIds)
+    {
+        if (processIds.Count == 0)
+            return Task.CompletedTask;
+        return Task.Run(() =>
+        {
+            var deadline = Environment.TickCount64 + 10000;
+            foreach (var id in processIds)
+            {
+                var remaining = (int)Math.Max(0, deadline - Environment.TickCount64);
+                if (remaining == 0)
+                    return;
+                try
+                {
+                    using var process = Process.GetProcessById(id);
+                    process.WaitForExit(remaining);
+                }
+                catch (SystemException)
+                {
+                    // Déjà terminé ou injoignable : on n'attend pas plus.
+                }
+            }
+        });
     }
 
     /// <summary>
