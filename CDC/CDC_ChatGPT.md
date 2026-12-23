@@ -115,6 +115,8 @@ Modes (écriture dans le dossier puis hors du dossier) :
 ## Conversation vocale (GPT-Live)
 
 - Conversation à voix haute avec Codex dans une session : on parle, il répond à voix haute et lance le travail dans la session (Jean, 2026-12-23). Distincte de la dictée, qui ne fait que remplir la saisie.
+- Démarrage et arrêt par un bouton dédié à côté du micro, et par le mot clé vocal de HAICtor, pour la session affichée. La dictée garde son bouton (Jean, 2026-12-23).
+- Première version (Jean, 2026-12-23).
 - Liaison : celle des essais de dictée (`thread/realtime`, WebRTC, `v3`), ouverte cette fois sur le fil de la session, sans interrompre les tours lancés, avec le son du modèle joué.
 - Ce qui est dit et répondu (`thread/realtime/transcript/delta`, rôles `user` et `assistant`) apparaît dans le fil.
 - Autorisations : celles du mode de la session.
@@ -153,12 +155,10 @@ Modes (écriture dans le dossier puis hors du dossier) :
 - Dictée par la voix de Codex (Jean, 2026-12-23).
 - Résumé de l'annonce vocale par Codex (Jean, 2026-12-23).
 - Mode conversation vocale (GPT-Live) intégré aux sessions Codex (Jean, 2026-12-23).
+- Conversation vocale : bouton dédié et mot clé vocal, dans la première version (Jean, 2026-12-23).
 - "L'agent travaille…" et comptage des jetons pour Codex et pour Mistral (Jean, 2026-12-23).
 - Modes : Manuel, Modifications acceptées, Auto, Plan. Pas d'accès total (Jean, 2026-12-23).
 
 ### Questions ouvertes
 
-Priorité haute :
-
-1. Comment démarrer et arrêter la conversation vocale ?
-2. La conversation vocale fait-elle partie de la première version ?
+Questions ouvertes : aucune
