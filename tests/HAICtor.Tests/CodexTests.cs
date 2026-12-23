@@ -433,6 +433,8 @@ public sealed class CodexTests : IDisposable
     {
         public bool PlaysSound { get; private set; }
 
+        public void PlaySound(bool on) => PlaysSound = on;
+
         public string? Answer { get; private set; }
 
         public bool IsMuted { get; private set; }

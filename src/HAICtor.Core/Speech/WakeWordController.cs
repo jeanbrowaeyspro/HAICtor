@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using HAICtor.Core.Chat;
 using HAICtor.Core.Diagnostics;
+using HAICtor.Core.Supervision;
 using HAICtor.Core.Threading;
 
 namespace HAICtor.Core.Speech;
@@ -19,6 +20,9 @@ public interface IWakeWordHost
 
     /// <summary>Conversation vocale de la session affichée, null si son agent n'en a pas.</summary>
     ChatConversation? Conversation { get; }
+
+    /// <summary>Superviseur vocal, null s'il n'existe pas.</summary>
+    IWakeWordSupervisor? Supervisor => null;
 
     /// <summary>Ramène HAICtor au premier plan, sur la session affichée.</summary>
     void BringToFront();
@@ -44,7 +48,7 @@ public interface IWakeWordHost
 /// Code s'il est arrêté), qui s'arrête sur un silence ou sur "Stop" ; le mot clé suivi de "envoie" ("hector envoie"), à tout moment, envoie la saisie, en finissant d'abord la
 /// dictée en cours. Pas de réveil pendant une annonce, une dictée déjà en cours, ou quand le micro est pris par une autre
 /// application. Session dont l'agent converse à voix haute : le mot clé seul ouvre la conversation au lieu de la dictée, et la
-/// referme.
+/// referme. Superviseur vocal disponible : le mot clé seul ouvre sa conversation, quel que soit l'écran, et la referme.
 /// </summary>
 /// <param name="host">État et actions de HAICtor.</param>
 /// <param name="keyword">Mot clé réglé.</param>
@@ -132,8 +136,20 @@ public sealed class WakeWordController(IWakeWordHost host, TimeProvider clock, F
             running.Toggle();
             return;
         }
+        if (host.Supervisor is { IsActive: true } active)
+        {
+            Log.Info("Mot clé entendu : fin de la conversation avec le superviseur.");
+            active.Toggle();
+            return;
+        }
         if (host.IsSpeaking || host.MicrophoneBusy || _launching is not null)
             return;
+        if (host.Supervisor is { IsAvailable: true } supervisor && host.Dictation is not { IsActive: true })
+        {
+            Log.Info("Mot clé entendu : conversation avec le superviseur.");
+            supervisor.Toggle();
+            return;
+        }
         if (host.Dictation is not { } dictation || dictation.IsActive)
             return;
         Reset();

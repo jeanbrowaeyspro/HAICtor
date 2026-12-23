@@ -21,7 +21,7 @@ internal sealed partial class SessionManager
     /// <summary>Seules les jauges réellement reçues sont datées dans l'historique.</summary>
     public event Action<CodexPlanUsage, DateTimeOffset>? CodexPlanRead;
 
-    private void SetCodexPlan(CodexPlanUsage? usage, bool partial)
+    internal void SetCodexPlan(CodexPlanUsage? usage, bool partial)
     {
         CodexPlan.Set(partial ? usage?.Over(CodexPlan.Current) : usage);
         if (usage is not null)
@@ -46,6 +46,19 @@ internal sealed partial class SessionManager
     /// <summary>Micro et liaison vocale des sessions Codex, null sans voix.</summary>
     internal Func<IVoicePeer>? CreateVoicePeer { get; init; }
 
+    /// <summary>Phrase dite par l'utilisateur dans la conversation d'une session.</summary>
+    public event Action<string>? ConversationHeard;
+
+    /// <summary>La conversation d'une session s'ouvre : celle du superviseur doit rendre le micro.</summary>
+    public event Action? ConversationOpened;
+
+    /// <summary>Ferme la conversation des sessions, avant celle du superviseur.</summary>
+    public void CloseConversations()
+    {
+        foreach (var conversation in Running.Select(running => running.Chat.Conversation).Where(conversation => conversation is { IsActive: true }).ToList())
+            conversation!.Toggle();
+    }
+
     private CodexSession CreateCodex(AgentSessionSetup setup)
     {
         var session = setup.Session;
@@ -63,11 +76,13 @@ internal sealed partial class SessionManager
         if (codex.Chat.Conversation is { } conversation)
         {
             conversation.Cue += cue => DictationCue?.Invoke(this, cue);
+            conversation.Heard += text => ConversationHeard?.Invoke(text);
             // Une seule conversation à la fois : deux sessions se répondraient l'une à l'autre.
             conversation.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName != nameof(ChatConversation.IsActive) || !conversation.IsActive)
                     return;
+                ConversationOpened?.Invoke();
                 foreach (var other in Running.Select(running => running.Chat.Conversation).Where(other => other is { IsActive: true } && other != conversation).ToList())
                     other!.Toggle();
             };

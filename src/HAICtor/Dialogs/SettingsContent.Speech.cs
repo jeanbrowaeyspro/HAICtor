@@ -159,6 +159,7 @@ public sealed partial class SettingsContent
         Announce = Selected<AnnounceMode>(AnnounceBox),
         AnnounceVoice = Selected<string>(AnnounceVoiceBox),
         WakeWordEnabled = WakeWordBox.IsChecked == true,
+        SupervisorEnabled = SupervisorBox?.IsChecked == true,
     };
 
     /// <summary>Télécharge aussitôt ce qui manque aux fonctions cochées (annonce, mot clé).</summary>
@@ -214,6 +215,7 @@ public sealed partial class SettingsContent
         _settings.Announce = Selected<AnnounceMode>(AnnounceBox);
         _settings.AnnounceVoice = Selected<string>(AnnounceVoiceBox);
         _settings.AnnounceVolume = (int)AnnounceVolumeBox.Value;
+        ApplySupervisor();
     }
 
     /// <summary>Mot clé saisi contrôlé contre le vocabulaire du modèle de reconnaissance, s'il est téléchargé.</summary>

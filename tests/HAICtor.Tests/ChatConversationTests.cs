@@ -15,6 +15,10 @@ public sealed class ChatConversationTests
 
         public event Action<string>? Failed;
 
+        public event Action<string>? Heard;
+
+        public void Hear(string text) => Heard?.Invoke(text);
+
         public Task StartAsync() => Set(true, false);
 
         public Task StopAsync() => Set(false, false);

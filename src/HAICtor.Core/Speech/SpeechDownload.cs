@@ -48,10 +48,10 @@ public sealed class SpeechDownload(SpeechFiles files, HttpClient http) : Observa
         private set => SetField(ref _status, value);
     }
 
-    /// <summary>Fichiers manquants pour les réglages : Piper et la voix si l'annonce est active, Vosk et son modèle si le mot clé l'est.</summary>
+    /// <summary>Fichiers manquants pour les réglages : Piper et la voix si l'annonce ou le superviseur est actif, Vosk et son modèle si le mot clé l'est.</summary>
     public IReadOnlyList<SpeechAsset> Missing(AppSettings settings, bool french) =>
     [
-        .. settings.Announce != AnnounceMode.None ? files.MissingPiper(SpeechFiles.VoiceFor(settings.AnnounceVoice)) : [],
+        .. settings.Announce != AnnounceMode.None || settings.SupervisorEnabled ? files.MissingPiper(SpeechFiles.VoiceFor(settings.AnnounceVoice)) : [],
         .. settings.WakeWordEnabled ? files.MissingVosk(french) : [],
     ];
 

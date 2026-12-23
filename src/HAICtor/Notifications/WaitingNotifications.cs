@@ -4,6 +4,7 @@ using HAICtor.Core.Model;
 using HAICtor.Core.Notifications;
 using HAICtor.Core.Settings;
 using HAICtor.Core.Speech;
+using HAICtor.Core.Supervision;
 using HAICtor.Core.ViewModels;
 using HAICtor.Audio;
 using HAICtor.Sessions;
@@ -38,10 +39,10 @@ internal sealed class WaitingNotifications : IDisposable
         _window = window;
         _display = display;
         _clock = clock ?? TimeProvider.System;
-        Notifier = new WaitingNotifier(() => settings.NotifyWhenSessionWaits || settings.Announce != AnnounceMode.None, IsInView,
+        Notifier = new WaitingNotifier(() => settings.NotifyWhenSessionWaits || settings.GetAnnounce() != AnnounceMode.None, IsInView,
             settings.GetNotifyAgainDelay);
         Announcer = new WaitingAnnouncer(speech, _clock, Spoken, IsInView, () => settings.TurnSummaryModel.Length > 0,
-            () => _sessions.Running.Any(running => running.Chat.Dictation.IsActive || running.Chat.Conversation is { IsActive: true }), SystemAttention.MicrophoneBusy, SystemAttention.DoNotDisturb);
+            () => Supervisor is { IsActive: true } || _sessions.Running.Any(running => running.Chat.Dictation.IsActive || running.Chat.Conversation is { IsActive: true }), SystemAttention.MicrophoneBusy, SystemAttention.DoNotDisturb);
         _sessions.SummaryArrived += OnSummaryArrived;
         _timer = new DispatcherTimer(DispatcherPriority.Background, window.Dispatcher);
         _timer.Tick += (_, _) => Flush();
@@ -52,6 +53,9 @@ internal sealed class WaitingNotifications : IDisposable
     }
 
     public WaitingNotifier Notifier { get; }
+
+    /// <summary>Superviseur vocal : ses annonces suspendues le restent, et sa conversation ouverte dit elle-même les annonces.</summary>
+    public Supervisor? Supervisor { get; set; }
 
     public WaitingAnnouncer Announcer { get; }
 
@@ -87,9 +91,24 @@ internal sealed class WaitingNotifications : IDisposable
         {
             if (_settings.NotifyWhenSessionWaits)
                 _display.Show(alert);
-            Announcer.Announce(Announced(alert.Items, _settings.Announce));
+            Announce(Announced(alert.Items, _settings.GetAnnounce()));
         }
         Schedule();
+    }
+
+    private void Announce(IReadOnlyList<WaitingItem> items)
+    {
+        if (Supervisor is not { IsEnabled: true } supervisor || supervisor is { IsSilent: false, IsActive: false })
+        {
+            Announcer.Announce(items);
+            return;
+        }
+        if (supervisor.IsSilent)
+            return;
+        var live = items.Select(item => (Item: item, Session: Spoken(item.SessionId))).Where(pair => pair.Session is { Waiting: true })
+            .Select(pair => (pair.Item, pair.Session!)).ToList();
+        if (live.Count > 0)
+            supervisor.Announce(WaitingAnnouncer.Text(live));
     }
 
     /// <summary>Sessions à annoncer selon le réglage : aucune, les attentes seules, ou aussi les fins de tour.</summary>

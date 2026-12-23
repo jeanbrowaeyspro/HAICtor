@@ -65,6 +65,15 @@ public sealed partial class ChatViewModel
         CloseQuestion(card, card.Reply(message));
     }
 
+    /// <summary>Réponse en texte à la question <paramref name="requestId"/> ; faux si elle n'est plus en attente dans le fil.</summary>
+    public bool TryReply(string requestId, string message)
+    {
+        if (_question is not { IsSending: false } card || card.Request.Id != requestId)
+            return false;
+        ReplyToQuestion(card, message);
+        return true;
+    }
+
     /// <summary>
     /// Réponse rendue au relais. Réponse donnée : la carte reste, figée, jusqu'à la bulle de réponse lue dans le
     /// .jsonl (<see cref="OnQuestionResult"/>) ; annulation : la carte part.

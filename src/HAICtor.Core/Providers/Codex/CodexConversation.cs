@@ -20,6 +20,8 @@ internal sealed class CodexConversation(Func<CodexClient> client, Func<string?> 
 
     public event Action<string>? Failed;
 
+    public event Action<string>? Heard;
+
     public async Task StartAsync()
     {
         if (IsActive || createPeer is null || threadId() is not { } thread)
@@ -38,7 +40,12 @@ internal sealed class CodexConversation(Func<CodexClient> client, Func<string?> 
             }
             voice = _voice = new CodexVoice(client(), peer, thread);
             voice.Ended += error => post(() => OnEnded(voice, error));
-            await voice.StartAsync(offer, dictation: false);
+            voice.Said += (role, text) =>
+            {
+                if (role == "user")
+                    post(() => Heard?.Invoke(text));
+            };
+            await voice.StartAsync(offer);
             // Arrêtée pendant la liaison : StopAsync l'a déjà refermée.
             if (version == _version)
                 Set(active: true, listening: true);

@@ -4,6 +4,7 @@ using HAICtor.Core.Localization;
 using HAICtor.Core.Speech;
 using HAICtor.Core.Sessions;
 using HAICtor.Core.Storage;
+using HAICtor.Core.Supervision;
 
 namespace HAICtor.Core.Settings;
 
@@ -194,6 +195,37 @@ public sealed class AppSettings
 
     /// <summary>Sensibilité du mot clé, de 0 (moins de faux réveils) à 100 (moins de mots manqués).</summary>
     public int WakeWordSensitivity { get; set; } = 50;
+
+    /// <summary>Superviseur vocal : conversation sur l'ensemble des sessions, par l'abonnement ChatGPT.</summary>
+    public bool SupervisorEnabled { get; set; }
+
+    /// <summary>Ce que le superviseur peut faire sur demande.</summary>
+    public SupervisorActionLevel SupervisorAction { get; set; } = SupervisorActionLevel.Transmit;
+
+    /// <summary>Quand le superviseur parle de lui-même.</summary>
+    public SupervisorInterruptLevel SupervisorInterrupt { get; set; } = SupervisorInterruptLevel.Important;
+
+    /// <summary>Modèle qui traite les demandes, vide pour le plus petit de Codex.</summary>
+    public string SupervisorModel { get; set; } = "";
+
+    /// <summary>Modèle de la voix, vide pour celui de Codex (réglage de settings.json seulement).</summary>
+    public string SupervisorVoiceModel { get; set; } = "";
+
+    /// <summary>Minutes de silence avant de fermer la conversation avec le superviseur, 0 pour jamais.</summary>
+    public int SupervisorIdleMinutes { get; set; } = 2;
+
+    /// <summary>Réglages du superviseur, modèle par défaut résolu.</summary>
+    public SupervisorSettings GetSupervisor() => new(SupervisorEnabled, SupervisorAction, SupervisorInterrupt,
+        SupervisorModel.Length > 0 ? SupervisorModel : ModelCatalog.SmallestCodex() ?? "", SupervisorVoiceModel,
+        TimeSpan.FromMinutes(Math.Clamp(SupervisorIdleMinutes, 0, 60)));
+
+    /// <summary>Annonces dites : celles du niveau d'interruption quand le superviseur est activé, sinon le réglage de l'annonce vocale.</summary>
+    public AnnounceMode GetAnnounce() => !SupervisorEnabled ? Announce : SupervisorInterrupt switch
+    {
+        SupervisorInterruptLevel.OnRequest => AnnounceMode.None,
+        SupervisorInterruptLevel.Important => AnnounceMode.Waits,
+        _ => AnnounceMode.WaitsAndTurnEnds,
+    };
 
     /// <summary>Envoi de la saisie par le mot clé suivi de "Envoie" ("Hector, envoie"), à tout moment.</summary>
     public bool VoiceSend { get; set; }

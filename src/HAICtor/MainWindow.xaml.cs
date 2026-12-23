@@ -137,6 +137,7 @@ public partial class MainWindow : Window
         _ringer = new ReminderRinger(Reminders, this, alert => Notifications.ShowMessage(alert.Title, alert.Message), _bell);
         RefreshRemindersItem();
         _dictationSounds = new DictationSounds(() => settings.DictationSounds, () => settings.DictationSoundsVolume);
+        Supervisor = CreateSupervisor();
         WakeWord = new WakeWordService(settings, SpeechFiles, this, Dispatcher);
         WakeWordItem.DataContext = WakeWord;
         // Modèle Vosk arrivé par un téléchargement : l'écoute du mot clé démarre sans attendre le prochain démarrage.
@@ -453,6 +454,7 @@ public partial class MainWindow : Window
         Reminders.Dispose();
         _bell.Dispose();
         WakeWord.Dispose();
+        Supervisor.Dispose();
         _dictationSounds.Dispose();
         SpeechDownload.Dispose();
         _usagePoller.Dispose();
@@ -585,6 +587,7 @@ public partial class MainWindow : Window
         Core.Sessions.ModelCatalog.SetDefault(_settings.NewSessionOptions.Model);
         ClaudeCodeWatch.OnSettingChangedAsync().Forget();
         WakeWord.Restart();
+        Supervisor.OnPlan(Sessions.CodexPlan.Current);
     }
 
     /// <summary>Alerte de changement de Claude Code : inactive tant que le réglage est décoché.</summary>

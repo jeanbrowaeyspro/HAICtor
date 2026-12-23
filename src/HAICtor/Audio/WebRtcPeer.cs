@@ -66,6 +66,12 @@ internal sealed class WebRtcPeer(string folder, Dispatcher dispatcher) : IVoiceP
 
     public void Mute() => dispatcher.InvokeAsync(() => _controller?.CoreWebView2.ExecuteScriptAsync("mute()"));
 
+    public void PlaySound(bool on) => dispatcher.InvokeAsync(() =>
+    {
+        if (_controller is not null)
+            _controller.CoreWebView2.IsMuted = !on;
+    });
+
     private async Task<string> OpenBrowserAsync(bool playsSound)
     {
         try

@@ -11,7 +11,11 @@ namespace HAICtor.Core.Providers.Codex;
 public sealed record CodexModel(string Id, string Name, IReadOnlyList<string> Efforts, bool IsDefault);
 
 /// <summary>Compte ChatGPT connecté.</summary>
-public sealed record CodexAccount(string Email, string Plan);
+/// <param name="Type">Moyen de connexion : <see cref="ChatGpt"/> pour l'abonnement, "apiKey" pour une clé facturée à l'usage.</param>
+public sealed record CodexAccount(string Email, string Plan, string Type = CodexAccount.ChatGpt)
+{
+    public const string ChatGpt = "chatgpt";
+}
 
 /// <summary>Session gardée par Codex, telle que sa liste la donne.</summary>
 public sealed record CodexThread(string Id, string Name, string Directory, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
@@ -67,7 +71,8 @@ public sealed class CodexClient
     {
         var answer = await RequestAsync("account/read", new JsonObject());
         return answer.TryGetProperty("account", out var account) && account.ValueKind == JsonValueKind.Object
-            ? new CodexAccount(JsonText.Text(account, "email") ?? "", JsonText.Text(account, "planType") ?? "")
+            ? new CodexAccount(JsonText.Text(account, "email") ?? "", JsonText.Text(account, "planType") ?? "",
+                JsonText.Text(account, "type") ?? "")
             : null;
     }
 
@@ -255,6 +260,9 @@ public sealed class CodexClient
 
     public Task InterruptAsync(string threadId, string turnId) =>
         RequestAsync("turn/interrupt", new JsonObject { ["threadId"] = threadId, ["turnId"] = turnId });
+
+    /// <summary>Ouvre un fil avec des paramètres propres à l'appelant ; rend son identifiant.</summary>
+    public async Task<string> StartThreadAsync(JsonObject parameters) => Opened(await RequestAsync("thread/start", parameters)).Id;
 
     /// <summary>Fil jetable qui ne sert plus.</summary>
     public async Task ForgetAsync(string threadId)

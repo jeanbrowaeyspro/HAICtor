@@ -20,6 +20,9 @@ public interface IVoicePeer : IDisposable
 
     /// <summary>Coupe le micro sans fermer la liaison : la fin de la parole est encore transcrite.</summary>
     void Mute();
+
+    /// <summary>Joue ou coupe la voix de l'agent, micro inchangé.</summary>
+    void PlaySound(bool on);
 }
 
 /// <summary>
@@ -50,29 +53,22 @@ internal sealed class CodexVoice : IDisposable
     /// <summary>Phrase en cours : rôle ("user", "assistant") et morceau de texte.</summary>
     public event Action<string, string>? Heard;
 
-    /// <summary>Phrase finie, avec son rôle.</summary>
-    public event Action<string>? Said;
+    /// <summary>Phrase finie : rôle et texte.</summary>
+    public event Action<string, string>? Said;
 
     /// <summary>Session vocale terminée d'elle-même, avec l'erreur s'il y en a une.</summary>
     public event Action<string?>? Ended;
 
     /// <summary>Démarre la session vocale et attend que la liaison soit établie.</summary>
     /// <param name="offer">Offre SDP du micro déjà ouvert.</param>
-    /// <param name="dictation">Transcription seule : l'agent ne reçoit ni le contexte de la session ni les demandes dictées.</param>
-    public async Task StartAsync(string offer, bool dictation)
+    /// <param name="options">Réglages de thread/realtime/start propres à l'usage, null sans réglage.</param>
+    public async Task StartAsync(string offer, JsonObject? options = null)
     {
-        var parameters = new JsonObject
-        {
-            ["threadId"] = ThreadId,
-            ["outputModality"] = "audio",
-            ["version"] = "v3",
-            ["transport"] = new JsonObject { ["type"] = "webrtc", ["sdp"] = offer },
-        };
-        if (dictation)
-        {
-            parameters["includeStartupContext"] = false;
-            parameters["clientManagedHandoffs"] = true;
-        }
+        var parameters = options ?? [];
+        parameters["threadId"] = ThreadId;
+        parameters["outputModality"] = "audio";
+        parameters["version"] = "v3";
+        parameters["transport"] = new JsonObject { ["type"] = "webrtc", ["sdp"] = offer };
         await _client.RequestAsync("thread/realtime/start", parameters);
         try
         {
@@ -85,6 +81,10 @@ internal sealed class CodexVoice : IDisposable
     }
 
     public void Mute() => _peer.Mute();
+
+    /// <summary>Fait dire un texte à l'agent.</summary>
+    public Task SayAsync(string text) =>
+        _client.RequestAsync("thread/realtime/appendSpeech", new JsonObject { ["threadId"] = ThreadId, ["text"] = text });
 
     /// <summary>Referme la session vocale chez Codex, puis le micro.</summary>
     public async Task StopAsync()
@@ -124,7 +124,7 @@ internal sealed class CodexVoice : IDisposable
                 Heard?.Invoke(JsonText.Text(parameters, "role") ?? "", JsonText.Text(parameters, "delta") ?? "");
                 break;
             case "thread/realtime/transcript/done":
-                Said?.Invoke(JsonText.Text(parameters, "role") ?? "");
+                Said?.Invoke(JsonText.Text(parameters, "role") ?? "", JsonText.Text(parameters, "text") ?? "");
                 break;
             case "thread/realtime/error":
                 End(JsonText.Text(parameters, "message") ?? "");

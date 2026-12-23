@@ -52,6 +52,9 @@ public sealed class AppPaths
     /// <summary>Dossier partagé par les sessions libres d'un groupe (mémoire et CLAUDE.md du groupe).</summary>
     public string GroupSessionsDirectory(Guid groupId) => Path.Combine(LocalDataDirectory, "Groupes", groupId.ToString());
 
+    /// <summary>Journal et suivis du superviseur vocal, propres au poste.</summary>
+    public string SupervisorFile => Path.Combine(LocalDataDirectory, "supervisor.json");
+
     /// <summary>Base des statistiques d'utilisation (tokens par réponse, relevés des jauges), propre au poste.</summary>
     public string StatsDatabaseFile => Path.Combine(LocalDataDirectory, "stats.db");
 

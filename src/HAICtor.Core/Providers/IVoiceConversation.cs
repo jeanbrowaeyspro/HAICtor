@@ -15,6 +15,9 @@ public interface IVoiceConversation
     /// <summary>Conversation arrêtée par une erreur, avec son message.</summary>
     event Action<string>? Failed;
 
+    /// <summary>Phrase finie dite par l'utilisateur.</summary>
+    event Action<string>? Heard;
+
     Task StartAsync();
 
     Task StopAsync();

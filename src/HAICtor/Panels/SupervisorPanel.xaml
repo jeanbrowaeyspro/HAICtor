@@ -1,0 +1,99 @@
+<UserControl x:Class="HAICtor.Panels.SupervisorPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:HAICtor.Localization"
+             xmlns:s="clr-namespace:HAICtor.Core.Supervision;assembly=HAICtor.Core"
+             Focusable="False">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/HAICtor;component/Sidebar/StateDot.xaml" />
+                <ResourceDictionary Source="/HAICtor;component/Chat/ChatResources.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <!-- Superviseur vocal : conversation, annonces suspendues, voix coupée, suivis et journal. Masqué s'il n'est pas activé. -->
+    <Border x:Name="Frame" CornerRadius="6" BorderThickness="1" Padding="12,10" HorizontalAlignment="Left" MinWidth="360" MaxWidth="760"
+            BorderBrush="{DynamicResource HaictorBorderBrush}" Background="{DynamicResource HaictorPanelBrush}"
+            Visibility="{Binding IsEnabled, Converter={StaticResource Visible}, FallbackValue=Collapsed, TargetNullValue=Collapsed}">
+        <StackPanel>
+            <WrapPanel>
+                <Button x:Name="TalkButton" Command="{Binding ToggleCommand}" IsEnabled="{Binding CanToggle}" Margin="0,0,16,0"
+                        ToolTip="{l:Tr 'Talk with the supervisor about all sessions'}">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center">
+                            <Ellipse.Style>
+                                <Style TargetType="Ellipse">
+                                    <Setter Property="Fill" Value="{DynamicResource HaictorStateEndedBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding State}" Value="Opening">
+                                            <Setter Property="Fill" Value="{DynamicResource HaictorStateWaitingBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding State}" Value="Listening">
+                                            <Setter Property="Fill" Value="{DynamicResource HaictorStateWorkingBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Ellipse.Style>
+                        </Ellipse>
+                        <TextBlock>
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Text" Value="{l:Tr 'Talk to the supervisor'}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                            <Setter Property="Text" Value="{l:Tr 'End the conversation'}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                </Button>
+                <CheckBox x:Name="SilenceBox" Content="{l:Tr 'Suspend announcements'}" IsChecked="{Binding IsSilent, Mode=OneWay}"
+                          Command="{Binding SilenceCommand}" Margin="0,0,16,0" VerticalAlignment="Center" />
+                <CheckBox x:Name="SoundBox" Content="{l:Tr 'Mute the supervisor\'s voice'}" IsChecked="{Binding IsSoundOff, Mode=OneWay}"
+                          Command="{Binding SoundCommand}" VerticalAlignment="Center" />
+            </WrapPanel>
+            <TextBlock x:Name="MessageText" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding Message}"
+                       Foreground="{DynamicResource HaictorStateWaitingBrush}"
+                       Visibility="{Binding Message, Converter={StaticResource VisibleIfSet}}" />
+            <StackPanel Margin="0,8,0,0" Visibility="{Binding HasWatches, Converter={StaticResource Visible}}">
+                <TextBlock Text="{l:Tr 'Watched sessions'}" FontWeight="SemiBold" />
+                <ItemsControl x:Name="WatchList" ItemsSource="{Binding Watches}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type s:SupervisorWatchItem}">
+                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                <TextBlock Text="{Binding Text}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <Button Content="&#xE711;" FontFamily="{StaticResource IconFont}" FontSize="10" Padding="4"
+                                        ToolTip="{l:Tr 'Cancel this watch'}" Command="{Binding CancelCommand}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+            <Expander x:Name="JournalExpander" Margin="0,8,0,0" Header="{l:Tr 'Supervisor log'}">
+                <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                    <ItemsControl x:Name="JournalList" ItemsSource="{Binding Journal}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type s:SupervisorEntry}">
+                                <DockPanel Margin="0,2">
+                                    <TextBlock Text="{Binding Time, Mode=OneWay}" Margin="0,0,8,0" Foreground="{DynamicResource HaictorMutedTextBrush}" />
+                                    <TextBlock x:Name="Line" Text="{Binding Text}" TextWrapping="Wrap" />
+                                </DockPanel>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Kind}" Value="User">
+                                        <Setter TargetName="Line" Property="FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Kind}" Value="Event">
+                                        <Setter TargetName="Line" Property="Foreground" Value="{DynamicResource HaictorMutedTextBrush}" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Expander>
+        </StackPanel>
+    </Border>
+</UserControl>

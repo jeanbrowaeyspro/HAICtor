@@ -131,6 +131,7 @@ public sealed partial class SettingsContent
         Panel.Children.Add(DictationSection());
         Panel.Children.Add(DashboardSection());
         Panel.Children.Add(AnnounceSection(speech));
+        Panel.Children.Add(SupervisorSection());
         Panel.Children.Add(PrerequisitesButton);
     }
 

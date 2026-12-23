@@ -2,6 +2,7 @@ using System.Windows;
 using HAICtor.Audio;
 using HAICtor.Core.Chat;
 using HAICtor.Core.Speech;
+using HAICtor.Core.Supervision;
 
 namespace HAICtor;
 
@@ -22,6 +23,8 @@ public partial class MainWindow : IWakeWordHost
     bool IWakeWordHost.MicrophoneBusy => SystemAttention.MicrophoneBusy();
 
     ChatDictation? IWakeWordHost.Dictation => ShownChatModel?.Dictation;
+
+    IWakeWordSupervisor? IWakeWordHost.Supervisor => Supervisor;
 
     ChatConversation? IWakeWordHost.Conversation => ShownChatModel?.Conversation;
 

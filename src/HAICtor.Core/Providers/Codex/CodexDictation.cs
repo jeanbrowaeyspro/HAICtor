@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using HAICtor.Core.Diagnostics;
 using HAICtor.Core.Json;
 using HAICtor.Core.Providers.Rpc;
@@ -58,7 +59,8 @@ internal sealed class CodexDictation : IDisposable
             voice = new CodexVoice(client, peer, thread.Id);
             var dictation = new CodexDictation(client, voice);
             created(dictation);
-            await voice.StartAsync(await opening, dictation: true);
+            // Transcription seule : l'agent ne reçoit ni le contexte de la session ni les demandes dictées.
+            await voice.StartAsync(await opening, new JsonObject { ["includeStartupContext"] = false, ["clientManagedHandoffs"] = true });
             return dictation;
         }
         catch when (voice is null)
@@ -108,7 +110,7 @@ internal sealed class CodexDictation : IDisposable
         _needsSpace = false;
     }
 
-    private void OnSaid(string role)
+    private void OnSaid(string role, string text)
     {
         if (role != "user")
             return;

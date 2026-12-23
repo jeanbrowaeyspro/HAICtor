@@ -127,6 +127,24 @@
                         </TextBlock>
                     </MenuItem.Header>
                 </MenuItem>
+                <!-- Superviseur vocal, affiché s'il est activé : vert en conversation ; un clic l'ouvre ou la ferme. -->
+                <MenuItem x:Name="SupervisorItem" ToolTip="{l:Tr 'Talk with the supervisor about all sessions'}" Click="OnSupervisorClick"
+                          Visibility="{Binding IsEnabled, Converter={StaticResource Visible}}" IsEnabled="{Binding CanToggle}">
+                    <MenuItem.Header>
+                        <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE95B;">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource HaictorMutedTextBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource HaictorStateWorkingBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </MenuItem.Header>
+                </MenuItem>
                 <!-- Indication discrète : mise à jour d'un prérequis trouvée au démarrage, ouvre l'écran des prérequis. -->
                 <MenuItem x:Name="PrerequisiteUpdatesItem" Header="{l:Tr 'Updates available'}" Visibility="Collapsed"
                           Foreground="{DynamicResource HaictorStateRunningBrush}" Click="OnPrerequisiteUpdatesClick" />

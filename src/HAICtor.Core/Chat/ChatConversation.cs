@@ -35,10 +35,14 @@ public sealed class ChatConversation : ObservableObject
         _agent = agent;
         conversation.Changed += (_, _) => Update();
         conversation.Failed += OnFailed;
+        conversation.Heard += text => Heard?.Invoke(text);
     }
 
     /// <summary>On peut parler, l'écoute s'est arrêtée ou la conversation a échoué : signalé par les sons de la dictée.</summary>
     public event Action<DictationCue>? Cue;
+
+    /// <summary>Phrase finie dite par l'utilisateur.</summary>
+    public event Action<string>? Heard;
 
     public ConversationState State
     {
