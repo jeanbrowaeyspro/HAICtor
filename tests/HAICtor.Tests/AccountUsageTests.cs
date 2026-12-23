@@ -368,6 +368,27 @@ public class AccountUsageTrackerTests
     }
 
     [Fact]
+    public void Extra_providers_overflow_but_alerts_keep_their_chip()
+    {
+        static ProviderUsageViewModel Provider(double percent)
+        {
+            var gauge = new UsageGaugeViewModel("5 h");
+            gauge.Update(new UsageGauge(percent, null), Now);
+            return new(HAICtor.Core.Model.SessionProvider.Mistral, "P", () => "", gauge);
+        }
+
+        var (chips, overflow) = UsageBarViewModel.Split(new[] { 10.0, 20, 30, 40, 50 }.Select(Provider),
+            HAICtor.Core.Model.SessionProvider.Claude);
+        Assert.Equal([50.0, 40, 30], chips.Select(c => c.Percent));
+        Assert.Equal(2, overflow.Count);
+
+        (chips, overflow) = UsageBarViewModel.Split(new[] { 81.0, 85, 92, 95 }.Select(Provider),
+            HAICtor.Core.Model.SessionProvider.Claude);
+        Assert.Equal(4, chips.Count);
+        Assert.Empty(overflow);
+    }
+
+    [Fact]
     public void Mistral_plan_gauge_shows_the_vibe_quota_with_its_renewal_date()
     {
         using var bar = new UsageBarViewModel(new UsageTracker(), () => Now);
@@ -379,7 +400,16 @@ public class AccountUsageTrackerTests
         Assert.Equal(12.5, bar.MistralPlan.Percent);
         Assert.Contains(new DateTime(2027, 1, 1).ToString("d", System.Globalization.CultureInfo.CurrentCulture), bar.MistralPlan.ResetText);
 
+        // Session Claude affichée : Mistral en pastille ; session Mistral : en détail.
+        Assert.Null(bar.Detailed);
+        var chip = Assert.Single(bar.Chips);
+        Assert.StartsWith("Mistral ", chip.ChipText);
+        bar.ShownProvider = HAICtor.Core.Model.SessionProvider.Mistral;
+        Assert.Same(chip, bar.Detailed);
+        Assert.Empty(bar.Chips);
+
         bar.UpdateMistralPlan(null);
         Assert.False(bar.MistralPlan.IsVisible);
+        Assert.Null(bar.Detailed);
     }
 }

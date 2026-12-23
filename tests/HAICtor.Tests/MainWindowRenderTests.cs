@@ -183,6 +183,8 @@ public sealed class MainWindowRenderTests
 
                 tracker.Update(new StatusReading(new StatusLineData(null, 40,
                     new UsageWindow(23.4, now.AddHours(2)), new UsageWindow(61.5, now.AddDays(3))), now));
+                model.UpdateMistralPlan(new HAICtor.Core.Providers.Vibe.VibePlanUsage(84, null));
+                model.UpdateMemory(3600L * 1024 * 1024, 820L * 1024 * 1024);
                 var bitmap = UiThread.Render(bar, 900, 30, png);
 
                 Assert.Equal(Visibility.Visible, bar.Root.Visibility);

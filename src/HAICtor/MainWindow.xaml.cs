@@ -88,6 +88,8 @@ public partial class MainWindow : Window
         Statistics.Updated += (_, _) => _contentSearch.Refresh();
         UsageModel = new UsageBarViewModel(Sessions.Usage, estimates: Statistics.Estimates);
         UsageBar.DataContext = UsageModel;
+        Sessions.Bar.PropertyChanged += (_, _) =>
+            UsageModel.ShownProvider = Sessions.Bar.Current?.Provider ?? Core.Model.SessionProvider.Claude;
         Sessions.MistralPlanUsageChanged += (_, _) => UsageModel.UpdateMistralPlan(Sessions.MistralPlanUsage);
         UsageBar.StatisticsRequested += (_, _) => _statistics.Show();
         AddHandler(Chat.ImageViewer.RequestEvent, new RoutedEventHandler(OnImageViewRequest));

@@ -47,22 +47,66 @@
     <Border x:Name="Root" Background="{DynamicResource HaictorPanelBrush}"
             BorderBrush="{DynamicResource HaictorBorderBrush}" BorderThickness="0,1,0,0"
             Visibility="{Binding IsVisible, Converter={StaticResource Visible}}">
-        <DockPanel Margin="8,3" LastChildFill="False">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Cursor="Hand" MouseLeftButtonUp="OnMemoryClick">
-                <TextBlock Text="{Binding ShownMemoryText}" ToolTip="{Binding ShownMemoryToolTip}" VerticalAlignment="Center"
-                           Margin="0,0,16,0" />
-                <TextBlock Text="{Binding TotalMemoryText}" ToolTip="{Binding TotalMemoryToolTip}" VerticalAlignment="Center" />
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" ToolTip="{Binding ToolTipText}" Background="Transparent" Cursor="Hand"
-                        MouseLeftButtonUp="OnGaugesClick">
-                <ContentControl x:Name="FiveHourGauge" Content="{Binding FiveHour}" ContentTemplate="{StaticResource GaugeTemplate}" Focusable="False" />
-                <ContentControl x:Name="SevenDayGauge" Content="{Binding SevenDay}" ContentTemplate="{StaticResource GaugeTemplate}" Focusable="False" />
-            </StackPanel>
-            <!-- Forfait Mistral Vibe : lu par la commande /usage (démarrage, quart d'heure, fin d'un tour Mistral). Hors du
-                 panneau des jauges de Claude pour ne pas prendre son info-bulle, mais ouvre aussi les Statistiques. -->
-            <Border Background="Transparent" Cursor="Hand" MouseLeftButtonUp="OnGaugesClick">
-                <ContentControl x:Name="MistralPlanGauge" Content="{Binding MistralPlan}" ContentTemplate="{StaticResource GaugeTemplate}" Focusable="False" />
-            </Border>
+        <DockPanel Margin="8,3">
+            <TextBlock DockPanel.Dock="Right" Text="{Binding MemorySummary}" ToolTip="{Binding MemoryToolTip}"
+                       VerticalAlignment="Center" Cursor="Hand" MouseLeftButtonUp="OnMemoryClick" />
+            <!-- Fenêtre étroite : les pastilles passent à la ligne au lieu d'être coupées. -->
+            <WrapPanel>
+                <!-- Fournisseur de la session affichée : ses jauges en détail. -->
+                <StackPanel x:Name="DetailedProvider" Orientation="Horizontal" ToolTip="{Binding Detailed.Details}"
+                            Background="Transparent" Cursor="Hand" MouseLeftButtonUp="OnGaugesClick">
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Detailed}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <TextBlock Text="{Binding Detailed.Name}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <ItemsControl ItemsSource="{Binding Detailed.Gauges}" ItemTemplate="{StaticResource GaugeTemplate}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </StackPanel>
+                <!-- Les autres : une pastille chacun. -->
+                <ItemsControl x:Name="ProviderChips" ItemsSource="{Binding Chips}" Focusable="False" VerticalAlignment="Center">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,16,0" Background="Transparent" Cursor="Hand"
+                                        ToolTip="{Binding Details}" MouseLeftButtonUp="OnGaugesClick">
+                                <Ellipse Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,6,0">
+                                    <Ellipse.Style>
+                                        <Style TargetType="Ellipse">
+                                            <Setter Property="Fill" Value="{DynamicResource HaictorStateRunningBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Level}" Value="Warning">
+                                                    <Setter Property="Fill" Value="{DynamicResource HaictorUsageWarningBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Level}" Value="Critical">
+                                                    <Setter Property="Fill" Value="{DynamicResource HaictorStateFailedBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Ellipse.Style>
+                                </Ellipse>
+                                <TextBlock Text="{Binding ChipText}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding OverflowText}" ToolTip="{Binding OverflowDetails}" Style="{StaticResource UsageNote}"
+                           Margin="0" Cursor="Hand" MouseLeftButtonUp="OnGaugesClick" />
+            </WrapPanel>
         </DockPanel>
     </Border>
 </UserControl>

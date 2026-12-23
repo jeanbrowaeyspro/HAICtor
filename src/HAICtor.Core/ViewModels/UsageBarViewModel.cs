@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using HAICtor.Core.Activity;
 using HAICtor.Core.Localization;
+using HAICtor.Core.Model;
 using HAICtor.Core.Stats;
 
 namespace HAICtor.Core.ViewModels;
@@ -80,6 +81,48 @@ public sealed class UsageGaugeViewModel(string labelKey, bool dateOnly = false) 
 }
 
 /// <summary>
+/// Limites d'un fournisseur d'IA : ses jauges en détail quand la session affichée est la sienne, sinon une pastille avec
+/// sa limite la plus proche d'être atteinte.
+/// </summary>
+/// <param name="readText">Heure de la dernière lecture de ses limites, vide si elle n'est pas connue.</param>
+public sealed class ProviderUsageViewModel(SessionProvider provider, string name, Func<string> readText,
+    params UsageGaugeViewModel[] gauges) : ObservableObject
+{
+    public SessionProvider Provider => provider;
+
+    public string Name => name;
+
+    public IReadOnlyList<UsageGaugeViewModel> Gauges => gauges;
+
+    public bool IsVisible => gauges.Any(g => g.IsVisible);
+
+    private UsageGaugeViewModel? Worst => gauges.Where(g => g.IsVisible).MaxBy(g => g.Percent);
+
+    public double Percent => Worst?.Percent ?? 0;
+
+    public UsageLevel Level => Worst?.Level ?? UsageLevel.Normal;
+
+    /// <summary>"Mistral 18 %".</summary>
+    public string ChipText => $"{name} {Worst?.PercentText}";
+
+    /// <summary>Détail de la pastille : une ligne par jauge, puis l'heure de lecture.</summary>
+    public string Details => string.Join(Environment.NewLine, gauges.Where(g => g.IsVisible)
+        .Select(g => string.Join("  ·  ", new[] { $"{g.Label} {g.PercentText}", g.ResetText, g.ReachedText }.Where(t => t.Length > 0)))
+        .Append(readText())
+        .Where(line => line.Length > 0)
+        .Prepend(name));
+
+    public void Refresh()
+    {
+        OnPropertyChanged(nameof(IsVisible));
+        OnPropertyChanged(nameof(Percent));
+        OnPropertyChanged(nameof(Level));
+        OnPropertyChanged(nameof(ChipText));
+        OnPropertyChanged(nameof(Details));
+    }
+}
+
+/// <summary>
 /// Barre d'état en bas de la fenêtre : jauges des limites de 5 h et de la semaine (<see cref="UsageTracker"/>),
 /// mises à jour à chaque lecture des limites et à chaque prévision, par <see cref="Refresh"/> (remise à zéro passée) et au changement de langue.
 /// </summary>
@@ -95,6 +138,13 @@ public sealed class UsageBarViewModel : ObservableObject, IDisposable
         _tracker = tracker;
         _estimates = estimates;
         _clock = clock ?? (() => DateTimeOffset.Now);
+        Providers =
+        [
+            new(SessionProvider.Claude, "Claude", () => ToolTipText, FiveHour, SevenDay),
+            new(SessionProvider.Mistral, "Mistral", () => _mistralReadAt is { } at && MistralPlan.IsVisible
+                ? Localizer.Instance.Format("Plan read at {0}", UsageGaugeViewModel.TimeText(at, _clock()))
+                : "", MistralPlan),
+        ];
         _tracker.Changed += OnUsageChanged;
         if (_estimates is not null)
             _estimates.Changed += OnUsageChanged;
@@ -109,28 +159,83 @@ public sealed class UsageBarViewModel : ObservableObject, IDisposable
     /// <summary>Forfait Mistral Vibe, masqué tant qu'aucune session Mistral ne l'a lu.</summary>
     public UsageGaugeViewModel MistralPlan { get; } = new("Vibe plan", dateOnly: true);
 
-    public bool IsVisible => FiveHour.IsVisible || SevenDay.IsVisible || MistralPlan.IsVisible || _totalBytes is not null;
+    public bool IsVisible => Providers.Any(p => p.IsVisible) || _totalBytes is not null;
+
+    /// <summary>Tous les fournisseurs, limites connues ou non.</summary>
+    public IReadOnlyList<ProviderUsageViewModel> Providers { get; }
+
+    private SessionProvider _shownProvider = SessionProvider.Claude;
+
+    /// <summary>Fournisseur de la session affichée : ses jauges sont en détail, les autres en pastilles.</summary>
+    public SessionProvider ShownProvider
+    {
+        get => _shownProvider;
+        set
+        {
+            if (_shownProvider == value)
+                return;
+            _shownProvider = value;
+            NotifyProviders();
+        }
+    }
+
+    /// <summary>Fournisseur en détail, null si ses limites ne sont pas connues.</summary>
+    public ProviderUsageViewModel? Detailed => Providers.FirstOrDefault(p => p.Provider == _shownProvider && p.IsVisible);
+
+    /// <summary>Pastilles affichées au plus, hors limites en alerte.</summary>
+    public const int MaxChips = 3;
+
+    /// <summary>Autres fournisseurs en pastilles, le plus chargé d'abord.</summary>
+    public IReadOnlyList<ProviderUsageViewModel> Chips => Split(Providers, _shownProvider).Chips;
+
+    /// <summary>"+2" : fournisseurs sans place pour une pastille, vide s'il n'y en a pas.</summary>
+    public string OverflowText => Split(Providers, _shownProvider).Overflow is { Count: > 0 } rest ? $"+{rest.Count}" : "";
+
+    public string OverflowDetails => string.Join(Environment.NewLine + Environment.NewLine,
+        Split(Providers, _shownProvider).Overflow.Select(p => p.Details));
+
+    /// <summary>Pastilles et débordement : un fournisseur en jaune ou en rouge garde toujours sa pastille.</summary>
+    public static (IReadOnlyList<ProviderUsageViewModel> Chips, IReadOnlyList<ProviderUsageViewModel> Overflow) Split(
+        IEnumerable<ProviderUsageViewModel> providers, SessionProvider shown)
+    {
+        var others = providers.Where(p => p.IsVisible && p.Provider != shown).OrderByDescending(p => p.Percent).ToList();
+        var count = Math.Max(Math.Min(others.Count, MaxChips), others.Count(p => p.Level != UsageLevel.Normal));
+        return (others.Take(count).ToList(), others.Skip(count).ToList());
+    }
+
+    private void NotifyProviders()
+    {
+        foreach (var provider in Providers)
+            provider.Refresh();
+        OnPropertyChanged(nameof(Detailed));
+        OnPropertyChanged(nameof(Chips));
+        OnPropertyChanged(nameof(OverflowText));
+        OnPropertyChanged(nameof(OverflowDetails));
+    }
+
+    private DateTimeOffset? _mistralReadAt;
 
     /// <summary>Forfait Mistral Vibe relu (démarrage, tous les quarts d'heure, fin d'un tour d'une session Mistral) ; null : jauge masquée.</summary>
     public void UpdateMistralPlan(Providers.Vibe.VibePlanUsage? usage)
     {
         var resets = usage?.ResetsOn is { } day ? new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue)) : (DateTimeOffset?)null;
+        _mistralReadAt = usage is null ? null : _clock();
         MistralPlan.Update(usage is null ? null : new UsageGauge(usage.Percent, resets), _clock());
+        NotifyProviders();
         OnPropertyChanged(nameof(IsVisible));
     }
 
     private long? _totalBytes;
     private long? _shownBytes;
 
-    /// <summary>"RAM totale 3,4 Go" : HAICtor et tous les processus de Claude Code et de Claude.</summary>
-    public string TotalMemoryText => _totalBytes is { } bytes ? Localizer.Instance.Format("RAM total {0}", MemoryText(bytes)) : "";
+    /// <summary>"RAM 820 Mo / 3,4 Go" : session affichée puis total ; le total seul sans session affichée.</summary>
+    public string MemorySummary => _totalBytes is not { } total ? ""
+        : _shownBytes is { } shown ? Localizer.Instance.Format("RAM {0} / {1}", MemoryText(shown), MemoryText(total))
+        : Localizer.Instance.Format("RAM {0}", MemoryText(total));
 
-    /// <summary>"RAM session 820 Mo" : session affichée, vide s'il n'y en a pas.</summary>
-    public string ShownMemoryText => _shownBytes is { } bytes ? Localizer.Instance.Format("RAM session {0}", MemoryText(bytes)) : "";
-
-    public string TotalMemoryToolTip => Localizer.Instance["RAM used by HAICtor and all Claude Code and Claude processes"];
-
-    public string ShownMemoryToolTip => Localizer.Instance["RAM used by the session shown, terminal included"];
+    public string MemoryToolTip => (_shownBytes is null ? ""
+            : Localizer.Instance["RAM used by the session shown, terminal included"] + " / " + Environment.NewLine)
+        + Localizer.Instance["RAM used by HAICtor and all Claude Code and Claude processes"];
 
     public const long BytesPerGigabyte = 1024L * 1024 * 1024;
 
@@ -154,10 +259,8 @@ public sealed class UsageBarViewModel : ObservableObject, IDisposable
     private void NotifyMemory()
     {
         OnPropertyChanged(nameof(IsVisible));
-        OnPropertyChanged(nameof(TotalMemoryText));
-        OnPropertyChanged(nameof(ShownMemoryText));
-        OnPropertyChanged(nameof(TotalMemoryToolTip));
-        OnPropertyChanged(nameof(ShownMemoryToolTip));
+        OnPropertyChanged(nameof(MemorySummary));
+        OnPropertyChanged(nameof(MemoryToolTip));
     }
 
     /// <summary>Infobulle : heure de la dernière lecture des limites, et sa source si c'est la barre d'état de Claude Code.</summary>
@@ -176,6 +279,7 @@ public sealed class UsageBarViewModel : ObservableObject, IDisposable
                     ? "Usage limits of the account, read at {0}"
                     : "Usage limits of the account, read at {0} in the Claude Code status line",
                 UsageGaugeViewModel.TimeText(current.At, now));
+        NotifyProviders();
         NotifyMemory();
         OnPropertyChanged(nameof(ToolTipText));
     }
