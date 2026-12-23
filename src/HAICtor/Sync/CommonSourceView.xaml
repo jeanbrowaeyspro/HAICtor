@@ -1,0 +1,49 @@
+<UserControl x:Class="HAICtor.Sync.CommonSourceView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:HAICtor.Localization">
+    <StackPanel>
+        <TextBlock Style="{StaticResource SectionTitle}" Margin="0,24,0,6" Text="{l:Tr 'Common source of the agents'}" />
+        <TextBlock Style="{StaticResource MutedWrapText}"
+                   Text="{l:Tr 'Your general instructions and your rules are written once, in the .haictor folder of your profile, and each agent (Claude Code, Codex, Mistral Vibe) reads them there. HAICtor then changes the instruction files of the agents.'}" />
+
+        <Button x:Name="EnableButton" MinWidth="110" Margin="0,8,0,0" HorizontalAlignment="Left" Content="{l:Tr 'Activate...'}"
+                Click="OnEnableClick" Visibility="{Binding CanEnable, Converter={StaticResource Visible}}" />
+
+        <WrapPanel x:Name="ProposalButtons" Margin="0,8,0,0" Visibility="{Binding HasProposal, Converter={StaticResource Visible}}">
+            <Button MinWidth="110" Margin="0,0,8,4" Content="{l:Tr 'Open the folder'}" Click="OnOpenProposalClick" />
+            <Button MinWidth="110" Margin="0,0,8,4" Content="{l:Tr 'Refresh'}" Click="OnRefreshClick" />
+            <Button x:Name="ValidateButton" MinWidth="110" Margin="0,0,8,4" Content="{l:Tr 'Apply the proposal...'}"
+                    IsEnabled="{Binding CanValidate}" Click="OnValidateClick" Style="{DynamicResource AccentButtonStyle}" />
+            <Button MinWidth="110" Margin="0,0,0,4" Content="{l:Tr 'Discard the proposal'}" Click="OnDiscardClick" />
+        </WrapPanel>
+
+        <StackPanel x:Name="EnabledPanel" Visibility="{Binding IsEnabled, Converter={StaticResource Visible}}">
+            <ItemsControl ItemsSource="{Binding Agents}" Focusable="False" Margin="0,8,0,0">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel Margin="0,0,0,4" MinHeight="30">
+                            <Button DockPanel.Dock="Right" MinWidth="110" Margin="8,0,0,0" Content="{l:Tr 'Put back'}" Click="OnRepairClick"
+                                    Visibility="{Binding CanRepair, Converter={StaticResource Visible}}" />
+                            <TextBlock Text="{Binding Text, Mode=OneWay}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        </DockPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Style="{StaticResource MutedWrapText}"
+                       Text="{l:Tr 'Codex runs the link only once you have approved it: type /hooks in Codex.'}" />
+            <Button MinWidth="110" Margin="0,8,0,0" HorizontalAlignment="Left" Content="{l:Tr 'Deactivate...'}" Click="OnDisableClick" />
+        </StackPanel>
+
+        <TextBlock x:Name="StatusLine" Margin="0,8,0,0" Text="{Binding StatusText}" TextWrapping="Wrap" />
+        <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto" Visibility="{Binding HasRemarks, Converter={StaticResource Visible}}">
+            <ItemsControl ItemsSource="{Binding Remarks}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Mode=OneWay}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </StackPanel>
+</UserControl>
