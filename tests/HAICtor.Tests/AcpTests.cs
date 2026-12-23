@@ -6,6 +6,8 @@ using HAICtor.Core.Chat;
 using HAICtor.Core.Compaction;
 using HAICtor.Core.Diagnostics;
 using HAICtor.Core.Providers.Acp;
+using HAICtor.Core.Providers.Rpc;
+using HAICtor.Core.Providers;
 using HAICtor.Core.Providers.Vibe;
 using HAICtor.Core.Sessions;
 using HAICtor.Core.Transcripts;
@@ -30,7 +32,7 @@ public class AcpTests
         using var client = agent.Client();
 
         await client.InitializeAsync("HAICtor", "1.0").WaitAsync(Timeout);
-        var error = await Assert.ThrowsAsync<AcpException>(() => client.NewSessionAsync("C:\\Projet").WaitAsync(Timeout));
+        var error = await Assert.ThrowsAsync<RpcException>(() => client.NewSessionAsync("C:\\Projet").WaitAsync(Timeout));
 
         Assert.Equal(["browser-auth"], client.AuthMethods);
         Assert.Equal(AcpClient.AuthRequiredCode, error.Code);
@@ -103,7 +105,7 @@ public class AcpTests
         agent.Send("{\"jsonrpc\":\"2.0\",\"id\":1.5,\"result\":{}}");
         agent.Send("{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":12}");
         agent.Send("{\"jsonrpc\":\"2.0\",\"id\":1,\"error\":" + error + "}");
-        var refused = await Assert.ThrowsAsync<AcpException>(() => asked.WaitAsync(Timeout));
+        var refused = await Assert.ThrowsAsync<RpcException>(() => asked.WaitAsync(Timeout));
 
         Assert.Equal(code, refused.Code);
         Assert.Equal(message, refused.Message);
@@ -198,7 +200,7 @@ public class AcpTests
         var directory = Path.Combine(Path.GetTempPath(), "haictor-vibe-threads-" + Guid.NewGuid());
         try
         {
-            var threads = new VibeThreads(directory);
+            var threads = new AgentThreads(directory);
             var entries = new[] { new TranscriptEntry(TranscriptEntryKind.Prompt, DateTimeOffset.Now, null, "Bonjour") };
 
             threads.Save("abc-123", entries);
@@ -783,7 +785,7 @@ public class AcpTests
         }
 
         /// <summary>Liaison seule, lecture pas encore lancée.</summary>
-        public AcpConnection Connection() => new(new ChannelReader(_toClient.Reader), new ChannelWriter(_fromClient.Writer));
+        public RpcConnection Connection() => new(new ChannelReader(_toClient.Reader), new ChannelWriter(_fromClient.Writer));
 
         /// <summary>Ligne envoyée telle quelle au client.</summary>
         public void Send(string line) => _toClient.Writer.TryWrite(line);

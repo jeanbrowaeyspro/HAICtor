@@ -477,7 +477,7 @@ public sealed class SessionControls : ObservableObject
                 await send();
             }
             catch (Exception exception) when (exception is IOException or ObjectDisposedException or InvalidOperationException
-                                                  or Providers.Acp.AcpException)
+                                                  or Providers.Rpc.RpcException)
             {
                 // Terminal fermé entre-temps, ou réglage refusé par l'agent : l'envoi n'a plus lieu d'être, les suivants partent.
             }

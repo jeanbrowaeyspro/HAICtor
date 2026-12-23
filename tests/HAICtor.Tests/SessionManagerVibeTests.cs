@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using HAICtor.Chat;
 using HAICtor.Core.Model;
 using HAICtor.Core.Notifications;
+using HAICtor.Core.Providers;
 using HAICtor.Core.Providers.Vibe;
 using HAICtor.Core.Settings;
 using HAICtor.Core.Speech;
@@ -84,7 +85,7 @@ public sealed partial class SessionManagerTests
         session.Provider = SessionProvider.Mistral;
         session.NeverStarted = false;
         session.VibeSessionId = "vibe-" + name;
-        new VibeThreads(fixture.Store.Paths.VibeThreadsDirectory).Save(session.VibeSessionId, []);
+        new AgentThreads(fixture.Store.Paths.VibeThreadsDirectory).Save(session.VibeSessionId, []);
         fixture.Sidebar.Rebuild();
         return session;
     }

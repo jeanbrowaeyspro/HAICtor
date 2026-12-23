@@ -2,6 +2,7 @@ using HAICtor.Core.Diagnostics;
 using HAICtor.Core.Localization;
 using HAICtor.Core.Model;
 using HAICtor.Core.Prerequisites;
+using HAICtor.Core.Providers;
 using HAICtor.Core.Providers.Vibe;
 
 namespace HAICtor.Sessions;
@@ -56,7 +57,7 @@ internal sealed partial class SessionManager
                 return;
             SetMistralPlan(usage);
         }
-        catch (Exception exception) when (exception is Core.Providers.Acp.AcpException or IOException or InvalidOperationException
+        catch (Exception exception) when (exception is Core.Providers.Rpc.RpcException or IOException or InvalidOperationException
                                               or System.ComponentModel.Win32Exception)
         {
             // Hors ligne ou Vibe en échec : dernière jauge gardée.
@@ -100,9 +101,9 @@ internal sealed partial class SessionManager
     private VibeSession? FindVibe(Session session) => _vibe.GetValueOrDefault(session.Id);
 
     /// <summary>Copies des fils Mistral gardées par HAICtor.</summary>
-    private VibeThreads VibeThreads => _vibeThreads ??= new VibeThreads(_store.Paths.VibeThreadsDirectory);
+    private AgentThreads VibeThreads => _vibeThreads ??= new AgentThreads(_store.Paths.VibeThreadsDirectory);
 
-    private VibeThreads? _vibeThreads;
+    private AgentThreads? _vibeThreads;
 
     /// <summary>Chemin de vibe-acp, null si Mistral Vibe n'est pas installé ; remplaçable pour les tests.</summary>
     internal Func<string?> VibeAcp { get; init; } = () => ExternalTools.Shared.VibeAcp;
@@ -178,7 +179,7 @@ internal sealed partial class SessionManager
         {
             opened = login ? await vibe.LoginAsync() : await vibe.OpenAsync();
         }
-        catch (Exception exception) when (exception is Core.Providers.Acp.AcpException or IOException)
+        catch (Exception exception) when (exception is Core.Providers.Rpc.RpcException or IOException)
         {
             Log.Error($"Ouverture de la session Mistral \"{vibe.Session.Name}\" en échec", exception);
             if (FindVibe(vibe.Session) == vibe)

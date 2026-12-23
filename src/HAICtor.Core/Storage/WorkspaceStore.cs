@@ -1,4 +1,5 @@
 using HAICtor.Core.Model;
+using HAICtor.Core.Providers;
 using HAICtor.Core.Providers.Vibe;
 using HAICtor.Core.Relay;
 using HAICtor.Core.Sessions;
@@ -565,7 +566,7 @@ public sealed class WorkspaceStore
     /// <param name="projectsRootOf">Dossier projects de Claude Code selon les variables de l'environnement.</param>
     public int RemoveSessionsWithoutTranscript(Func<IReadOnlyDictionary<string, string>, string> projectsRootOf)
     {
-        var threads = new VibeThreads(_paths.VibeThreadsDirectory);
+        var threads = new AgentThreads(_paths.VibeThreadsDirectory);
         var lost = Sessions
             .Where(s => !s.NeverStarted && s.Provider == SessionProvider.Mistral && s.IsArchived && !threads.Exists(s.VibeSessionId))
             .ToHashSet();

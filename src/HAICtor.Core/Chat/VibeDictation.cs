@@ -113,7 +113,7 @@ public sealed class VibeDictation : ChatDictation
         {
             return await call();
         }
-        catch (Exception exception) when (exception is Providers.Acp.AcpException or IOException
+        catch (Exception exception) when (exception is Providers.Rpc.RpcException or IOException
                                               or ObjectDisposedException or OperationCanceledException)
         {
             return exception.Message;

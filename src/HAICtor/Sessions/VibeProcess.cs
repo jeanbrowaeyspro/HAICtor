@@ -3,6 +3,7 @@ using System.Text;
 using HAICtor.Core.Diagnostics;
 using HAICtor.Core.Prerequisites;
 using HAICtor.Core.Providers.Acp;
+using HAICtor.Core.Providers.Rpc;
 using HAICtor.Dialogs;
 using HAICtor.Terminal.Processes;
 
@@ -33,7 +34,7 @@ internal sealed class VibeProcess : IDisposable
             _job.AddProcess(_process);
             _process.Exited += (_, _) => Exited?.Invoke(this, EventArgs.Empty);
             DrainErrors(_process.StandardError).Forget();
-            var connection = new AcpConnection(_process.StandardOutput, _process.StandardInput);
+            var connection = new RpcConnection(_process.StandardOutput, _process.StandardInput);
             connection.Closed += _ => Exited?.Invoke(this, EventArgs.Empty);
             Client = new AcpClient(connection);
             connection.Start();

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using HAICtor.Core.Providers.Rpc;
 using HAICtor.Core.Json;
 
 namespace HAICtor.Core.Providers.Acp;
@@ -58,9 +59,9 @@ public sealed class AcpClient : IDisposable
     /// <summary>Erreur de l'agent quand le compte n'est pas connecté (Vibe : "Sign in to Mistral to continue.").</summary>
     public const int AuthRequiredCode = -32000;
 
-    private readonly AcpConnection _connection;
+    private readonly RpcConnection _connection;
 
-    public AcpClient(AcpConnection connection)
+    public AcpClient(RpcConnection connection)
     {
         _connection = connection;
         _connection.Notification += OnNotification;
@@ -103,7 +104,7 @@ public sealed class AcpClient : IDisposable
     public async Task<AcpSession> NewSessionAsync(string cwd, CancellationToken cancellation = default)
     {
         var result = await _connection.RequestAsync("session/new", SessionParameters(null, cwd), cancellation);
-        return new AcpSession(JsonText.Text(result, "sessionId") ?? throw new AcpException(0, "No session id."), ReadOptions(result));
+        return new AcpSession(JsonText.Text(result, "sessionId") ?? throw new RpcException(0, "No session id."), ReadOptions(result));
     }
 
     /// <summary>Reprend une session enregistrée : l'agent rejoue son historique en session/update avant de répondre.</summary>

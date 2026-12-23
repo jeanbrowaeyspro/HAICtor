@@ -2,27 +2,27 @@ using HAICtor.Core.Diagnostics;
 using HAICtor.Core.Storage;
 using HAICtor.Core.Transcripts;
 
-namespace HAICtor.Core.Providers.Vibe;
+namespace HAICtor.Core.Providers;
 
 /// <summary>
 /// Copies des fils des sessions Mistral Vibe gardées par HAICtor (éléments du fil déjà convertis), une par session
 /// Vibe : une session arrêtée ou passée par Mistral s'affiche sans relancer Vibe ni lire ses fichiers.
 /// </summary>
-public sealed class VibeThreads(string directory)
+public sealed class AgentThreads(string directory)
 {
     /// <summary>Fichier de la copie, null pour un identifiant qui ne peut pas servir de nom de fichier.</summary>
-    public string? PathOf(string vibeSessionId) =>
-        vibeSessionId.Length == 0 || vibeSessionId.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
+    public string? PathOf(string sessionId) =>
+        sessionId.Length == 0 || sessionId.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
             ? null
-            : Path.Combine(directory, vibeSessionId + ".json");
+            : Path.Combine(directory, sessionId + ".json");
 
     /// <summary>La copie existe.</summary>
-    public bool Exists(string? vibeSessionId) => vibeSessionId is not null && PathOf(vibeSessionId) is { } path && File.Exists(path);
+    public bool Exists(string? sessionId) => sessionId is not null && PathOf(sessionId) is { } path && File.Exists(path);
 
     /// <summary>Éléments de la copie ; vide si elle n'existe pas ou ne se lit pas.</summary>
-    public IReadOnlyList<TranscriptEntry> Read(string vibeSessionId)
+    public IReadOnlyList<TranscriptEntry> Read(string sessionId)
     {
-        if (PathOf(vibeSessionId) is not { } path)
+        if (PathOf(sessionId) is not { } path)
             return [];
         try
         {
@@ -30,15 +30,15 @@ public sealed class VibeThreads(string directory)
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            Log.Warning($"Copie du fil Mistral {vibeSessionId} illisible", exception);
+            Log.Warning($"Copie du fil {sessionId} illisible", exception);
             return [];
         }
     }
 
     /// <summary>Remplace la copie ; un échec d'écriture est seulement journalisé.</summary>
-    public void Save(string vibeSessionId, IReadOnlyList<TranscriptEntry> entries)
+    public void Save(string sessionId, IReadOnlyList<TranscriptEntry> entries)
     {
-        if (PathOf(vibeSessionId) is not { } path)
+        if (PathOf(sessionId) is not { } path)
             return;
         try
         {
@@ -47,7 +47,7 @@ public sealed class VibeThreads(string directory)
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            Log.Warning($"Copie du fil Mistral {vibeSessionId} non écrite", exception);
+            Log.Warning($"Copie du fil {sessionId} non écrite", exception);
         }
     }
 }

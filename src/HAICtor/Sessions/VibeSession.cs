@@ -10,6 +10,8 @@ using HAICtor.Core.Memory;
 using HAICtor.Core.Model;
 using HAICtor.Core.Notifications;
 using HAICtor.Core.Providers.Acp;
+using HAICtor.Core.Providers.Rpc;
+using HAICtor.Core.Providers;
 using HAICtor.Core.Providers.Vibe;
 using HAICtor.Core.Relay;
 using HAICtor.Core.Sessions;
@@ -34,7 +36,7 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
     private readonly IReadOnlyDictionary<string, string> _variables;
     private readonly Dispatcher _dispatcher;
     private readonly SessionOptions _wanted;
-    private readonly VibeThreads _threads;
+    private readonly AgentThreads _threads;
     private List<TranscriptEntry> _thread = [];
     private VibeProcess? _vibe;
     private bool _inTerminal;
@@ -51,7 +53,7 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
     /// <param name="options">Choix voulus (mode, modèle, réflexion), appliqués s'ils existent dans Vibe.</param>
     public VibeSession(Session session, string vibeAcp, string workingDirectory, IReadOnlyDictionary<string, string> variables,
         SessionOptions options, TerminalPalette palette, Func<TerminalLaunchSpec> createShellSpec, PastedImageFolder? pastedImages,
-        Dispatcher dispatcher, VibeThreads threads)
+        Dispatcher dispatcher, AgentThreads threads)
     {
         _threads = threads;
         Session = session;
@@ -175,7 +177,7 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
         {
             await Agent.OpenAsync(Session.VibeSessionId, AboutContent.Version);
         }
-        catch (AcpException exception) when (exception.Code == AcpClient.AuthRequiredCode)
+        catch (RpcException exception) when (exception.Code == AcpClient.AuthRequiredCode)
         {
             Log.Info($"Session Mistral \"{Session.Name}\" : compte Mistral non connecté");
             Controls.ReportLoginRequired(DateTimeOffset.Now);
@@ -223,7 +225,7 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
             if (stop == "end_turn" && Suggests())
                 RefreshSuggestionAsync(suggestionVersion).Forget();
         }
-        catch (Exception exception) when (exception is AcpException or IOException)
+        catch (Exception exception) when (exception is RpcException or IOException)
         {
             if (_inTerminal)
                 return;
@@ -272,7 +274,7 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
             var reply = await Agent.QuietCommandAsync(request);
             summary = string.IsNullOrWhiteSpace(reply) ? null : reply.Trim();
         }
-        catch (Exception exception) when (exception is AcpException or IOException)
+        catch (Exception exception) when (exception is RpcException or IOException)
         {
             Log.Error($"Session Mistral \"{Session.Name}\" : résumé en échec", exception);
         }
@@ -283,7 +285,7 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
             {
                 await SetChoiceAsync(VibeAgent.ModelConfigId, back);
             }
-            catch (Exception exception) when (exception is AcpException or IOException)
+            catch (Exception exception) when (exception is RpcException or IOException)
             {
                 Log.Info($"Session Mistral \"{Session.Name}\" : modèle d'avant le résumé non remis ({exception.Message})");
             }
@@ -330,7 +332,7 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
             var usage = await Agent.RefreshPlanUsageAsync();
             PlanUsageChanged?.Invoke(this, usage);
         }
-        catch (Exception exception) when (exception is AcpException or IOException)
+        catch (Exception exception) when (exception is RpcException or IOException)
         {
             Log.Info($"Session Mistral \"{Session.Name}\" : quota du forfait non lu ({exception.Message})");
         }
@@ -351,7 +353,7 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
             ShowSuggestion(version, suggestion);
         }
         // Session fermée pendant le calcul : client disposé (ObjectDisposedException) ou demande annulée.
-        catch (Exception exception) when (exception is AcpException or IOException or InvalidOperationException
+        catch (Exception exception) when (exception is RpcException or IOException or InvalidOperationException
                                               || (_disposed && exception is OperationCanceledException))
         {
             if (!_disposed)
@@ -376,7 +378,7 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
             await SetChoiceAsync(VibeAgent.ModelConfigId, _wanted.Model);
             await SetChoiceAsync(VibeAgent.ThinkingConfigId, ModelCatalog.NearestEffort(_wanted.Effort, Current(VibeAgent.ModelConfigId)));
         }
-        catch (Exception exception) when (exception is AcpException or IOException)
+        catch (Exception exception) when (exception is RpcException or IOException)
         {
             Log.Info($"Session Mistral \"{Session.Name}\" : réglages non appliqués ({exception.Message})");
         }
@@ -510,7 +512,7 @@ internal sealed class VibeSession : IRunningSession, ISessionConsole, ISessionOp
         {
             await Agent.ReopenAsync(_vibe.Client, AboutContent.Version);
         }
-        catch (Exception exception) when (exception is AcpException or IOException)
+        catch (Exception exception) when (exception is RpcException or IOException)
         {
             Log.Error($"Session Mistral \"{Session.Name}\" : reprise après le terminal refusée", exception);
             Agent.Transcript.AddNotice("Mistral Vibe", exception.Message);

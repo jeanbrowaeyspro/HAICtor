@@ -2,6 +2,7 @@ using HAICtor.Accounts;
 using HAICtor.Core.Diagnostics;
 using HAICtor.Core.Prerequisites;
 using HAICtor.Core.Providers.Acp;
+using HAICtor.Core.Providers.Rpc;
 using HAICtor.Core.Providers.Vibe;
 using HAICtor.Core.Sessions;
 
@@ -30,7 +31,7 @@ internal static class MistralModels
                     return session.Option(VibeAgent.ModelConfigId)?.Choices ?? [];
                 }));
         }
-        catch (Exception exception) when (exception is AcpException or IOException or InvalidOperationException
+        catch (Exception exception) when (exception is RpcException or IOException or InvalidOperationException
                                               or System.ComponentModel.Win32Exception)
         {
             Log.Info($"Liste des modèles Mistral non lue ({exception.Message})");

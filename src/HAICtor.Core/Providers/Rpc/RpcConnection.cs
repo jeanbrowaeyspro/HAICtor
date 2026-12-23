@@ -3,20 +3,20 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using HAICtor.Core.Diagnostics;
 
-namespace HAICtor.Core.Providers.Acp;
+namespace HAICtor.Core.Providers.Rpc;
 
 /// <summary>Erreur JSON-RPC renvoyée par l'agent (code et message).</summary>
-public sealed class AcpException(int code, string message) : Exception(message)
+public sealed class RpcException(int code, string message) : Exception(message)
 {
     public int Code { get; } = code;
 }
 
 /// <summary>
-/// Liaison JSON-RPC 2.0 avec un agent ACP (Agent Client Protocol), un message JSON par ligne sur l'entrée et la
+/// Liaison JSON-RPC 2.0 avec un agent (ACP pour Mistral Vibe, app-server pour Codex), un message JSON par ligne sur l'entrée et la
 /// sortie standard du processus. Requêtes de l'agent (autorisations) transmises à <see cref="RequestHandler"/>,
 /// notifications (session/update) à <see cref="Notification"/>, levées sur le thread de lecture.
 /// </summary>
-public sealed class AcpConnection : IDisposable
+public sealed class RpcConnection : IDisposable
 {
     private readonly TextReader _input;
     private readonly TextWriter _output;
@@ -25,7 +25,7 @@ public sealed class AcpConnection : IDisposable
     private long _nextId;
     private int _closed;
 
-    public AcpConnection(TextReader input, TextWriter output)
+    public RpcConnection(TextReader input, TextWriter output)
     {
         _input = input;
         _output = output;
@@ -39,7 +39,7 @@ public sealed class AcpConnection : IDisposable
 
     /// <summary>
     /// Réponse à une requête de l'agent (méthode, paramètres) ; null ou absent : "méthode inconnue". Une exception
-    /// <see cref="AcpException"/> est renvoyée comme erreur JSON-RPC.
+    /// <see cref="RpcException"/> est renvoyée comme erreur JSON-RPC.
     /// </summary>
     public Func<string, JsonElement, Task<JsonNode?>>? RequestHandler { get; set; }
 
@@ -48,7 +48,7 @@ public sealed class AcpConnection : IDisposable
     /// <summary>Lance la lecture des messages de l'agent, en tâche de fond.</summary>
     public Task Start() => Task.Run(ReadLoopAsync);
 
-    /// <summary>Requête à l'agent ; résultat JSON, ou <see cref="AcpException"/> si l'agent répond par une erreur.</summary>
+    /// <summary>Requête à l'agent ; résultat JSON, ou <see cref="RpcException"/> si l'agent répond par une erreur.</summary>
     public async Task<JsonElement> RequestAsync(string method, JsonNode? parameters, CancellationToken cancellation = default)
     {
         var id = Interlocked.Increment(ref _nextId);
@@ -138,7 +138,7 @@ public sealed class AcpConnection : IDisposable
         }
         catch (Exception exception)
         {
-            Log.Error("Message ACP non traité", exception);
+            Log.Error("Message JSON-RPC non traité", exception);
         }
     }
 
@@ -166,12 +166,12 @@ public sealed class AcpConnection : IDisposable
     }
 
     /// <summary>Erreur de l'agent, code 0 et message vide pour ce qui manque ou n'a pas la forme prévue.</summary>
-    private static AcpException Error(JsonElement error)
+    private static RpcException Error(JsonElement error)
     {
         if (error.ValueKind != JsonValueKind.Object)
-            return new AcpException(0, Text(error) ?? "");
+            return new RpcException(0, Text(error) ?? "");
         var code = error.TryGetProperty("code", out var c) && c.ValueKind == JsonValueKind.Number && c.TryGetInt32(out var value) ? value : 0;
-        return new AcpException(code, error.TryGetProperty("message", out var text) ? Text(text) ?? "" : "");
+        return new RpcException(code, error.TryGetProperty("message", out var text) ? Text(text) ?? "" : "");
     }
 
     private static string? Text(JsonElement element) => element.ValueKind == JsonValueKind.String ? element.GetString() : null;
@@ -187,14 +187,14 @@ public sealed class AcpConnection : IDisposable
             else
                 answer["result"] = result;
         }
-        catch (AcpException exception)
+        catch (RpcException exception)
         {
             answer["error"] = new JsonObject { ["code"] = exception.Code, ["message"] = exception.Message };
         }
         catch (Exception exception)
         {
             // Sans réponse, l'agent attendrait sans fin.
-            Log.Error($"Requête ACP {method} en échec", exception);
+            Log.Error($"Requête JSON-RPC {method} en échec", exception);
             answer["error"] = new JsonObject { ["code"] = -32603, ["message"] = "Internal error" };
         }
         await WriteAsync(answer);
@@ -213,5 +213,5 @@ public sealed class AcpConnection : IDisposable
     }
 
     private static void Fail(TaskCompletionSource<JsonElement> pending) =>
-        pending.TrySetException(new IOException("ACP agent closed."));
+        pending.TrySetException(new IOException("Agent closed."));
 }

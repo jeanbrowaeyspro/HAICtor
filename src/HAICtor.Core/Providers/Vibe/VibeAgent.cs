@@ -4,6 +4,7 @@ using HAICtor.Core.Chat;
 using HAICtor.Core.Diagnostics;
 using HAICtor.Core.Json;
 using HAICtor.Core.Providers.Acp;
+using HAICtor.Core.Providers.Rpc;
 using HAICtor.Core.Relay;
 using HAICtor.Core.Sessions;
 using HAICtor.Core.Transcripts;
@@ -79,7 +80,7 @@ public sealed class VibeAgent : IVoiceTranscriber, IDisposable
 
     /// <summary>
     /// Initialise l'agent puis reprend la session <paramref name="sessionId"/> (son historique est rejoué) ou en ouvre une
-    /// nouvelle. Compte non connecté : <see cref="AcpException"/> de code <see cref="AcpClient.AuthRequiredCode"/>.
+    /// nouvelle. Compte non connecté : <see cref="RpcException"/> de code <see cref="AcpClient.AuthRequiredCode"/>.
     /// </summary>
     public async Task OpenAsync(string? sessionId, string clientVersion)
     {
@@ -343,7 +344,7 @@ public sealed class VibeAgent : IVoiceTranscriber, IDisposable
                 var options = await _client.SetOptionAsync(id, configId, value);
                 _post(() => SetOptions(options));
             }
-            catch (Exception exception) when (exception is AcpException or IOException or ObjectDisposedException
+            catch (Exception exception) when (exception is RpcException or IOException or ObjectDisposedException
                                                   or InvalidOperationException)
             {
                 Log.Info($"Réglage choisi pendant le tour non appliqué ({configId} : {exception.Message})");

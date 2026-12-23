@@ -103,7 +103,7 @@ public sealed class MistralAccountViewModel(IMistralAuth auth) : ObservableObjec
             return null;
         }
         catch (Exception exception) when (exception is IOException or InvalidOperationException
-                                              or System.ComponentModel.Win32Exception or Providers.Acp.AcpException)
+                                              or System.ComponentModel.Win32Exception or Providers.Rpc.RpcException)
         {
             return exception.Message;
         }
