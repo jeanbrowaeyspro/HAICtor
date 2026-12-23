@@ -6,6 +6,9 @@ rubrique et en reprend le texte comme notes de la Release.
 
 ## [2.9.11] - 2026-12-23
 
+- Source commune des agents (Paramètres, onglet Synchronisation) : consignes générales et règles écrites une seule fois dans `.haictor`, lues par Claude Code, Codex et Mistral Vibe. Un agent propose le découpage des consignes existantes, rien ne change avant validation, et la désactivation rétablit les fichiers d'origine.
+- La source commune se synchronise entre les postes avec le reste des réglages. Nouvelle commande `HAICtor.exe --sync`.
+- Mémoire globale : `HAICtor.md` et les règles communes s'affichent avec `CLAUDE.md`.
 - Sessions Mistral : la ligne "L'agent travaille" s'affiche sous le fil pendant un tour, avec l'étape en cours et le temps écoulé, comme sur une session Claude.
 
 ## [2.9.10] - 2026-12-23

@@ -224,6 +224,13 @@
 ## Synchronisation des réglages (onglet "Synchronisation" des Paramètres)
 - Git introuvable : la synchronisation échoue avec le message de git, sans test préalable dédié.
 
+## Source commune des agents (CDC\CDC_Source_Commune_Agents.md, 2.9.11)
+- Vérifié avec les trois agents, sur un profil temporaire et un faux serveur (Claude Code 2.1.357, Codex 0.180.0, Vibe 3.2.8) : consigne commune reçue par chacun, consigne changée reçue au lancement suivant, règle filtrée chargée par Claude Code seulement à la lecture d'un fichier concerné, fichiers d'origine rétablis à l'identique.
+- À valider par Jean à l'usage : activation sur un vrai profil (qualité du découpage proposé), sessions réelles des trois agents, approbation du hook de Codex par /hooks (sans elle, Codex ne reçoit que la phrase de renvoi d'AGENTS.md), activation sur un second poste.
+- À valider par Jean à l'usage : HAICtor.exe --sync, HAICtor ouvert puis fermé. Seule la synchronisation qu'elle lance est couverte par les tests, la commande complète travaille sur les vrais dossiers du poste.
+- Mettre HAICtor à jour sur tous les postes avant la première synchronisation d'une source commune.
+- Limites acceptées : pendant une synchronisation demandée par --sync, les autres commandes de pilotage attendent. Une règle ajoutée HAICtor fermé entre dans le renvoi de Claude Code au lancement suivant ou à la synchronisation suivante. Un ancien hook qui injecte les consignes d'un autre agent n'est pas détecté sur un second poste activé sans proposition. La désactivation sur un poste renvoie son CLAUDE.md d'origine aux autres postes par la synchronisation.
+
 ## Connexions de Claude Code et de GitHub (écran Connexions, bandeau de session)
 - Fenêtre des prérequis non modale : après l'installation de Claude Code ou de GitHub CLI, rien ne propose la connexion avant le prochain démarrage de HAICtor.
 
