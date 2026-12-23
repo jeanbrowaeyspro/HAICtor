@@ -70,8 +70,11 @@ public sealed class SlashCommandCatalog(TimeSpan? lifetime = null)
         return frontMatter.GetValueOrDefault("description") ?? FrontMatter.FirstLine(file);
     }
 
+    /// <summary>Marketplace que Claude Code donne à un plugin placé directement dans son dossier skills.</summary>
+    public const string LinkedMarketplace = "skills-dir";
+
     /// <summary>
-    /// Plugins installés (plugins/installed_plugins.json) et activés (enabledPlugins des réglages de l'utilisateur,
+    /// Plugins installés (plugins/installed_plugins.json, ou dossier de skills qui contient un plugin) et activés (enabledPlugins des réglages de l'utilisateur,
     /// puis du projet) : nom, marketplace et dossier d'installation.
     /// </summary>
     internal static IEnumerable<(string Name, string Marketplace, string Folder)> EnabledPlugins(string configDirectory, string? projectDirectory)
@@ -81,6 +84,13 @@ public sealed class SlashCommandCatalog(TimeSpan? lifetime = null)
             if (JsonFile.TryReadRoot(file) is { } root && root.TryGetProperty("enabledPlugins", out var plugins) && plugins.ValueKind == JsonValueKind.Object)
                 foreach (var plugin in plugins.EnumerateObject())
                     enabled[plugin.Name] = plugin.Value.ValueKind == JsonValueKind.True;
+
+        var linked = Path.Combine(configDirectory, "skills");
+        if (Directory.Exists(linked))
+            foreach (var folder in SafeEnumerate(() => Directory.EnumerateDirectories(linked).Order(StringComparer.OrdinalIgnoreCase)))
+                if (File.Exists(Path.Combine(folder, ".claude-plugin", "plugin.json"))
+                    && enabled.GetValueOrDefault(Path.GetFileName(folder) + "@" + LinkedMarketplace, true))
+                    yield return (Path.GetFileName(folder), LinkedMarketplace, folder);
 
         if (JsonFile.TryReadRoot(Path.Combine(configDirectory, "plugins", "installed_plugins.json")) is not { } installed
             || !installed.TryGetProperty("plugins", out var list) || list.ValueKind != JsonValueKind.Object)

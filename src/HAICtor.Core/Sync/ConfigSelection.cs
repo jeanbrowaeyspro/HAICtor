@@ -4,8 +4,8 @@ namespace HAICtor.Core.Sync;
 
 /// <summary>
 /// Ce qui est synchronisé. Dans le dépôt, le dossier de config de Claude Code est rangé sous "claude/" et les réglages
-/// partagés de HAICtor dans "haictor/settings.json", à côté de la source commune des agents ("haictor/HAICtor.md" et
-/// "haictor/rules/"). Liste blanche : rien d'autre du dossier de config n'est jamais lu
+/// partagés de HAICtor dans "haictor/settings.json", à côté de la source commune des agents ("haictor/HAICtor.md",
+/// "haictor/rules/", "haictor/memory/" et "haictor/plugins.json"). Liste blanche : rien d'autre du dossier de config n'est jamais lu
 /// (.credentials.json, projects, caches, plugins, todos, statsig, shell-snapshots...).
 /// </summary>
 public static class ConfigSelection
@@ -49,8 +49,9 @@ public static class ConfigSelection
     /// <summary>Dossier de config de Claude Code, dans le dépôt et sur le poste.</summary>
     private static readonly SyncedFolder Claude = new(ClaudePrefix, Files, Directories);
 
-    /// <summary>Source commune des agents (%USERPROFILE%\.haictor) : consignes et règles seulement.</summary>
-    private static readonly SyncedFolder Source = new("haictor/", [CommonSource.InstructionsName], [CommonSource.RulesName]);
+    /// <summary>Source commune des agents (%USERPROFILE%\.haictor) : consignes, règles, mémoire et choix des plugins.</summary>
+    private static readonly SyncedFolder Source = new("haictor/", [CommonSource.InstructionsName, CommonSource.ChoicesName],
+        [CommonSource.RulesName, CommonSource.MemoryName]);
 
     /// <summary>Dossiers synchronisés de ce poste ; <paramref name="sourceDirectory"/> null : sans la source commune.</summary>
     private static IEnumerable<(SyncedFolder Folder, string Directory)> Folders(string configDirectory, string? sourceDirectory)

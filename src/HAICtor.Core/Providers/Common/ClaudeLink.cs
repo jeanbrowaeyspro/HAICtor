@@ -18,6 +18,10 @@ public sealed class ClaudeLink(CommonSource source, string configDirectory) : Ag
 
     public override string Name => "Claude Code";
 
+    public override string PluginDirectory => "skills";
+
+    public override bool TogglesPlugins => true;
+
     public string InstructionsImport => ImportOf(Source.InstructionsFile);
 
     /// <summary>Import "@~/..." : les espaces du chemin sont précédés d'une barre oblique inverse.</summary>

@@ -1,10 +1,7 @@
-using HAICtor.Core.Storage;
-using System.Text.Json;
-using static HAICtor.Core.Json.JsonText;
-using System.Text.RegularExpressions;
 using HAICtor.Core.Chat.Input;
 using HAICtor.Core.Extensions;
 using HAICtor.Core.Localization;
+using HAICtor.Core.Providers.Common.Plugins;
 using HAICtor.Core.Sync;
 
 namespace HAICtor.Core.Chat.QuickActions;
@@ -32,7 +29,7 @@ public sealed record CommandResult(bool Succeeded, string? Message = null)
 /// échec annule tout dans la copie de travail. Les droits d'envoi sont lus par GitHub CLI et gardés pour la session.
 /// </summary>
 /// <param name="clone">Copie de travail d'un dépôt "propriétaire/nom", pour le compte donné.</param>
-public sealed partial class PluginRepository(IGitHubCli github, Func<string, string?, ISyncRepository> clone, IClaudeExtensions claude)
+public sealed class PluginRepository(IGitHubCli github, Func<string, string?, ISyncRepository> clone, IClaudeExtensions claude)
 {
     private readonly Dictionary<string, bool> _pushable = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _lock = new(1, 1);
@@ -43,6 +40,11 @@ public sealed partial class PluginRepository(IGitHubCli github, Func<string, str
 
     /// <summary>Instance de l'application, null tant qu'elle n'est pas créée (tests, démarrage).</summary>
     public static PluginRepository? Current { get; set; }
+
+    /// <summary>Plugins de la source commune des agents : leurs commandes s'écrivent sur place, null sans source.</summary>
+    public CommonPlugins? Shared { get; set; }
+
+    private static bool IsShared(string marketplace) => marketplace == SlashCommandCatalog.LinkedMarketplace;
 
     /// <summary>
     /// Plugins installés et activés dont le dépôt de marketplace (source GitHub) accepte un envoi du compte connecté.
@@ -64,10 +66,10 @@ public sealed partial class PluginRepository(IGitHubCli github, Func<string, str
             }
             if (_lastAccount is not { } account)
                 return [];
-            var repositories = MarketplaceRepositories(configDirectory);
+            var repositories = CommonPlugins.Marketplaces(configDirectory);
             var targets = new List<PluginTarget>();
             foreach (var (name, marketplace, folder) in SlashCommandCatalog.EnabledPlugins(configDirectory, projectDirectory))
-                if (repositories.GetValueOrDefault(marketplace) is { } repository && await CanPushAsync(account, repository, cancellation).ConfigureAwait(false))
+                if ((IsShared(marketplace) ? Shared?.RepositoryOf(name) : repositories.GetValueOrDefault(marketplace)) is { } repository && await CanPushAsync(account, repository, cancellation).ConfigureAwait(false))
                     targets.Add(new PluginTarget(name, marketplace, repository, folder));
             return targets.OrderBy(target => target.Plugin, StringComparer.OrdinalIgnoreCase).ToList();
         }
@@ -89,26 +91,14 @@ public sealed partial class PluginRepository(IGitHubCli github, Func<string, str
         return pushable;
     }
 
-    /// <summary>Marketplaces installées dont la source est un dépôt GitHub : nom vers "propriétaire/nom".</summary>
-    private static Dictionary<string, string> MarketplaceRepositories(string configDirectory)
-    {
-        var repositories = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        if (JsonFile.TryReadRoot(Path.Combine(configDirectory, "plugins", "known_marketplaces.json")) is { ValueKind: JsonValueKind.Object } root)
-            foreach (var marketplace in root.EnumerateObject())
-                if (marketplace.Value.ValueKind == JsonValueKind.Object
-                    && marketplace.Value.TryGetProperty("source", out var source) && source.ValueKind == JsonValueKind.Object
-                    && Text(source, "source") == "github" && Text(source, "repo") is { } repository && repository.Contains('/'))
-                    repositories[marketplace.Name] = repository;
-        return repositories;
-    }
-
-
     /// <summary>
     /// Applique <paramref name="change"/> au dossier commands du plugin dans la copie de travail (il rend null, ou le
     /// message d'erreur), augmente la version du plugin, enregistre et envoie, puis met à jour le plugin installé.
     /// </summary>
     public async Task<CommandResult> ChangeAsync(PluginTarget target, Func<string, string?> change, string message, CancellationToken cancellation = default)
     {
+        if (IsShared(target.Marketplace))
+            return await ChangeSharedAsync(target, change, cancellation).ConfigureAwait(false);
         var tr = Localizer.Instance;
         await _lock.WaitAsync(cancellation).ConfigureAwait(false);
         try
@@ -117,13 +107,13 @@ public sealed partial class PluginRepository(IGitHubCli github, Func<string, str
             var update = await repository.UpdateAsync(target.Repository, cancellation).ConfigureAwait(false);
             if (!update.Succeeded)
                 return CommandResult.Failed(tr.Format("The plugin repository {0} could not be updated: {1}", target.Repository, update.Error ?? ""));
-            if (PluginFolder(repository.Directory, target.Plugin) is not { } folder)
+            if (new PluginMarketplace(repository.Directory).FolderOf(target.Plugin) is not { } folder)
                 return CommandResult.Failed(tr.Format("The plugin {0} was not found in its repository.", target.Plugin));
 
             string? error;
             try
             {
-                error = change(Path.Combine(folder, "commands")) ?? (RaiseVersion(repository.Directory, folder, target.Plugin) ? null
+                error = change(Path.Combine(folder, "commands")) ?? (new PluginMarketplace(repository.Directory).RaiseVersion(folder, target.Plugin) ? null
                     : tr.Format("The version of the plugin {0} could not be raised.", target.Plugin));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -150,61 +140,22 @@ public sealed partial class PluginRepository(IGitHubCli github, Func<string, str
         }
     }
 
-    /// <summary>Dossier du plugin dans le dépôt, d'après sa source dans .claude-plugin\marketplace.json.</summary>
-    private static string? PluginFolder(string repository, string plugin)
+    /// <summary>Plugin de la source commune : modifié là où les agents le lisent, puis publié avec le reste du dépôt.</summary>
+    private async Task<CommandResult> ChangeSharedAsync(PluginTarget target, Func<string, string?> change, CancellationToken cancellation)
     {
-        if (JsonFile.TryReadRoot(Path.Combine(repository, ".claude-plugin", "marketplace.json")) is not { } root
-            || !root.TryGetProperty("plugins", out var plugins) || plugins.ValueKind != JsonValueKind.Array)
-            return null;
-        var entry = plugins.EnumerateArray().FirstOrDefault(p => p.ValueKind == JsonValueKind.Object && Text(p, "name") == plugin);
-        if (entry.ValueKind != JsonValueKind.Object || Text(entry, "source") is not { } source)
-            return null;
-        var pluginRoot = root.TryGetProperty("metadata", out var metadata) && metadata.ValueKind == JsonValueKind.Object ? Text(metadata, "pluginRoot") : null;
-        var relative = source.StartsWith('.') || pluginRoot is null ? source : Path.Combine(pluginRoot, source);
-        var folder = Path.GetFullPath(Path.Combine(repository, relative));
-        var inside = folder.StartsWith(Path.GetFullPath(repository).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
-        return inside && Directory.Exists(folder) ? folder : null;
-    }
-
-    /// <summary>
-    /// Version du plugin augmentée du dernier chiffre dans plugin.json, et dans l'entrée du plugin de marketplace.json
-    /// si elle y figure. Faux si plugin.json n'a pas de version reconnue.
-    /// </summary>
-    private static bool RaiseVersion(string repository, string folder, string plugin)
-    {
-        var manifest = Path.Combine(folder, ".claude-plugin", "plugin.json");
-        if (!File.Exists(manifest) || !Raise(manifest, out var from, out var to))
-            return false;
-        var marketplace = Path.Combine(repository, ".claude-plugin", "marketplace.json");
-        var text = File.ReadAllText(marketplace);
-        var entry = Regex.Match(text, "\"name\"\\s*:\\s*\"" + Regex.Escape(plugin) + "\"");
-        if (entry.Success)
+        var tr = Localizer.Instance;
+        try
         {
-            var next = text.IndexOf("\"name\"", entry.Index + entry.Length, StringComparison.Ordinal);
-            var end = next < 0 ? text.Length : next;
-            var version = VersionPattern().Match(text[..end], entry.Index);
-            if (version.Success && version.Groups[1].Value == from)
-                File.WriteAllText(marketplace, text[..version.Groups[1].Index] + to + text[(version.Groups[1].Index + version.Groups[1].Length)..]);
+            if (change(Path.Combine(target.InstallFolder, "commands")) is { } error)
+                return CommandResult.Failed(error);
         }
-        return true;
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return CommandResult.Failed(tr["The command file could not be written."]);
+        }
+        var problems = Shared is null ? [] : await Shared.SyncAsync(target.Repository, cancellation).ConfigureAwait(false);
+        return problems.Count == 0
+            ? CommandResult.Ok
+            : new CommandResult(true, tr.Format("The command is saved on this computer, but could not be published: {0}", string.Join(" ", problems)));
     }
-
-    /// <summary>Augmente la première version du fichier : rend l'ancienne et la nouvelle.</summary>
-    private static bool Raise(string file, out string from, out string to)
-    {
-        var text = File.ReadAllText(file);
-        var match = VersionPattern().Match(text);
-        from = to = "";
-        if (!match.Success)
-            return false;
-        from = match.Groups[1].Value;
-        var parts = from.Split('.');
-        parts[^1] = (int.Parse(parts[^1]) + 1).ToString();
-        to = string.Join('.', parts);
-        File.WriteAllText(file, text[..match.Groups[1].Index] + to + text[(match.Groups[1].Index + match.Groups[1].Length)..]);
-        return true;
-    }
-
-    [GeneratedRegex("\"version\"\\s*:\\s*\"(\\d+(?:\\.\\d+)*)\"")]
-    private static partial Regex VersionPattern();
 }

@@ -56,11 +56,11 @@ public sealed class MemoryScope
     }
 
     /// <summary>
-    /// Utilisateur : HAICtor.md et règles de la source commune des agents si elle existe, puis CLAUDE.md du dossier de
-    /// config de Claude Code.
+    /// Utilisateur : HAICtor.md et règles de la source commune des agents si elle existe, CLAUDE.md du dossier de config
+    /// de Claude Code, puis la mémoire commune.
     /// </summary>
     public static MemoryScope ForUser(string configDirectory, CommonSource? source = null) =>
-        new([new MemoryFile(Path.Combine(configDirectory, "CLAUDE.md"), "CLAUDE.md", false)], null,
+        new([new MemoryFile(Path.Combine(configDirectory, "CLAUDE.md"), "CLAUDE.md", false)], source?.MemoryDirectory,
             [new WatchedFolder(configDirectory, false), .. source is null ? Array.Empty<WatchedFolder>() : [new WatchedFolder(source.Directory, true)]],
             source);
 
@@ -76,8 +76,8 @@ public sealed class MemoryScope
         files.AddRange(_fixedFiles.Where(file => File.Exists(file.Path)));
         if (_memoryFolder is not null && Directory.Exists(_memoryFolder))
         {
-            files.AddRange(Directory.EnumerateFiles(_memoryFolder, "*.md")
-                .Select(path => Path.GetFileName(path))
+            files.AddRange(Directory.EnumerateFiles(_memoryFolder, "*.md", SearchOption.AllDirectories)
+                .Select(path => Path.GetRelativePath(_memoryFolder, path))
                 .OrderBy(name => !name.Equals(MemoryIndexName, StringComparison.OrdinalIgnoreCase))
                 .ThenBy(name => name, StringComparer.OrdinalIgnoreCase)
                 .Select(name => new MemoryFile(Path.Combine(_memoryFolder, name), name, true)));

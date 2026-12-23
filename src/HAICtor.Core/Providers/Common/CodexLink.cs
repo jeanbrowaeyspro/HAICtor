@@ -20,6 +20,8 @@ public sealed class CodexLink(CommonSource source, string configDirectory) : Hoo
 
     public override string Name => "Codex";
 
+    public override string PluginDirectory => "skills";
+
     public override IReadOnlyList<string> Files() => [InstructionsFile, HooksFile];
 
     /// <summary>Phrase de renvoi, sur une ligne.</summary>

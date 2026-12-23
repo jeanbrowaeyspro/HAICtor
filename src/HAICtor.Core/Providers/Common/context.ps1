@@ -38,6 +38,26 @@ if (Test-Path -LiteralPath $folder) {
     }
 }
 
+# Plugins and memory, prepared by HAICtor for this computer.
+$file = Join-Path $PSScriptRoot 'context.json'
+if (Test-Path -LiteralPath $file) {
+    $more = [IO.File]::ReadAllText($file) | ConvertFrom-Json
+    if ($Agent -eq 'codex' -and $more.codex) { $parts.Add($more.codex) }
+    $here = (Get-Location).ProviderPath.TrimEnd('\') + '\'
+    $project = @($more.projects | Where-Object { $_ -and $here.StartsWith($_.folder.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase) } |
+        Sort-Object { $_.folder.Length } -Descending | Select-Object -First 1)
+    if ($project.Count -gt 0) { $parts.Add($project[0].text) }
+    if ($more.memory) {
+        $memory = Join-Path $source 'memory'
+        $text = "Memory shared by all agents, in ${memory}. Its index is MEMORY.md, one line per memory: read a memory file when it is relevant to your task. " +
+            "To remember something for later sessions, write one Markdown file per fact there (front matter: name, description, metadata type user, feedback, project or reference), then add its line to the index, in the section of the project. " +
+            "Update an existing memory rather than adding a second one. Never write a key, a token or a password."
+        $index = Join-Path $memory 'MEMORY.md'
+        if (Test-Path -LiteralPath $index) { $text += "`n`nIndex:`n`n" + [IO.File]::ReadAllText($index).Trim() }
+        $parts.Add($text)
+    }
+}
+
 $context = $parts -join "`n`n"
 $output = if ($Agent -eq 'codex') {
     @{ hookSpecificOutput = @{ hookEventName = 'SessionStart'; additionalContext = $context } }

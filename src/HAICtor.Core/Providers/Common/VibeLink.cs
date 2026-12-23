@@ -14,6 +14,8 @@ public sealed partial class VibeLink(CommonSource source, string configDirectory
 
     public override string Name => "Mistral Vibe";
 
+    public override string PluginDirectory => "plugins";
+
     public override IReadOnlyList<string> Files() => [InstructionsFile, HooksFile];
 
     /// <summary>Déclaration du hook. La commande ne contient ni barre oblique inverse ni autre caractère à échapper que ses guillemets.</summary>

@@ -3,9 +3,7 @@ using HAICtor.Core.Prerequisites;
 namespace HAICtor.Core.Sync;
 
 /// <summary>
-/// Clone de travail géré par git. L'identification passe par GitHub CLI (assistant d'identification
-/// "gh auth git-credential" donné à chaque commande) : aucun jeton n'est écrit dans le clone ni dans HAICtor. Aucune
-/// question n'est posée dans une console : une identification manquante fait échouer la commande.
+/// Clone de travail géré par git (<see cref="GitCommand"/>).
 /// </summary>
 /// <param name="git">Chemin complet de git.</param>
 /// <param name="gh">Chemin complet de GitHub CLI, null pour ne pas l'utiliser (dépôt local des tests).</param>
@@ -20,14 +18,7 @@ public sealed class GitSyncRepository(
     string? pathVariable = null,
     Func<string, string>? remoteUrl = null) : ISyncRepository
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(2);
-
-    private static readonly IReadOnlyDictionary<string, string> Variables = new Dictionary<string, string>
-    {
-        ["GIT_TERMINAL_PROMPT"] = "0",
-        ["GCM_INTERACTIVE"] = "never",
-        ["GH_PROMPT_DISABLED"] = "1",
-    };
+    private readonly GitCommand _git = new(runner, git, gh, account, pathVariable);
 
     private readonly Func<string, string> _remoteUrl = remoteUrl ?? (r => $"https://github.com/{r}.git");
 
@@ -42,9 +33,9 @@ public sealed class GitSyncRepository(
             if (origin.Succeeded && origin.Output.Trim() == url)
                 return await FetchAsync(cancellation).ConfigureAwait(false);
         }
-        DeleteClone();
+        GitCommand.DeleteClone(directory);
         System.IO.Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(directory))!);
-        var clone = await RunAsync(["clone", "--quiet", url, directory], withDirectory: false, cancellation).ConfigureAwait(false);
+        var clone = await _git.RunAsync(null, ["clone", "--quiet", url, directory], cancellation).ConfigureAwait(false);
         if (!clone.Succeeded)
             return Failure(clone);
         if (await HasHeadAsync(cancellation).ConfigureAwait(false))
@@ -103,7 +94,7 @@ public sealed class GitSyncRepository(
             await GitAsync(["clean", "--quiet", "-fd"], cancellation).ConfigureAwait(false);
             return;
         }
-        DeleteClone();
+        GitCommand.DeleteClone(directory);
     }
 
     /// <summary>Enregistrements locaux pas encore envoyés.</summary>
@@ -129,21 +120,7 @@ public sealed class GitSyncRepository(
     }
 
     private Task<ProcessResult> GitAsync(IEnumerable<string> arguments, CancellationToken cancellation) =>
-        RunAsync(arguments, withDirectory: true, cancellation);
-
-    private Task<ProcessResult> RunAsync(IEnumerable<string> arguments, bool withDirectory, CancellationToken cancellation)
-    {
-        var login = account();
-        var options = new List<string>();
-        if (withDirectory)
-            options.AddRange(["-C", directory]);
-        options.AddRange(["-c", "core.autocrlf=false", "-c", "core.quotepath=false"]);
-        options.AddRange(["-c", $"user.name={login ?? "HAICtor"}", "-c", $"user.email={login ?? "haictor"}@users.noreply.github.com"]);
-        if (gh is not null)
-            options.AddRange(["-c", "credential.helper=", "-c", $"credential.helper=!'{gh.Replace('\\', '/')}' auth git-credential"]);
-        var request = new ProcessRequest(git, CommandLine.Join(options.Concat(arguments)), Timeout, pathVariable, IncludeErrors: false, Variables);
-        return runner.RunAsync(request, cancellation: cancellation);
-    }
+        _git.RunAsync(directory, arguments, cancellation);
 
     private static RepositoryResult Result(ProcessResult result) => result.Succeeded ? RepositoryResult.Ok : Failure(result);
 
@@ -151,15 +128,4 @@ public sealed class GitSyncRepository(
 
     private async Task<bool> HasHeadAsync(CancellationToken cancellation) =>
         (await GitAsync(["rev-parse", "--verify", "--quiet", "HEAD"], cancellation).ConfigureAwait(false)).Succeeded;
-
-
-    /// <summary>Supprime le clone (les fichiers de git sont en lecture seule).</summary>
-    private void DeleteClone()
-    {
-        if (!System.IO.Directory.Exists(directory))
-            return;
-        foreach (var file in new DirectoryInfo(directory).EnumerateFiles("*", SearchOption.AllDirectories))
-            file.Attributes = FileAttributes.Normal;
-        System.IO.Directory.Delete(directory, recursive: true);
-    }
 }

@@ -10,6 +10,11 @@ public sealed class CommonSource(string directory, string userProfile)
 
     public const string RulesName = "rules";
 
+    public const string MemoryName = "memory";
+
+    /// <summary>Dépôts de plugins et plugins actifs (<see cref="Plugins.PluginChoices"/>).</summary>
+    public const string ChoicesName = "plugins.json";
+
     /// <summary>Source de l'utilisateur de ce poste.</summary>
     public static CommonSource ForProfile(string userProfile) => new(Path.Combine(userProfile, ".haictor"), userProfile);
 
@@ -21,6 +26,17 @@ public sealed class CommonSource(string directory, string userProfile)
 
     /// <summary>Script appelé par les hooks de Codex et de Vibe : écrit par HAICtor, hors de la synchronisation.</summary>
     public string ScriptFile => Path.Combine(Directory, "hooks", "context.ps1");
+
+    /// <summary>Suite du contexte donné par ce script (plugins, mémoire), écrite par HAICtor pour ce poste.</summary>
+    public string ContextFile => Path.Combine(Directory, "hooks", "context.json");
+
+    /// <summary>Clones des dépôts de plugins : chacun a son propre dépôt, ils ne passent pas par la synchronisation.</summary>
+    public string PluginsDirectory => Path.Combine(Directory, "plugins");
+
+    public string ChoicesFile => Path.Combine(Directory, ChoicesName);
+
+    /// <summary>Mémoire commune, écrite et lue par tous les agents.</summary>
+    public string MemoryDirectory => Path.Combine(Directory, MemoryName);
 
     public bool Exists => File.Exists(InstructionsFile);
 
@@ -36,6 +52,11 @@ public sealed class CommonSource(string directory, string userProfile)
     public string Portable(string path) => IsUnderProfile(path)
         ? "~/" + Path.GetRelativePath(userProfile, path).Replace('\\', '/')
         : path.Replace('\\', '/');
+
+    /// <summary>Chemin sur ce poste d'un chemin écrit par <see cref="Portable"/>.</summary>
+    public string FromPortable(string path) => (path.StartsWith("~/", StringComparison.Ordinal)
+        ? Path.Combine(userProfile, path[2..])
+        : path).Replace('/', '\\');
 
     private bool IsUnderProfile(string path) =>
         path.StartsWith(userProfile.TrimEnd('\\') + '\\', StringComparison.OrdinalIgnoreCase);

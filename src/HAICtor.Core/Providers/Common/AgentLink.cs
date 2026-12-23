@@ -34,6 +34,15 @@ public abstract class AgentLink(CommonSource source, string configDirectory)
     /// <summary>Agent présent sur ce poste : son dossier de config existe.</summary>
     public bool IsPresent => Directory.Exists(ConfigDirectory);
 
+    /// <summary>Dossier de l'agent (chemin relatif) où un lien vers un plugin de la source suffit pour qu'il le lise.</summary>
+    public abstract string PluginDirectory { get; }
+
+    /// <summary>
+    /// L'agent sait désactiver un plugin présent, par projet compris : il reçoit tous les plugins. Sinon il ne reçoit que
+    /// ceux de la liste par défaut.
+    /// </summary>
+    public virtual bool TogglesPlugins => false;
+
     /// <summary>Fichiers de consignes et de hooks de l'agent (chemins relatifs, barres obliques), présents ou non.</summary>
     public abstract IReadOnlyList<string> Files();
 
