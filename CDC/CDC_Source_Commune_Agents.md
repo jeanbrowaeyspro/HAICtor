@@ -36,8 +36,20 @@ Faire de HAICtor la source des consignes, des skills et des plugins de l'utilisa
 ## Distribution aux agents
 
 - Le fichier d'instructions d'un agent ne contient qu'un renvoi vers `HAICtor.md` et les consignes propres à cet agent. Aucun contenu commun recopié.
-- Renvoi exécuté par l'agent quand il le permet, plutôt que demandé en texte : import `@chemin` de Claude Code, hook de début de session de Vibe (comme aujourd'hui).
-- Codex : mécanisme à essayer (import, hook ou simple phrase dans `AGENTS.md`).
+- Renvoi exécuté par l'agent quand il le permet, plutôt que demandé en texte.
+- Mécanismes vérifiés par essai le 2026-12-23 (Claude Code 2.1.357, Codex 0.180.0, Vibe 3.2.8) :
+
+| Agent | `HAICtor.md` | Règles | Partie propre à l'agent |
+|---|---|---|---|
+| Claude Code | Import `@~/.haictor/HAICtor.md` dans `CLAUDE.md` | Un seul fichier de renvoi `rules/haictor.md`, une ligne d'import par règle | `CLAUDE.md` |
+| Codex | Hook `SessionStart` de `hooks.json` | Même hook | `AGENTS.md` |
+| Vibe | Hook `session_start` de `hooks.toml` | Même hook | `AGENTS.md` du dossier de Vibe |
+
+- Filtres par chemin de Claude Code : écrits dans l'en-tête `paths` de la règle de la source, pas dans le renvoi. Filtre écrit seulement dans le renvoi, ou règle importée depuis `CLAUDE.md` : la règle est chargée dans toutes les sessions.
+- Codex et Vibe n'ont pas de règles filtrées par chemin : le hook donne le texte des règles sans filtre, et pour les autres seulement leur chemin et leurs filtres, à lire quand un fichier correspond.
+- Codex n'a pas d'import dans `AGENTS.md`. Son hook n'est exécuté qu'une fois approuvé par l'utilisateur dans Codex (commande `/hooks`), et de nouveau si sa définition change. En attendant, `AGENTS.md` contient aussi une phrase de renvoi vers la source.
+- Le hook est un petit script de la source, lu par PowerShell : il lit les fichiers à chaque début de session, sans copie du contenu, HAICtor fermé compris.
+- Le fichier de renvoi `rules/haictor.md` suit la liste des règles : HAICtor le tient à jour quand une règle est ajoutée ou retirée. Règle ajoutée HAICtor fermé : vue par Claude au lancement suivant ou après la commande de synchronisation.
 
 ## Plugins et dépôts
 
@@ -48,8 +60,9 @@ Hors première version : skills, plugins et marketplaces restent comme aujourd'h
 - Source commune dans le dépôt privé de synchronisation, sous `haictor/`, avec la même liste blanche et le même contrôle des secrets que le reste (`ConfigSelection`, `SecretScanner`).
 - HAICtor ouvert : synchronisation comme aujourd'hui.
 - HAICtor fermé : les agents lisent les fichiers locaux, les changements partent au lancement suivant.
-- Commande `sync` ajoutée aux commandes de pilotage (`PilotCommands`) : synchronise sans fenêtre et affiche le résultat dans la console.
+- Commande `sync` (option `--sync`, comme les autres commandes) ajoutée aux commandes de pilotage (`PilotCommands`) : synchronise sans fenêtre et affiche le résultat dans la console.
 - Aucune tâche planifiée.
+- L'activation est propre à chaque poste. Source déjà reçue par la synchronisation : l'activation pose les renvois sans nouveau découpage, sauf si un fichier d'instructions contient encore des consignes de la source.
 
 ## Reprise de l'existant
 
@@ -57,6 +70,10 @@ Hors première version : skills, plugins et marketplaces restent comme aujourd'h
 2. Un agent propose le découpage : `HAICtor.md`, règles par domaine, partie propre à chaque agent.
 3. L'utilisateur relit et valide. Sans validation, rien ne change.
 4. Les fichiers d'origine sont sauvegardés, puis remplacés par les renvois.
+
+- L'agent travaille sur une copie des fichiers et écrit sa proposition dans un dossier à part. Il retire aussi des fichiers de hooks les anciens mécanismes qui injectaient les consignes d'un autre agent.
+- Avant la validation, HAICtor compare ligne à ligne : lignes absentes de la proposition et lignes en double affichées.
+- Fichier d'origine modifié depuis la copie : validation refusée, proposition à refaire.
 
 ## Interface
 
@@ -134,6 +151,8 @@ Principe : un mot témoin, inventé pour l'essai, écrit à un seul endroit. Un 
 - Source locale dans `%USERPROFILE%\.haictor\` (Jean, 2026-12-23).
 - Le dépôt local `claude-plugins` sera supprimé une fois ses plugins repris par la source commune et vérifiés, donc après la première version (Jean, 2026-12-23).
 - Après la première version, dans ce même cahier des charges : les points de la section "Après la première version" (Jean, 2026-12-23).
+
+- Renvoi de Codex par un hook, doublé d'une phrase dans `AGENTS.md` tant que le hook n'est pas approuvé (essais du 2026-12-23).
 
 ### Questions ouvertes
 

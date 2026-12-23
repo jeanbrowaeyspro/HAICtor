@@ -15,13 +15,16 @@ public sealed class ConfigWatcher : IDisposable
     /// <param name="settingsFile">Fichier de réglages de HAICtor, null pour ne pas le surveiller.</param>
     /// <param name="changed">Appelé sur un fil de travail, <paramref name="delay"/> après la dernière modification.</param>
     /// <param name="workspaceFile">Fichier de l'organisation de la barre latérale (workspace.json), null pour ne pas le surveiller.</param>
+    /// <param name="sourceDirectory">Dossier de la source commune des agents, null pour ne pas le surveiller.</param>
     public ConfigWatcher(string configDirectory, string? settingsFile, TimeSpan delay, Action changed, string? workspaceFile = null,
-        string? remindersFile = null)
+        string? remindersFile = null, string? sourceDirectory = null)
     {
         _delay = delay;
         _changed = changed;
         if (Directory.Exists(configDirectory))
             Watch(configDirectory, "*", recursive: true, path => ConfigSelection.KeyOf(configDirectory, path) is not null);
+        if (sourceDirectory is not null && Directory.Exists(sourceDirectory))
+            Watch(sourceDirectory, "*", recursive: true, path => ConfigSelection.SourceKeyOf(sourceDirectory, path) is not null);
         foreach (var file in new[] { settingsFile, workspaceFile, remindersFile })
         {
             if (file is not null && Path.GetDirectoryName(file) is { } directory && Directory.Exists(directory))

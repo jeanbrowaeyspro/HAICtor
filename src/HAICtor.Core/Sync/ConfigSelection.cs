@@ -1,8 +1,11 @@
+using HAICtor.Core.Providers.Common;
+
 namespace HAICtor.Core.Sync;
 
 /// <summary>
 /// Ce qui est synchronisé. Dans le dépôt, le dossier de config de Claude Code est rangé sous "claude/" et les réglages
-/// partagés de HAICtor dans "haictor/settings.json". Liste blanche : rien d'autre du dossier de config n'est jamais lu
+/// partagés de HAICtor dans "haictor/settings.json", à côté de la source commune des agents ("haictor/HAICtor.md" et
+/// "haictor/rules/"). Liste blanche : rien d'autre du dossier de config n'est jamais lu
 /// (.credentials.json, projects, caches, plugins, todos, statsig, shell-snapshots...).
 /// </summary>
 public static class ConfigSelection
@@ -43,60 +46,41 @@ public static class ConfigSelection
     /// <summary>Au-delà, un fichier n'est pas synchronisé (ce ne sont pas des réglages).</summary>
     public const long MaxFileSize = 5 * 1024 * 1024;
 
+    /// <summary>Dossier de config de Claude Code, dans le dépôt et sur le poste.</summary>
+    private static readonly SyncedFolder Claude = new(ClaudePrefix, Files, Directories);
+
+    /// <summary>Source commune des agents (%USERPROFILE%\.haictor) : consignes et règles seulement.</summary>
+    private static readonly SyncedFolder Source = new("haictor/", [CommonSource.InstructionsName], [CommonSource.RulesName]);
+
+    /// <summary>Dossiers synchronisés de ce poste ; <paramref name="sourceDirectory"/> null : sans la source commune.</summary>
+    private static IEnumerable<(SyncedFolder Folder, string Directory)> Folders(string configDirectory, string? sourceDirectory)
+    {
+        yield return (Claude, configDirectory);
+        if (sourceDirectory is not null)
+            yield return (Source, sourceDirectory);
+    }
+
     /// <summary>Clé du dépôt ("claude/skills/x/SKILL.md") d'un fichier du dossier de config, null s'il n'est pas synchronisé.</summary>
-    public static string? KeyOf(string configDirectory, string fullPath)
-    {
-        var relative = Path.GetRelativePath(configDirectory, fullPath).Replace('\\', '/');
-        return IsClaudeRelativePath(relative) ? ClaudePrefix + relative : null;
-    }
+    public static string? KeyOf(string configDirectory, string fullPath) => Claude.KeyOf(configDirectory, fullPath);
 
-    /// <summary>Clé synchronisable : un fichier de la liste blanche, ou les réglages partagés de HAICtor.</summary>
-    public static bool IsSyncedKey(string key) =>
-        IsHaictorDocumentKey(key)
-        || key.StartsWith(ClaudePrefix, StringComparison.OrdinalIgnoreCase) && IsClaudeRelativePath(key[ClaudePrefix.Length..]);
+    /// <summary>Clé du dépôt ("haictor/HAICtor.md") d'un fichier de la source commune, null s'il n'est pas synchronisé.</summary>
+    public static string? SourceKeyOf(string sourceDirectory, string fullPath) => Source.KeyOf(sourceDirectory, fullPath);
 
-    /// <summary>Chemin local d'une clé "claude/...", null pour une autre clé.</summary>
-    public static string? LocalPath(string configDirectory, string key) =>
-        key.StartsWith(ClaudePrefix, StringComparison.OrdinalIgnoreCase)
-            ? Path.Combine(configDirectory, key[ClaudePrefix.Length..].Replace('/', Path.DirectorySeparatorChar))
-            : null;
+    /// <summary>Clé synchronisable : un fichier des listes blanches, ou un document de HAICtor.</summary>
+    public static bool IsSyncedKey(string key) => IsHaictorDocumentKey(key) || Claude.Contains(key) || Source.Contains(key);
 
-    private static bool IsClaudeRelativePath(string relative)
-    {
-        if (relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative))
-            return false;
-        var parts = relative.Split('/');
-        if (parts.Any(p => p.Length == 0 || p == "." || p == ".."))
-            return false;
-        if (parts.Length == 1)
-            return Files.Contains(parts[0], StringComparer.OrdinalIgnoreCase);
-        return Directories.Contains(parts[0], StringComparer.OrdinalIgnoreCase)
-            && !parts[1..^1].Any(SkippedDirectories.Contains);
-    }
+    /// <summary>Chemin local d'une clé "claude/..." ou d'un fichier de la source commune, null pour une autre clé.</summary>
+    public static string? LocalPath(string configDirectory, string key, string? sourceDirectory = null) =>
+        Folders(configDirectory, sourceDirectory).Select(f => f.Folder.LocalPath(f.Directory, key)).FirstOrDefault(p => p is not null);
 
     /// <summary>
-    /// Fichiers candidats du dossier de config (clé, chemin complet) : liste blanche, sans les dossiers ignorés, les
-    /// liens symboliques ni les fichiers trop gros. Le contrôle des secrets se fait ensuite, sur le contenu.
+    /// Fichiers candidats du dossier de config et de la source commune (clé, chemin complet) : listes blanches, sans les
+    /// dossiers ignorés, les liens symboliques ni les fichiers trop gros. Le contrôle des secrets se fait ensuite, sur le contenu.
     /// </summary>
-    public static IEnumerable<(string Key, string FullPath)> Enumerate(string configDirectory)
-    {
-        if (!Directory.Exists(configDirectory))
-            yield break;
-        foreach (var name in Files)
-        {
-            var file = new FileInfo(Path.Combine(configDirectory, name));
-            if (IsCandidate(file))
-                yield return (ClaudePrefix + name, file.FullName);
-        }
-        foreach (var name in Directories)
-        {
-            var directory = new DirectoryInfo(Path.Combine(configDirectory, name));
-            if (!directory.Exists || directory.Attributes.HasFlag(FileAttributes.ReparsePoint))
-                continue;
-            foreach (var file in EnumerateTree(directory))
-                yield return (ClaudePrefix + Path.GetRelativePath(configDirectory, file.FullName).Replace('\\', '/'), file.FullName);
-        }
-    }
+    public static IEnumerable<(string Key, string FullPath)> Enumerate(string configDirectory, string? sourceDirectory = null) =>
+        Folders(configDirectory, sourceDirectory).SelectMany(f => f.Folder.Enumerate(f.Directory));
+
+    internal static bool IsSkippedDirectory(string name) => SkippedDirectories.Contains(name);
 
     /// <summary>Fichiers d'une arborescence, sans les dossiers ignorés ni les liens symboliques.</summary>
     internal static IEnumerable<FileInfo> EnumerateTree(DirectoryInfo root)
@@ -132,6 +116,6 @@ public static class ConfigSelection
         }
     }
 
-    private static bool IsCandidate(FileInfo file) =>
+    internal static bool IsCandidate(FileInfo file) =>
         file.Exists && !file.Attributes.HasFlag(FileAttributes.ReparsePoint) && file.Length <= MaxFileSize;
 }

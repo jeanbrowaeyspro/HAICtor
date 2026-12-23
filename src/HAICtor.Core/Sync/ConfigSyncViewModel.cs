@@ -20,6 +20,8 @@ public sealed class ConfigSyncViewModel : ObservableObject, IDisposable
     private readonly ConfigSynchronizer _synchronizer;
     private readonly string _syncDirectory;
     private readonly string _configDirectory;
+    private readonly string? _sourceDirectory;
+    private readonly Action? _refreshSource;
     private readonly string? _settingsFile;
     private readonly string? _workspaceFile;
     private readonly string? _remindersFile;
@@ -36,26 +38,32 @@ public sealed class ConfigSyncViewModel : ObservableObject, IDisposable
     private string? _selectedRepository;
     private string _newRepositoryName = DefaultRepositoryName;
     private string? _backupText;
+    private SyncReport? _lastReport;
 
     /// <param name="createRepository">Clone de travail, à qui l'on passe le compte connecté.</param>
     /// <param name="settingsFile">Fichier de réglages de HAICtor surveillé, null pour ne pas le surveiller.</param>
+    /// <param name="sourceDirectory">Dossier de la source commune des agents, null pour ne pas la synchroniser.</param>
+    /// <param name="refreshSource">Remet à jour les renvois des agents vers la source, avant et après chaque synchronisation (fil de travail).</param>
     public ConfigSyncViewModel(IGitHubCli cli, Func<Func<string?>, ISyncRepository> createRepository, string configDirectory,
         string syncDirectory, Func<byte[]>? exportSettings, Func<byte[], bool>? importSettings, string? settingsFile,
         TimeSpan? watchDelay = null, Func<DateTime>? clock = null,
         Func<byte[]>? exportWorkspace = null, Func<byte[], bool>? importWorkspace = null, string? workspaceFile = null,
-        Func<byte[]>? exportReminders = null, Func<byte[], bool>? importReminders = null, string? remindersFile = null)
+        Func<byte[]>? exportReminders = null, Func<byte[], bool>? importReminders = null, string? remindersFile = null,
+        string? sourceDirectory = null, Action? refreshSource = null)
     {
         _cli = cli;
         _workspaceFile = workspaceFile;
         _remindersFile = remindersFile;
         _configDirectory = configDirectory;
+        _sourceDirectory = sourceDirectory;
+        _refreshSource = refreshSource;
         _syncDirectory = syncDirectory;
         _settingsFile = settingsFile;
         _watchDelay = watchDelay ?? TimeSpan.FromSeconds(5);
         _context = SynchronizationContext.Current;
         _state = SyncState.Load(syncDirectory);
         _synchronizer = new ConfigSynchronizer(createRepository(() => _account), configDirectory, syncDirectory, exportSettings,
-            importSettings, clock, exportWorkspace, importWorkspace, exportReminders, importReminders);
+            importSettings, clock, exportWorkspace, importWorkspace, exportReminders, importReminders, sourceDirectory);
         foreach (var conflict in _state.Conflicts)
             Conflicts.Add(conflict);
         Conflicts.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasConflicts));
@@ -330,7 +338,13 @@ public sealed class ConfigSyncViewModel : ObservableObject, IDisposable
         await RunAsync(async () =>
         {
             StatusText = Localizer.Instance["Synchronizing..."];
-            report = await Task.Run(() => _synchronizer.RunAsync(_state));
+            report = await Task.Run(async () =>
+            {
+                _refreshSource?.Invoke();
+                var result = await _synchronizer.RunAsync(_state);
+                _refreshSource?.Invoke();
+                return result;
+            });
             SaveState();
         });
         if (report is not null)
@@ -368,6 +382,7 @@ public sealed class ConfigSyncViewModel : ObservableObject, IDisposable
 
     private void Show(SyncReport report)
     {
+        _lastReport = report;
         Conflicts.Clear();
         foreach (var conflict in report.Conflicts)
             Conflicts.Add(conflict);
@@ -422,7 +437,7 @@ public sealed class ConfigSyncViewModel : ObservableObject, IDisposable
     private void UpdateWatcher()
     {
         if (CanSynchronize && _watcher is null)
-            _watcher = new ConfigWatcher(_configDirectory, _settingsFile, _watchDelay, () => _context.Post(() => AutoSyncAsync().Forget()), _workspaceFile, _remindersFile);
+            _watcher = new ConfigWatcher(_configDirectory, _settingsFile, _watchDelay, () => _context.Post(() => AutoSyncAsync().Forget()), _workspaceFile, _remindersFile, _sourceDirectory);
         else if (!CanSynchronize && _watcher is not null)
         {
             _watcher.Dispose();
@@ -430,6 +445,45 @@ public sealed class ConfigSyncViewModel : ObservableObject, IDisposable
         }
     }
 
+
+    /// <summary>Source commune activée ou désactivée : son dossier, peut-être tout juste créé, est surveillé, puis synchronisé.</summary>
+    public async Task SourceChangedAsync()
+    {
+        _watcher?.Dispose();
+        _watcher = null;
+        UpdateWatcher();
+        await AutoSyncAsync();
+    }
+
+    /// <summary>
+    /// Une synchronisation demandée par la commande de pilotage, même si la synchronisation automatique est décochée :
+    /// compte relu s'il n'est pas connu, fin d'une opération en cours attendue. Rend la réussite et le bilan en texte.
+    /// </summary>
+    public async Task<(bool Succeeded, string Message)> SyncOnceAsync()
+    {
+        while (_isBusy)
+            await Task.Delay(100);
+        if (_account is null && _cli.IsAvailable && !await RunAsync(async () => Account = await _cli.AccountAsync()))
+            return (false, StatusText);
+        if (!HasRepository)
+        {
+            UpdateStatus();
+            return (false, StatusText);
+        }
+        var previous = _lastReport;
+        await SyncNowAsync();
+        var report = _lastReport;
+        if (report is null || ReferenceEquals(report, previous))
+            return (false, StatusText);
+        var lines = new List<string> { StatusText };
+        lines.AddRange(report.Conflicts.Select(key => "- " + key));
+        if (report.ExcludedSecrets.Count > 0)
+        {
+            lines.Add(Localizer.Instance["Not synchronized, a key or a token was found:"]);
+            lines.AddRange(report.ExcludedSecrets.Select(key => "- " + key));
+        }
+        return (report.Succeeded && report.Conflicts.Count == 0, string.Join(Environment.NewLine, lines));
+    }
 
     private void SaveState()
     {

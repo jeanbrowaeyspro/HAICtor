@@ -73,6 +73,12 @@ Modes (écriture dans le dossier puis hors du dossier) :
 - Questions de l'agent (`item/tool/requestUserInput`) : affichées dans le fil comme les questions de Claude.
 - Menu des skills fourni par `skills/list`. Les commandes slash de Codex ne passent pas par `app-server` : HAICtor ne propose que celles qu'il sait faire lui-même (ex. compacter).
 
+## Ligne de travail et jetons (Codex et Mistral)
+
+- Pendant un tour, la ligne sous le fil montre l'étape en cours, sinon "L'agent travaille…", le temps écoulé et les jetons de sortie du tour, comme pour Claude (Jean, 2026-12-23).
+- Oublié à l'intégration de Mistral, à corriger dans le même chantier : les jetons du tour ne viennent que du .jsonl de Claude (`ChatWorkLine.Update`). L'affichage de "L'agent travaille…" est prévu dans le code pour Mistral, à vérifier à l'usage.
+- La ligne de travail reçoit les jetons du fournisseur de la session (Codex : `thread/tokenUsage/updated`, Mistral : `usage_update`), sans dépendre du .jsonl.
+
 ## Autorisations et modes
 
 | HAICtor | Codex | Effet attendu |
@@ -129,6 +135,7 @@ Modes (écriture dans le dossier puis hors du dossier) :
 - Lancement et arrêt des sessions, liste des modèles, Options (prérequis, connexion), jauges.
 - Dictée : moteur choisi selon le fournisseur de la session, derrière le même bouton. Capture du micro et liaison WebRTC pour Codex.
 - Annonce vocale : résumé selon le fournisseur de la session.
+- Ligne de travail : jetons du tour fournis par chaque agent, Mistral compris.
 - Traductions dans `FrenchCatalog.cs`, tests avec un faux `codex app-server`.
 
 ## Décisions et questions ouvertes
@@ -141,6 +148,7 @@ Modes (écriture dans le dossier puis hors du dossier) :
 - Dictée par la voix de Codex (Jean, 2026-12-23).
 - Résumé de l'annonce vocale par Codex (Jean, 2026-12-23).
 - Mode conversation vocale (GPT-Live) intégré aux sessions Codex (Jean, 2026-12-23).
+- "L'agent travaille…" et comptage des jetons pour Codex et pour Mistral (Jean, 2026-12-23).
 - Modes : Manuel, Modifications acceptées, Auto, Plan. Pas d'accès total (Jean, 2026-12-23).
 
 ### Questions ouvertes

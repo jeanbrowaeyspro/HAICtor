@@ -37,6 +37,9 @@ public sealed class AppPaths
     /// <summary>Synchronisation des réglages : clone de travail du dépôt, état, sauvegardes horodatées.</summary>
     public string SyncDirectory => Path.Combine(LocalDataDirectory, "sync");
 
+    /// <summary>Source commune des agents : activation, propositions de découpage, fichiers d'origine et copies.</summary>
+    public string CommonSourceDirectory => Path.Combine(LocalDataDirectory, "common-source");
+
     /// <summary>Copies des fils des sessions Mistral Vibe, une par session Vibe, pour les afficher sans relancer Vibe.</summary>
     public string VibeThreadsDirectory => Path.Combine(LocalDataDirectory, "vibe-threads");
 

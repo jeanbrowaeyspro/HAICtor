@@ -22,6 +22,7 @@ public sealed record SyncReport(
 /// </summary>
 /// <param name="exportSettings">Réglages partagés de HAICtor à envoyer, null pour ne pas les synchroniser.</param>
 /// <param name="importSettings">Applique des réglages reçus, rend faux s'ils sont illisibles.</param>
+/// <param name="sourceDirectory">Dossier de la source commune des agents, null pour ne pas la synchroniser.</param>
 public sealed class ConfigSynchronizer(
     ISyncRepository repository,
     string configDirectory,
@@ -32,7 +33,8 @@ public sealed class ConfigSynchronizer(
     Func<byte[]>? exportWorkspace = null,
     Func<byte[], bool>? importWorkspace = null,
     Func<byte[]>? exportReminders = null,
-    Func<byte[], bool>? importReminders = null)
+    Func<byte[], bool>? importReminders = null,
+    string? sourceDirectory = null)
 {
     private readonly Func<DateTime> _clock = clock ?? (() => DateTime.Now);
 
@@ -164,7 +166,7 @@ public sealed class ConfigSynchronizer(
                     break;
                 case SyncActionKind.DeleteLocal:
                     backup = BackUp(action.Key, local, now) ?? backup;
-                    if (ConfigSelection.LocalPath(configDirectory, action.Key) is { } path)
+                    if (ConfigSelection.LocalPath(configDirectory, action.Key, sourceDirectory) is { } path)
                         File.Delete(path);
                     break;
                 case SyncActionKind.Conflict:
@@ -182,8 +184,7 @@ public sealed class ConfigSynchronizer(
     {
         var skipped = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var local = Hashes(ReadLocal([], skipped));
-        var baseline = state.Base.Where(e => !skipped.Contains(e.Key)
-            && (!ConfigSelection.IsHaictorDocumentKey(e.Key) || IsDocument(e.Key)));
+        var baseline = state.Base.Where(e => !skipped.Contains(e.Key) && IsSynced(e.Key));
         return local.Count != baseline.Count() || local.Any(e => state.Base.GetValueOrDefault(e.Key) != e.Value);
     }
 
@@ -210,7 +211,7 @@ public sealed class ConfigSynchronizer(
     private Dictionary<string, byte[]> ReadLocal(List<string> excluded, HashSet<string> skipped)
     {
         var files = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (key, path) in ConfigSelection.Enumerate(configDirectory))
+        foreach (var (key, path) in ConfigSelection.Enumerate(configDirectory, sourceDirectory))
         {
             byte[] content;
             try
@@ -228,6 +229,10 @@ public sealed class ConfigSynchronizer(
             Add(files, document.Key, document.Export(), excluded, skipped);
         return files;
     }
+
+    /// <summary>Clé synchronisée par ce poste : document exporté, ou fichier qui a une place locale.</summary>
+    private bool IsSynced(string key) => ConfigSelection.IsSyncedKey(key)
+        && (ConfigSelection.IsHaictorDocumentKey(key) ? IsDocument(key) : ConfigSelection.LocalPath(configDirectory, key, sourceDirectory) is not null);
 
     /// <summary>Fichiers synchronisables du clone ; un fichier du dépôt qui contient un secret en est retiré.</summary>
     private Dictionary<string, byte[]> ReadRemote(List<string> excluded, HashSet<string> skipped)
@@ -257,7 +262,7 @@ public sealed class ConfigSynchronizer(
                 skipped.Add(key);
                 continue;
             }
-            if (ConfigSelection.IsSyncedKey(key) && (!ConfigSelection.IsHaictorDocumentKey(key) || IsDocument(key)))
+            if (IsSynced(key))
                 files[key] = content;
         }
         return files;
@@ -289,7 +294,7 @@ public sealed class ConfigSynchronizer(
     {
         if (ConfigSelection.IsHaictorDocumentKey(key))
             return _documents.FirstOrDefault(d => d.Key.Equals(key, StringComparison.OrdinalIgnoreCase)).Import?.Invoke(content) ?? false;
-        WriteFile(ConfigSelection.LocalPath(configDirectory, key)!, content);
+        WriteFile(ConfigSelection.LocalPath(configDirectory, key, sourceDirectory)!, content);
         return true;
     }
 
