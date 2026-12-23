@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Windows;
 using HAICtor.Core.Chat.Input;
 using HAICtor.Core.Chat.QuickActions;
+using HAICtor.Core.Extensions;
 using HAICtor.Core.Localization;
 using HAICtor.Core.Memory;
 using HAICtor.Core.Prerequisites;
@@ -444,6 +445,22 @@ public sealed class CommonPluginsTests : IDisposable
                 model.Reload();
             }
         });
+    }
+
+    [Fact]
+    public async Task Extensions_leave_the_shared_plugins_to_the_common_source()
+    {
+        var computer = CreateComputer();
+        computer.Write("source/alpha/a.txt", "");
+        computer.Write(".claude/skills/perso/a.txt", "");
+        FolderLink.Create(computer.PathOf(".claude/skills/alpha"), computer.PathOf("source/alpha"));
+        var claude = new FakeClaudeExtensions("""
+            {"installed":[{"id":"alpha@skills-dir","enabled":true,"installPath":"x"},{"id":"perso@skills-dir","enabled":true,"installPath":"y"},
+              {"id":"outils@jbr","enabled":true,"installPath":"z"}],"available":[]}
+            """, "");
+        var model = new ExtensionsViewModel(claude, new ScriptedDialogs(), () => null, _ => { }, computer.PathOf(".claude"));
+        await model.LoadAsync();
+        Assert.Equal(["outils", "perso"], model.Plugins.Select(row => row.Name));
     }
 
     [Fact]

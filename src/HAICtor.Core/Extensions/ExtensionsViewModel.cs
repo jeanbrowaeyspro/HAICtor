@@ -371,7 +371,8 @@ public sealed class ExtensionsViewModel : ObservableObject
             var plugins = ClaudeExtensions.ParsePlugins((await pluginsTask).Output);
             var skills = await Task.Run(() => SkillCatalog.Read(_configDirectory, plugins));
             var connectors = ClaudeExtensions.ParseConnectors((await connectorsTask).Output);
-            _allPlugins = plugins.Select(plugin => new PluginRow(plugin, SetEnabledAsync))
+            // Un plugin de la source commune des agents se règle dans sa rubrique : Claude Code ne sait pas le retirer.
+            _allPlugins = plugins.Where(plugin => !IsShared(plugin)).Select(plugin => new PluginRow(plugin, SetEnabledAsync))
                 .OrderBy(row => !row.IsInstalled).ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase).ToList();
             _allSkills = skills.Select(skill => new SkillRow(skill)).ToList();
             _allConnectors = connectors.Select(connector => new ConnectorRow(connector))
@@ -401,6 +402,9 @@ public sealed class ExtensionsViewModel : ObservableObject
         if (SelectedPlugin is { IsInstalled: false } row)
             await RunAndReloadAsync(["plugin", "install", row.Plugin.Id]);
     }
+
+    private bool IsShared(PluginInfo plugin) => plugin.Marketplace == Chat.Input.SlashCommandCatalog.LinkedMarketplace
+        && Providers.Common.Plugins.FolderLink.TargetOf(Path.Combine(_configDirectory, "skills", plugin.Name)) is not null;
 
     private async Task UninstallAsync()
     {

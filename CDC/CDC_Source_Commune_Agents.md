@@ -120,7 +120,7 @@ Principe : un mot témoin, inventé pour l'essai, écrit à un seul endroit. Un 
 
 ### Skills et plugins
 
-- Chaque agent est configuré pour lire le dossier de la source (marketplace locale, chemin de skills), sans copie.
+- Chaque agent lit le dossier de la source, sans copie, par un point de jonction par plugin : `.claude\skills\<plugin>`, `.codex\skills\<plugin>`, `.vibe\plugins\<plugin>`. La marketplace locale est écartée : elle fait une copie par version.
 - Distribués à tous les agents : skills, commandes, serveurs MCP, et aussi hooks et sous-agents, adaptés à chaque agent quand c'est possible.
 - Un agent qui corrige un skill le modifie directement dans la source.
 - HAICtor détecte la modification et la publie automatiquement (version augmentée, envoi).
@@ -128,14 +128,35 @@ Principe : un mot témoin, inventé pour l'essai, écrit à un seul endroit. Un 
 - Plugins actifs choisis par projet dans HAICtor, pour les trois agents. Projet sans choix : liste par défaut définie une fois par l'utilisateur.
 - Plugins de tiers (catalogue officiel, etc.) : eux aussi installés, mis à jour et distribués par HAICtor.
 
+Ce que reçoit chaque agent (essais du 2026-12-23 avec un faux serveur, Claude Code 2.1.357, Codex 0.180.0, Vibe 3.2.8) :
+
+| Élément | Claude Code | Codex | Vibe |
+|---|---|---|---|
+| Skills | Oui | Oui | Oui |
+| Commandes | Oui | Liste donnée par le hook de renvoi | Oui |
+| Serveurs MCP | Oui | Oui, écrits par HAICtor dans `config.toml` | Oui |
+| Hooks et sous-agents des plugins | Oui | Non | Non |
+| Choix par projet | Réel (`settings.local.json` du projet) | Consigne donnée par le hook | Consigne donnée par le hook |
+
+- Codex et Vibe reçoivent la liste par défaut. Dans un projet qui a sa propre liste, le hook leur dit quels plugins ne pas utiliser et où lire ceux qui s'ajoutent.
+- Dépôts clonés dans `.haictor\plugins\<dépôt>`, choix dans `.haictor\plugins.json`. Seuls les choix sont synchronisés, chaque poste clone les dépôts.
+- Publication après 3 minutes sans modification, au lancement de HAICtor et par `--sync`. Rien ne part si une clé ou un jeton est trouvé, si le compte n'a pas le droit d'envoi ou si les mêmes lignes ont changé des deux côtés : la modification reste sur le poste et HAICtor le signale.
+- Un plugin sans `plugin.json` reste géré par Claude Code.
+- Un dossier de l'utilisateur qui porte déjà le nom d'un plugin n'est jamais remplacé.
+- Plugins et mémoire se partagent séparément, chacun par son bouton. Le retour en arrière rétablit les plugins de Claude Code, les liens et les réglages d'avant.
+- Le partage des plugins s'active sur chaque poste : les réglages de Claude Code étant synchronisés, un poste non activé n'a plus ses plugins jusque-là.
+
 ### Mémoire
 
+- Dossier `.haictor\memory` : réglage `autoMemoryDirectory` pour Claude Code, consigne et index donnés par le hook pour Codex et Vibe.
+- À la reprise, un sous-dossier et une section d'index par projet. Les originaux ne sont pas modifiés.
 - Mémoire commune dans la source, lue et écrite par tous les agents, synchronisée.
 - Mémoire déjà constituée par Claude : reprise dans la source à l'activation, après validation de l'utilisateur.
 
 ### Ménage
 
 - Retrait des mécanismes actuels de Vibe et Codex liés aux skills, puis suppression du dépôt local `claude-plugins`.
+- HAICtor remplace les anciens liens de plugins de Vibe et de Codex à l'activation. Les réglages écrits à la main (`skill_paths` et ancien hook de Vibe, index de Codex) se retirent à la mise en service, avec l'accord de Jean.
 
 ## Décisions et questions ouvertes
 

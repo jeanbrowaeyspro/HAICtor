@@ -8,6 +8,8 @@ rubrique et en reprend le texte comme notes de la Release.
 
 - Source commune des agents (Paramètres, onglet Synchronisation) : consignes générales et règles écrites une seule fois dans `.haictor`, lues par Claude Code, Codex et Mistral Vibe. Un agent propose le découpage des consignes existantes, rien ne change avant validation, et la désactivation rétablit les fichiers d'origine.
 - La source commune se synchronise entre les postes avec le reste des réglages. Nouvelle commande `HAICtor.exe --sync`.
+- Plugins des agents (même rubrique) : vos plugins sont lus au même endroit par Claude Code, Codex et Mistral Vibe. La correction faite par un agent est publiée automatiquement dans le dépôt du plugin, une modification contenant une clé ou un jeton ne part jamais. Plugins actifs choisis par projet, avec une liste par défaut. Dépôts d'équipe et plugins de tiers compris.
+- Mémoire des agents (même rubrique) : une seule mémoire pour tous les agents, synchronisée entre les postes. Celle de Claude Code est reprise après confirmation.
 - Mémoire globale : `HAICtor.md` et les règles communes s'affichent avec `CLAUDE.md`.
 - Sessions Mistral : la ligne "L'agent travaille" s'affiche sous le fil pendant un tour, avec l'étape en cours et le temps écoulé, comme sur une session Claude.
 
