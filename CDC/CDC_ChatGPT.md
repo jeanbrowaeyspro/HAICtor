@@ -63,13 +63,10 @@ Codex, l'agent de code de ChatGPT, par `codex app-server` : un processus sans fe
 - Sessions Codex créées hors HAICtor reprises dans l'arborescence, rangées par dossier dans le projet correspondant, sinon dans "Non classées" (Jean, 2026-12-23).
 - Première version complète : fil en direct, autorisations, images et fichiers joints, commandes et skills, jetons, jauges du forfait, terminal à la demande, dictée et annonce vocales (Jean, 2026-12-23).
 - Dictée d'une session Codex par la voix de Codex, à essayer avant implémentation (Jean, 2026-12-23).
+- Annonce vocale d'une session Codex : résumé fait par Codex, sur une copie jetable de la session avec un petit modèle (Jean, 2026-12-23).
 
 ### Questions ouvertes
 
-Priorité haute :
-
-1. Annonce vocale d'une session Codex : quel agent fait le résumé de fin de tour ?
-
 Priorité moyenne :
 
-2. Correspondance des modes d'autorisation HAICtor avec ceux de Codex.
+1. Correspondance des modes d'autorisation HAICtor avec ceux de Codex.
