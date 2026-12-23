@@ -406,7 +406,8 @@ public sealed class CommonPluginsTests : IDisposable
         model.Scope = model.Scopes[1];
         Assert.False(model.HasOwnList);
         model.Rows[1].IsActive = true;
-        await WaitAsync(() => model.HasOwnList);
+        // HasOwnList est vrai dès le choix en mémoire, avant que l'opération n'écrive les réglages du projet : attendre sa fin.
+        await WaitAsync(() => model.HasOwnList && !model.IsBusy);
         Assert.True(computer.Enabled("projet/.claude/settings.local.json")["beta@skills-dir"]);
         Show("2_projet", view => Assert.Equal(Visibility.Visible, view.SharedPanel.Visibility));
         await model.UseDefaultListAsync();
