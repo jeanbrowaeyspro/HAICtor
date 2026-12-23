@@ -81,10 +81,10 @@ public sealed class UsageGaugeViewModel(string labelKey, bool dateOnly = false) 
 }
 
 /// <summary>
-/// Limites d'un fournisseur d'IA : ses jauges en détail quand la session affichée est la sienne, sinon une pastille avec
-/// sa limite la plus proche d'être atteinte.
+/// Limites d'un fournisseur d'IA en détail pour la session affichée, en pastille pour les autres.
 /// </summary>
 /// <param name="readText">Heure de la dernière lecture de ses limites, vide si elle n'est pas connue.</param>
+/// <param name="gauges">Jauge unique ou jauges 5 h puis semaine, suivies du plafond de dépense éventuel.</param>
 public sealed class ProviderUsageViewModel(SessionProvider provider, string name, Func<string> readText,
     params UsageGaugeViewModel[] gauges) : ObservableObject
 {
@@ -102,8 +102,10 @@ public sealed class ProviderUsageViewModel(SessionProvider provider, string name
 
     public UsageLevel Level => Worst?.Level ?? UsageLevel.Normal;
 
-    /// <summary>"Mistral 18 %".</summary>
-    public string ChipText => $"{name} {Worst?.PercentText}";
+    /// <summary>"Claude 23 % / 62 %" (5 h / semaine) ou "Mistral 18 %".</summary>
+    public string ChipText => gauges is [{ IsVisible: true } fiveHour, { IsVisible: true } week, ..]
+        ? $"{name} {fiveHour.PercentText} / {week.PercentText}"
+        : $"{name} {Worst?.PercentText}";
 
     /// <summary>Détail de la pastille : une ligne par jauge, puis l'heure de lecture.</summary>
     public string Details => string.Join(Environment.NewLine, gauges.Where(g => g.IsVisible)

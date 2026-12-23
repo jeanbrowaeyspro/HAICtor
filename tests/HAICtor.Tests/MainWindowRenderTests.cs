@@ -192,6 +192,15 @@ public sealed class MainWindowRenderTests
                 Assert.Equal("Semaine", model.SevenDay.Label);
                 Assert.Equal("23 %", model.FiveHour.PercentText);
                 Assert.StartsWith("Remise à zéro ", model.SevenDay.ResetText);
+
+                model.ShownProvider = HAICtor.Core.Model.SessionProvider.Mistral;
+                model.UpdateCodexPlan(new(new(88, null), new(14, null), new(95, null)));
+                UiThread.Render(bar, 900, 30, Path.ChangeExtension(png, "chips.png"));
+                Assert.Equal(["ChatGPT 88 % / 14 %", "Claude 23 % / 62 %"], model.Chips.Select(c => c.ChipText));
+                Assert.Equal(UsageLevel.Critical, model.Chips[0].Level);
+
+                model.UpdateCodexPlan(new(null, new(75, null), null));
+                Assert.Equal("ChatGPT 75 %", model.Chips[0].ChipText);
             }
             finally
             {
