@@ -62,7 +62,7 @@ public sealed class StatsIndexer : IDisposable
                 }
             }
         }
-        return count + ScanVibe(cancellation);
+        return count + ScanVibe(cancellation) + ScanCodex(cancellation);
     }
 
     public void Dispose() => _loop.Dispose();
@@ -103,6 +103,44 @@ public sealed class StatsIndexer : IDisposable
                 or System.Text.Json.JsonException or Microsoft.Data.Sqlite.SqliteException)
             {
                 // Résumé en cours d'écriture par Vibe : relu au passage suivant.
+            }
+        }
+        return count;
+    }
+
+    /// <summary>Fils de Codex : chaque journal changé est relu en entier.</summary>
+    private int ScanCodex(CancellationToken cancellation)
+    {
+        var count = 0;
+        IReadOnlyDictionary<string, string>? titles = null;
+        foreach (var root in CodexUsageReader.SessionsDirectories().Where(Directory.Exists))
+        {
+            foreach (var path in SafeEnumerate(() => Directory.EnumerateFiles(root, "rollout-*.jsonl", SearchOption.AllDirectories)))
+            {
+                cancellation.ThrowIfCancellationRequested();
+                try
+                {
+                    var info = new FileInfo(path);
+                    var known = _database.GetFile(path);
+                    if (known is not null && known.Length == info.Length && known.WriteTimeUtc == info.LastWriteTimeUtc)
+                        continue;
+                    var state = new FileState(0, null, info.Length, info.LastWriteTimeUtc);
+                    if (CodexUsageReader.Read(path) is not { } usage)
+                        _database.Save(path, state, []);
+                    else
+                    {
+                        if (usage.IsSubagent)
+                            _database.Save(path, state, usage.Records, agent: (usage.ThreadId, usage.ParentThreadId!, usage.AgentType));
+                        else
+                            _database.Save(path, state, usage.Records, new SessionRow(usage.ThreadId, usage.WorkingDirectory, null,
+                                (titles ??= CodexUsageReader.Titles()).GetValueOrDefault(usage.ThreadId)));
+                        count += usage.Records.Count;
+                    }
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
+                {
+                    // Journal inaccessible : relu au passage suivant.
+                }
             }
         }
         return count;

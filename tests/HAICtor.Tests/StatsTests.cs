@@ -385,10 +385,13 @@ public class StatsIndexerTests : IDisposable
 {
     private readonly TempDirectory _temp = new();
     private readonly string? _vibeHome;
+    private readonly string? _codexHome;
 
     public StatsIndexerTests()
     {
-        // VIBE_HOME vers un dossier vide : les sessions Vibe réelles du poste ne sont pas lues.
+        // VIBE_HOME vers un dossier vide : les sessions Vibe réelles du poste ne sont pas lues. Idem pour Codex.
+        _codexHome = Environment.GetEnvironmentVariable("CODEX_HOME");
+        Environment.SetEnvironmentVariable("CODEX_HOME", Path.Combine(_temp.Path, "codex"));
         _vibeHome = Environment.GetEnvironmentVariable("VIBE_HOME");
         Environment.SetEnvironmentVariable("VIBE_HOME", Path.Combine(_temp.Path, "vibe"));
     }
@@ -396,8 +399,36 @@ public class StatsIndexerTests : IDisposable
     public void Dispose()
     {
         Environment.SetEnvironmentVariable("VIBE_HOME", _vibeHome);
+        Environment.SetEnvironmentVariable("CODEX_HOME", _codexHome);
         SqliteConnection.ClearAllPools();
         _temp.Dispose();
+    }
+
+    [Fact]
+    public void ScanOnce_counts_codex_answers_once_and_attaches_subagents_to_their_thread()
+    {
+        var folder = Path.Combine(_temp.Path, "codex", "sessions", "2026", "12", "23");
+        var archived = Path.Combine(_temp.Path, "codex", "archived_sessions");
+        Directory.CreateDirectory(folder);
+        Directory.CreateDirectory(archived);
+        static string Meta(string id, string extra) =>
+            """{"type":"session_meta","payload":{"id":"ID","cwd":"C:\\P"EXTRA}}""".Replace("ID", id).Replace("EXTRA", extra) + "\n";
+        const string turn = """{"type":"turn_context","payload":{"model":"gpt-6.3-astra","effort":"high"}}""" + "\n";
+        const string tokens = """{"timestamp":"2026-12-23T20:00:00Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":110},"last_token_usage":{"input_tokens":100,"cached_input_tokens":60,"output_tokens":10,"reasoning_output_tokens":4}}}}""" + "\n";
+        var main = Path.Combine(folder, "rollout-a.jsonl");
+        File.WriteAllText(main, Meta("t1", "") + turn + tokens + tokens);
+        File.WriteAllText(Path.Combine(folder, "rollout-b.jsonl"), Meta("t2", ""","parent_thread_id":"t1","thread_source":"guardian_review" """) + turn + tokens);
+        var database = new StatsDatabase(Path.Combine(_temp.Path, "stats.db"));
+        var indexer = new StatsIndexer(database, () => []);
+
+        Assert.Equal(2, indexer.ScanOnce());
+        File.Move(main, Path.Combine(archived, "rollout-a.jsonl"));
+        indexer.ScanOnce();
+
+        var rows = database.Totals(UsageGrouping.Agent, sessionId: "t1");
+        Assert.Equal(new TokenCounts(40, 60, 0, 0, 10, 4), rows.Single(r => r.Key == "").Tokens);
+        Assert.Equal("guardian_review", database.AgentTypes("t1")["t2"]);
+        Assert.Equal("GPT 6.3 Astra", ModelPricing.DisplayName(rows[0].Model));
     }
 
     [Fact]

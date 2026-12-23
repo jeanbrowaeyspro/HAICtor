@@ -51,8 +51,8 @@ public sealed class StatsPlaces
             if (workspace.FindEnvironment(session.EnvironmentId, out var project) is not { } environment || project is null
                 || !paths.TryGetValue(project.Id, out var path))
                 continue;
-            _sessions[session.ClaudeSessionId.ToString()] = (session.Id, session.Name,
-                project.Environments.Count > 1 ? [.. path, environment.Name] : path);
+            foreach (var id in session.CodexThreads().Prepend(session.ClaudeSessionId.ToString()))
+                _sessions[id] = (session.Id, session.Name, project.Environments.Count > 1 ? [.. path, environment.Name] : path);
         }
         foreach (var project in workspace.AllProjects().Where(project => project.Folder.Length > 0))
             _folders.TryAdd(Normalize(project.Folder), paths[project.Id]);

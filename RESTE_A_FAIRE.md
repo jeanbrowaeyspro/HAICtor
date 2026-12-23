@@ -22,7 +22,7 @@
 - Vérifié avec le vrai Codex 0.180.0 (voix enregistrée à la place du micro, son coupé) : message et réponse, demande d'autorisation et refus, résumé pendant une autorisation en attente, dictée, conversation vocale.
 - À valider par Jean à l'usage : dictée au vrai micro et derniers mots gardés après le relâchement du bouton, conversation au haut-parleur (écho, coupure de parole), autorisation acceptée à la voix, conversation longue et sa consommation du forfait, mot clé qui ouvre puis referme la conversation (reconnaissance pendant que l'agent parle).
 - À valider par Jean à l'usage : nouvelle session depuis le menu, changement d'agent dans les deux sens, reprise d'une session, sessions Codex créées hors de HAICtor, archivage et suppression, connexion du compte, mise à jour de Codex depuis les prérequis.
-- Pas encore fait : sessions Codex dans les statistiques d'utilisation (non demandé par le cahier des charges).
+- Statistiques : les sessions Codex sont comptées en jetons (journaux de `.codex`), sans la recherche dans leurs conversations ni les statistiques de la session affichée.
 - Le protocole `app-server` et la voix de Codex sont expérimentaux : à revérifier à chaque nouvelle version de Codex.
 - Bascule terminal vers chat corrigée le 2026-12-23 (reprise refusée "already has an active writer" sur la session du 23/12 21:33) : le retour au chat attend la mort des processus du terminal (10 s max), qui gardent le verrou d'écriture du fil chez Codex, et un échec de reprise laisse l'historique affiché au lieu de le remplacer par la notice. À valider par Jean à l'usage : aller-retour terminal sur une session Codex qui travaille, puis sur une session au repos.
 

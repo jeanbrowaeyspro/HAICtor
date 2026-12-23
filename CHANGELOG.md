@@ -4,6 +4,10 @@ Une rubrique par version publiée, la plus récente en tête : `## [X.Y.n]` (ver
 `## [X.Y.0]` (livraison). La publication (publier.cmd, script commun du skill publication-versions) vérifie la
 rubrique et en reprend le texte comme notes de la Release.
 
+## [2.9.13] - 2026-12-24
+
+- Statistiques : les jetons des sessions ChatGPT sont comptés par modèle, historique compris.
+
 ## [2.9.12] - 2026-12-23
 
 - Dans les statistiques, les graphiques 5 h et semaine affichent chacun les courbes de Claude et de ChatGPT. L'historique ChatGPT commence au premier relevé de cette version.

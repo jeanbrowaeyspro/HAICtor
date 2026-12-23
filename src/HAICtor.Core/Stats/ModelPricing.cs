@@ -104,7 +104,7 @@ public static partial class ModelPricing
             ? $"{Capitalized(claude.Groups["family"].Value)} {claude.Groups["version"].Value.Replace('-', '.')}"
             : string.Join(' ', id.Split('-', StringSplitOptions.RemoveEmptyEntries).Select(Capitalized));
 
-    private static string Capitalized(string word) => char.ToUpperInvariant(word[0]) + word[1..];
+    private static string Capitalized(string word) => word == "gpt" ? "GPT" : char.ToUpperInvariant(word[0]) + word[1..];
 
     [GeneratedRegex(@"^claude-(?<family>[a-z]+)-(?<version>\d{1,3}(-\d{1,3})?)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ClaudeId();
