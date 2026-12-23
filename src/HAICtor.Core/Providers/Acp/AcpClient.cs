@@ -222,10 +222,11 @@ public sealed class AcpClient : IDisposable
             SessionUpdate?.Invoke(sessionId, parameters);
     }
 
-    private async Task<JsonNode?> OnRequestAsync(string method, JsonElement parameters)
+    private async Task<JsonNode?> OnRequestAsync(RpcRequest received)
     {
-        if (method != "session/request_permission")
+        if (received.Method != "session/request_permission")
             return null;
+        var parameters = received.Parameters;
         var request = new AcpPermissionRequest(
             JsonText.Text(parameters, "sessionId") ?? "",
             parameters.TryGetProperty("toolCall", out var call) ? JsonText.Text(call, "toolCallId") ?? "" : "",

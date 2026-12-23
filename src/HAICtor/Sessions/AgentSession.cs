@@ -348,7 +348,7 @@ internal abstract class AgentSession : IRunningSession, ISessionConsole, ISessio
 
     private static List<CompletionItem> Completions(IReadOnlyList<AgentCommand> commands) => commands
         .Select(command => new CompletionItem("/" + command.Name, command.Description,
-            command.Name.Contains(':') ? CompletionKind.Skill : CompletionKind.Command))
+            command.IsSkill ? CompletionKind.Skill : CompletionKind.Command))
         .ToList();
 
     private AgentProcess Watch(AgentProcess process)

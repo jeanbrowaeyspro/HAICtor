@@ -217,7 +217,11 @@ public sealed class AcpTranscript(TimeProvider? clock = null, string? imageDirec
             return;
         SetCommands(list.EnumerateArray()
             .Where(command => JsonText.Text(command, "name") is { Length: > 0 })
-            .Select(command => new AgentCommand(JsonText.Text(command, "name")!, JsonText.Text(command, "description") ?? ""))
+            .Select(command => new AgentCommand(JsonText.Text(command, "name")!, JsonText.Text(command, "description") ?? "")
+            {
+                // Vibe préfixe ses skills par le nom de leur plugin.
+                IsSkill = JsonText.Text(command, "name")!.Contains(':'),
+            })
             .ToArray());
     }
 }

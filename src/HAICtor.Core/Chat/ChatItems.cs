@@ -343,7 +343,8 @@ public sealed class ChatNoticeItem(DateTimeOffset time, string label, string det
         TranscriptEntries.InterruptedNotice => "Interrupted by the user",
         TranscriptEntries.CompactedNotice or TranscriptEntries.ResumedNotice => "Conversation compacted",
         TranscriptEntries.ReloadedNotice => ReloadedLabel,
-        _ => "Claude Code",
+        null or "" => "Claude Code",
+        _ => notice,
     };
 }
 

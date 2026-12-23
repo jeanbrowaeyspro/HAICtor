@@ -13,7 +13,11 @@ public sealed record AgentUsage(long Used, long Size, long TotalTokens, long Out
 }
 
 /// <summary>Commande ou skill proposé par un agent : nom sans "/" et description.</summary>
-public sealed record AgentCommand(string Name, string Description);
+public sealed record AgentCommand(string Name, string Description)
+{
+    /// <summary>Skill, et non commande de l'agent.</summary>
+    public bool IsSkill { get; init; }
+}
 
 /// <summary>
 /// Fil d'une session menée par un agent sans terminal (Mistral Vibe, Codex) : ce que l'agent envoie devient des éléments

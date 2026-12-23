@@ -11,6 +11,10 @@ public sealed class RpcException(int code, string message) : Exception(message)
     public int Code { get; } = code;
 }
 
+/// <summary>Requête de l'agent à HAICtor.</summary>
+/// <param name="Id">Identifiant de la requête, en JSON brut.</param>
+public sealed record RpcRequest(string Id, string Method, JsonElement Parameters);
+
 /// <summary>
 /// Liaison JSON-RPC 2.0 avec un agent (ACP pour Mistral Vibe, app-server pour Codex), un message JSON par ligne sur l'entrée et la
 /// sortie standard du processus. Requêtes de l'agent (autorisations) transmises à <see cref="RequestHandler"/>,
@@ -38,10 +42,10 @@ public sealed class RpcConnection : IDisposable
     public event Action<Exception?>? Closed;
 
     /// <summary>
-    /// Réponse à une requête de l'agent (méthode, paramètres) ; null ou absent : "méthode inconnue". Une exception
+    /// Réponse à une requête de l'agent ; null ou absent : "méthode inconnue". Une exception
     /// <see cref="RpcException"/> est renvoyée comme erreur JSON-RPC.
     /// </summary>
-    public Func<string, JsonElement, Task<JsonNode?>>? RequestHandler { get; set; }
+    public Func<RpcRequest, Task<JsonNode?>>? RequestHandler { get; set; }
 
     public bool IsClosed => Volatile.Read(ref _closed) != 0;
 
@@ -181,7 +185,7 @@ public sealed class RpcConnection : IDisposable
         var answer = new JsonObject { ["jsonrpc"] = "2.0", ["id"] = JsonNode.Parse(id.GetRawText()) };
         try
         {
-            var result = RequestHandler is { } handler ? await handler(method, parameters) : null;
+            var result = RequestHandler is { } handler ? await handler(new RpcRequest(id.GetRawText(), method, parameters)) : null;
             if (result is null)
                 answer["error"] = new JsonObject { ["code"] = -32601, ["message"] = "Method not found" };
             else

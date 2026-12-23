@@ -21,6 +21,9 @@ public sealed class QuestionRequest
     /// <summary>Marque d'un choix recommandé, à la fin de son libellé.</summary>
     public const string RecommendedMark = "(Recommended)";
 
+    /// <summary>Propriété d'une question sans choix, à laquelle on répond par un texte libre.</summary>
+    public const string FreeText = "freeText";
+
     private QuestionRequest(IReadOnlyList<QuestionItem> questions, string? plan)
     {
         Questions = questions;
@@ -70,7 +73,8 @@ public sealed class QuestionRequest
                 choices.Add(new QuestionOption(label, Text(option, "description") ?? "",
                     label.Contains(RecommendedMark, StringComparison.OrdinalIgnoreCase), Text(option, "preview") ?? ""));
             }
-            if (choices.Count == 0)
+            // Sans choix : seulement si l'agent attend une réponse libre.
+            if (choices.Count == 0 && !(element.TryGetProperty(FreeText, out var free) && free.ValueKind == JsonValueKind.True))
                 return null;
             var multiSelect = element.TryGetProperty("multiSelect", out var multi) && multi.ValueKind == JsonValueKind.True;
             questions.Add(new QuestionItem(Text(element, "header") ?? $"Q{questions.Count + 1}", text, choices, multiSelect));

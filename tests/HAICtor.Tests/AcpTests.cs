@@ -1,7 +1,5 @@
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Threading.Channels;
 using HAICtor.Core.Chat;
 using HAICtor.Core.Compaction;
 using HAICtor.Core.Diagnostics;
@@ -26,7 +24,7 @@ public class AcpTests
     [Fact]
     public async Task Request_gets_its_result_and_errors_become_exceptions()
     {
-        using var agent = new FakeAgent();
+        using var agent = new FakeRpcAgent();
         agent.Answer("initialize", _ => new JsonObject { ["protocolVersion"] = 1, ["authMethods"] = new JsonArray(new JsonObject { ["id"] = "browser-auth" }) });
         agent.Fail("session/new", -32000, "Sign in to Mistral to continue.");
         using var client = agent.Client();
@@ -42,7 +40,7 @@ public class AcpTests
     [Fact]
     public async Task New_session_reads_modes_model_and_thinking()
     {
-        using var agent = new FakeAgent();
+        using var agent = new FakeRpcAgent();
         agent.Answer("session/new", _ => JsonNode.Parse(NewSessionResult));
         using var client = agent.Client();
 
@@ -61,7 +59,7 @@ public class AcpTests
     [Fact]
     public async Task Permission_request_is_answered_with_the_chosen_option_or_cancelled()
     {
-        using var agent = new FakeAgent();
+        using var agent = new FakeRpcAgent();
         using var client = agent.Client();
         AcpPermissionRequest? asked = null;
         client.PermissionHandler = request =>
@@ -84,7 +82,7 @@ public class AcpTests
     [Fact]
     public async Task Unknown_agent_request_gets_method_not_found()
     {
-        using var agent = new FakeAgent();
+        using var agent = new FakeRpcAgent();
         using var client = agent.Client();
 
         var answer = await agent.AskAsync("fs/read_text_file", new JsonObject()).WaitAsync(Timeout);
@@ -98,7 +96,7 @@ public class AcpTests
     [InlineData("{\"code\":-32000,\"message\":\"Connexion\"}", -32000, "Connexion")]
     public async Task Malformed_error_still_ends_the_request(string error, int code, string message)
     {
-        using var agent = new FakeAgent();
+        using var agent = new FakeRpcAgent();
         using var client = agent.Client();
 
         var asked = client.NewSessionAsync("C:\\Projet");
@@ -114,10 +112,10 @@ public class AcpTests
     [Fact]
     public async Task Failing_subscriber_does_not_stop_the_reading()
     {
-        using var agent = new FakeAgent();
+        using var agent = new FakeRpcAgent();
         using var connection = agent.Connection();
         connection.Notification += (_, _) => throw new InvalidOperationException("abonné en échec");
-        connection.RequestHandler = (_, _) => throw new InvalidOperationException("gestionnaire en échec");
+        connection.RequestHandler = _ => throw new InvalidOperationException("gestionnaire en échec");
         agent.Answer("initialize", _ => new JsonObject { ["protocolVersion"] = 1 });
         connection.Start().Forget();
 
@@ -132,7 +130,7 @@ public class AcpTests
     [Fact]
     public async Task Pending_request_fails_when_the_agent_stops()
     {
-        using var agent = new FakeAgent();
+        using var agent = new FakeRpcAgent();
         using var client = agent.Client();
 
         var prompt = client.PromptAsync("s1", [new AcpTextPart("Bonjour")]);
@@ -144,7 +142,7 @@ public class AcpTests
     [Fact]
     public async Task Prompt_sends_text_image_and_file()
     {
-        using var agent = new FakeAgent();
+        using var agent = new FakeRpcAgent();
         agent.Answer("session/prompt", _ => new JsonObject { ["stopReason"] = "end_turn" });
         using var client = agent.Client();
 
@@ -360,7 +358,7 @@ public class AcpTests
     [Fact]
     public async Task Vibe_agent_shows_the_turn_and_its_reply()
     {
-        using var agent = new FakeAgent();
+        using var agent = new FakeRpcAgent();
         agent.Answer("initialize", _ => new JsonObject());
         agent.Answer("session/new", _ => JsonNode.Parse(NewSessionResult));
         using var vibe = new VibeAgent(agent.Client(), "C:\\Projet", action => { lock (agent) action(); });
@@ -389,7 +387,7 @@ public class AcpTests
     [Fact]
     public async Task Model_chosen_during_a_turn_is_kept_and_sent_at_the_next_pause()
     {
-        using var agent = new FakeAgent();
+        using var agent = new FakeRpcAgent();
         agent.Answer("initialize", _ => new JsonObject());
         agent.Answer("session/new", _ => SessionWithModels("addced4d", "mistral-large", "mistral-small"));
         using var vibe = new VibeAgent(agent.Client(), "C:\\Projet", action => { lock (agent) action(); });
@@ -426,7 +424,7 @@ public class AcpTests
     [Fact]
     public async Task Message_queued_during_a_turn_leaves_after_the_model_chosen_during_that_turn()
     {
-        using var agent = new FakeAgent();
+        using var agent = new FakeRpcAgent();
         agent.Answer("initialize", _ => new JsonObject());
         agent.Answer("session/new", _ => SessionWithModels("addced4d", "mistral-large", "mistral-small"));
         using var vibe = new VibeAgent(agent.Client(), "C:\\Projet", action => { lock (agent) action(); });
@@ -460,7 +458,7 @@ public class AcpTests
     [Fact]
     public async Task Model_chosen_back_to_the_current_one_during_a_turn_sends_nothing_at_the_pause()
     {
-        using var agent = new FakeAgent();
+        using var agent = new FakeRpcAgent();
         agent.Answer("initialize", _ => new JsonObject());
         agent.Answer("session/new", _ => SessionWithModels("addced4d", "mistral-large", "mistral-small"));
         using var vibe = new VibeAgent(agent.Client(), "C:\\Projet", action => { lock (agent) action(); });
@@ -500,7 +498,7 @@ public class AcpTests
             {"currentValue":"mistral-large","options":[{"value":"mistral-large","name":"Large"},{"value":"mistral-small","name":"Small"}],"id":"model","category":"model"},
             {"currentValue":"high","options":[{"value":"low","name":"Low"},{"value":"high","name":"High"}],"id":"thinking","category":"thought_level"}]}
             """;
-        using var agent = new FakeAgent();
+        using var agent = new FakeRpcAgent();
         agent.Answer("initialize", _ => new JsonObject());
         agent.Answer("session/new", _ => JsonNode.Parse(session));
         using var vibe = new VibeAgent(agent.Client(), "C:\\Projet", action => { lock (agent) action(); });
@@ -546,7 +544,7 @@ public class AcpTests
     [Fact]
     public async Task Vibe_agent_knows_its_session_id_when_open_returns_even_with_a_deferred_post()
     {
-        using var agent = new FakeAgent();
+        using var agent = new FakeRpcAgent();
         agent.Answer("initialize", _ => new JsonObject());
         agent.Answer("session/new", _ => JsonNode.Parse(NewSessionResult));
         // Comme le fil de l'interface : l'action postée s'exécute plus tard, sur un autre fil.
@@ -561,7 +559,7 @@ public class AcpTests
     [Fact]
     public async Task Vibe_agent_reads_the_plan_quota_without_touching_the_thread()
     {
-        using var agent = new FakeAgent();
+        using var agent = new FakeRpcAgent();
         agent.Answer("initialize", _ => new JsonObject());
         agent.Answer("session/new", _ => JsonNode.Parse(NewSessionResult));
         using var vibe = new VibeAgent(agent.Client(), "C:\\Projet", action => { lock (agent) action(); });
@@ -589,7 +587,7 @@ public class AcpTests
         ]);
         try
         {
-            using var agent = new FakeAgent();
+            using var agent = new FakeRpcAgent();
             agent.Answer("initialize", _ => new JsonObject());
             var openings = 0;
             agent.Answer("session/new", _ =>
@@ -642,7 +640,7 @@ public class AcpTests
     [Fact]
     public async Task Vibe_agent_turns_a_permission_request_into_a_chat_card()
     {
-        using var agent = new FakeAgent();
+        using var agent = new FakeRpcAgent();
         agent.Answer("initialize", _ => new JsonObject());
         agent.Answer("session/new", _ => JsonNode.Parse(NewSessionResult));
         using var vibe = new VibeAgent(agent.Client(), "C:\\Projet", action => { lock (agent) action(); });
@@ -671,7 +669,7 @@ public class AcpTests
     [Fact]
     public async Task Vibe_agent_refuses_a_permission_from_another_session_without_a_card()
     {
-        using var agent = new FakeAgent();
+        using var agent = new FakeRpcAgent();
         agent.Answer("initialize", _ => new JsonObject());
         agent.Answer("session/new", _ => JsonNode.Parse(NewSessionResult));
         using var vibe = new VibeAgent(agent.Client(), "C:\\Projet", action => { lock (agent) action(); });
@@ -747,14 +745,14 @@ public class AcpTests
     [Fact]
     public async Task Vibe_agent_reopens_the_session_on_a_new_agent_with_the_replayed_thread()
     {
-        using var first = new FakeAgent();
+        using var first = new FakeRpcAgent();
         first.Answer("initialize", _ => new JsonObject());
         first.Answer("session/new", _ => JsonNode.Parse(NewSessionResult));
         using var vibe = new VibeAgent(first.Client(), "C:\\Projet", action => { lock (first) action(); });
         await vibe.OpenAsync(null, "2.3.2").WaitAsync(Timeout);
         vibe.Transcript.AddNotice("Mistral Vibe", "pas encore lu");
 
-        using var second = new FakeAgent();
+        using var second = new FakeRpcAgent();
         second.Answer("initialize", _ => new JsonObject());
         second.Answer("session/load", _ =>
         {
@@ -768,122 +766,5 @@ public class AcpTests
         Assert.Equal("addced4d", second.Received("session/load")["sessionId"]!.GetValue<string>());
         var entries = vibe.Transcript.TakeReady();
         Assert.Equal("Fait dans le terminal", Assert.Single(entries).Text);
-    }
-
-    private sealed class FakeAgent : IDisposable
-    {
-        private readonly Channel<string> _toClient = Channel.CreateUnbounded<string>();
-        private readonly Channel<string> _fromClient = Channel.CreateUnbounded<string>();
-        private readonly Dictionary<string, Func<JsonNode?, JsonNode?>> _answers = [];
-        private readonly Dictionary<string, (int Code, string Message)> _failures = [];
-        private readonly Dictionary<string, JsonNode> _received = [];
-        private readonly Dictionary<long, TaskCompletionSource<JsonNode>> _asked = [];
-        private long _nextId = 1000;
-
-        public FakeAgent() => Task.Run(ReadAsync);
-
-        public void Answer(string method, Func<JsonNode?, JsonNode?> answer) => _answers[method] = answer;
-
-        public void Fail(string method, int code, string message) => _failures[method] = (code, message);
-
-        public JsonNode Received(string method)
-        {
-            lock (_received)
-                return _received[method];
-        }
-
-        public AcpClient Client()
-        {
-            var connection = Connection();
-            var client = new AcpClient(connection);
-            connection.Start();
-            return client;
-        }
-
-        /// <summary>Liaison seule, lecture pas encore lancée.</summary>
-        public RpcConnection Connection() => new(new ChannelReader(_toClient.Reader), new ChannelWriter(_fromClient.Writer));
-
-        /// <summary>Ligne envoyée telle quelle au client.</summary>
-        public void Send(string line) => _toClient.Writer.TryWrite(line);
-
-        public Task<JsonNode> AskAsync(string method, JsonNode? parameters)
-        {
-            var id = Interlocked.Increment(ref _nextId);
-            var answer = new TaskCompletionSource<JsonNode>(TaskCreationOptions.RunContinuationsAsynchronously);
-            lock (_asked)
-                _asked[id] = answer;
-            _toClient.Writer.TryWrite(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = method, ["params"] = parameters }.ToJsonString());
-            return answer.Task;
-        }
-
-        public void Notify(string method, JsonNode? parameters) =>
-            _toClient.Writer.TryWrite(new JsonObject { ["jsonrpc"] = "2.0", ["method"] = method, ["params"] = parameters }.ToJsonString());
-
-        public void Stop() => _toClient.Writer.TryComplete();
-
-        public void Dispose() => Stop();
-
-        private async Task ReadAsync()
-        {
-            await foreach (var line in _fromClient.Reader.ReadAllAsync())
-            {
-                var message = JsonNode.Parse(line)!.AsObject();
-                if (message["method"]?.GetValue<string>() is not { } method)
-                {
-                    var id = message["id"]!.GetValue<long>();
-                    lock (_asked)
-                    {
-                        if (_asked.Remove(id, out var pending))
-                            pending.TrySetResult(message);
-                    }
-                    continue;
-                }
-                var parameters = message["params"];
-                lock (_received)
-                    _received[method] = parameters?.DeepClone() ?? new JsonObject();
-                if (message["id"] is not { } requestId)
-                    continue;
-                JsonObject reply;
-                if (_failures.TryGetValue(method, out var failure))
-                    reply = new JsonObject { ["error"] = new JsonObject { ["code"] = failure.Code, ["message"] = failure.Message } };
-                else if (_answers.TryGetValue(method, out var answer))
-                    reply = new JsonObject { ["result"] = answer(parameters) ?? new JsonObject() };
-                else
-                    continue;
-                reply["jsonrpc"] = "2.0";
-                reply["id"] = requestId.DeepClone();
-                _toClient.Writer.TryWrite(reply.ToJsonString());
-            }
-        }
-    }
-
-    private sealed class ChannelReader(ChannelReader<string> lines) : TextReader
-    {
-        public override async ValueTask<string?> ReadLineAsync(CancellationToken cancellationToken)
-        {
-            try
-            {
-                return await lines.ReadAsync(cancellationToken);
-            }
-            catch (ChannelClosedException)
-            {
-                return null;
-            }
-        }
-
-        public override Task<string?> ReadLineAsync() => ReadLineAsync(CancellationToken.None).AsTask();
-    }
-
-    private sealed class ChannelWriter(ChannelWriter<string> lines) : TextWriter
-    {
-        public override Encoding Encoding => Encoding.UTF8;
-
-        public override Task WriteLineAsync(string? value)
-        {
-            lines.TryWrite(value ?? "");
-            return Task.CompletedTask;
-        }
-
-        public override Task FlushAsync() => Task.CompletedTask;
     }
 }

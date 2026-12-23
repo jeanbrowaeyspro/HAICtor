@@ -1,12 +1,13 @@
 using HAICtor.Core.Model;
 using HAICtor.Core.Providers.Acp;
+using HAICtor.Core.Providers.Codex;
 using HAICtor.Core.Stats;
 
 namespace HAICtor.Core.Sessions;
 
 /// <summary>
-/// Liste unique des modèles de la barre de session : ceux de Claude Code, puis ceux de Mistral Vibe (lus au démarrage
-/// de HAICtor, mis à jour à l'ouverture d'une session Mistral). Le fournisseur d'une session se déduit de son modèle.
+/// Liste unique des modèles de la barre de session : ceux de Claude Code, puis ceux de Mistral Vibe et de Codex (lus au
+/// démarrage de HAICtor ; ceux de Mistral mis à jour à l'ouverture d'une session). Le fournisseur d'une session se déduit de son modèle.
 /// </summary>
 public static class ModelCatalog
 {
@@ -16,13 +17,18 @@ public static class ModelCatalog
     /// <summary>Groupe des modèles Mistral dans la liste.</summary>
     public const string MistralGroup = "Mistral";
 
-    /// <summary>Niveaux de réflexion du plus faible au plus fort, pour choisir le plus proche chez l'autre fournisseur.</summary>
-    private static readonly string[] EffortScale = ["off", "low", "medium", "high", "xhigh", "max"];
+    /// <summary>Groupe des modèles de Codex dans la liste.</summary>
+    public const string CodexGroup = "ChatGPT";
+
+    /// <summary>Niveaux de réflexion du plus faible au plus fort, pour choisir le plus proche chez un autre fournisseur.</summary>
+    private static readonly string[] EffortScale = ["off", "low", "medium", "high", "xhigh", "max", "ultra", "persistent"];
 
     /// <summary>Familles dont l'alias est connu de Claude Code, toujours proposées, dans l'ordre de la liste.</summary>
     private static readonly string[] KnownFamilies = ["fable", "opus", "sonnet", "haiku"];
 
     private static IReadOnlyList<AcpChoice> _mistral = [];
+
+    private static IReadOnlyList<CodexModel> _codex = [];
 
     private static IReadOnlyList<string> _claudeUsed = [];
 
@@ -33,14 +39,15 @@ public static class ModelCatalog
 
     private static string _default = "";
 
-    /// <summary>Liste des modèles Mistral, famille ou version d'un modèle Claude, ou modèle par défaut changé (fil quelconque).</summary>
+    /// <summary>Liste des modèles Mistral ou Codex, famille ou version d'un modèle Claude, ou modèle par défaut changé (fil quelconque).</summary>
     public static event EventHandler? Changed;
 
-    /// <summary>Tous les modèles : Claude puis Mistral, chaque modèle avec son groupe.</summary>
+    /// <summary>Tous les modèles : Claude, Mistral puis Codex, chaque modèle avec son groupe.</summary>
     public static IReadOnlyList<SessionChoice<string>> Models =>
     [
         .. SessionCommands.Models.Select(choice => choice with { Group = ClaudeGroup }),
         .. _mistral.Select(model => new SessionChoice<string>(model.Value, model.Name, MistralGroup)),
+        .. _codex.Select(model => new SessionChoice<string>(model.Id, model.Name, CodexGroup)),
     ];
 
     /// <summary>
@@ -122,29 +129,50 @@ public static class ModelCatalog
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
+    /// <summary>Modèles fournis par Codex ; une liste identique ne change rien.</summary>
+    public static void SetCodex(IReadOnlyList<CodexModel> models)
+    {
+        var previous = _codex;
+        if (previous.Count == models.Count && previous.Zip(models).All(pair => pair.First.Id == pair.Second.Id
+                && pair.First.Name == pair.Second.Name && pair.First.Efforts.SequenceEqual(pair.Second.Efforts)))
+            return;
+        _codex = models.ToArray();
+        Changed?.Invoke(null, EventArgs.Empty);
+    }
+
     /// <summary>
-    /// Fournisseur d'un modèle : Mistral pour un modèle de Vibe, Claude pour les autres (alias de Claude Code, modèle
+    /// Fournisseur d'un modèle : Mistral pour un modèle de Vibe, Codex pour un modèle de Codex, Claude pour les autres (alias de Claude Code, modèle
     /// par défaut, modèle inconnu).
     /// </summary>
     public static SessionProvider ProviderOf(string? model) =>
-        !string.IsNullOrEmpty(model) && _mistral.Any(choice => choice.Value == model) ? SessionProvider.Mistral : SessionProvider.Claude;
+        string.IsNullOrEmpty(model) ? SessionProvider.Claude
+        : _mistral.Any(choice => choice.Value == model) ? SessionProvider.Mistral
+        : _codex.Any(choice => choice.Id == model) ? SessionProvider.Codex
+        : SessionProvider.Claude;
 
     /// <summary>Plus petit modèle Mistral du catalogue, pour les résumés et les suggestions : un modèle "flash", "small" ou "mini", sinon le premier.</summary>
     public static string? SmallestMistral() =>
         (_mistral.FirstOrDefault(model => IsSmall(model.Value)) ?? _mistral.FirstOrDefault())?.Value;
 
-    /// <summary>Niveaux de réflexion proposés pour un modèle : ceux de Claude Code, ou ceux que Vibe annonce pour lui.</summary>
+    /// <summary>Plus petit modèle de Codex, pour les résumés et la dictée : le plus récent "luna" ou "mini", sinon le dernier de la liste.</summary>
+    public static string? SmallestCodex() => (_codex.FirstOrDefault(model => IsSmall(model.Id)) ?? _codex.LastOrDefault())?.Id;
+
+    /// <summary>Niveaux de réflexion proposés pour un modèle : ceux de Claude Code, ou ceux que Vibe ou Codex annonce pour lui.</summary>
     public static IReadOnlyList<SessionChoice<string>> EffortsFor(string? model)
     {
-        // Une seule lecture de la liste : SetMistral peut la remplacer depuis un autre fil.
-        if (string.IsNullOrEmpty(model) || _mistral.FirstOrDefault(choice => choice.Value == model) is not { } mistral)
+        if (string.IsNullOrEmpty(model))
             return SessionCommands.Efforts;
-        return (mistral.ThinkingLevels ?? []).Select(level => new SessionChoice<string>(level, EffortLabel(level))).ToArray();
+        // Une seule lecture de chaque liste : elles peuvent être remplacées depuis un autre fil.
+        var levels = _mistral.FirstOrDefault(choice => choice.Value == model) is { } mistral ? mistral.ThinkingLevels ?? []
+            : _codex.FirstOrDefault(choice => choice.Id == model)?.Efforts;
+        if (levels is null)
+            return SessionCommands.Efforts;
+        return levels.Select(level => new SessionChoice<string>(level, EffortLabel(level))).ToArray();
     }
 
-    /// <summary>Libellé d'un niveau de Vibe : celui du même niveau de Claude Code, "Off", sinon le niveau lui-même.</summary>
-    private static string EffortLabel(string level) => level == "off" ? "Off"
-        : SessionCommands.Efforts.FirstOrDefault(choice => level.Length > 0 && choice.Value == level)?.Label ?? level;
+    /// <summary>Libellé d'un niveau de Vibe ou de Codex : celui du même niveau de Claude Code, sinon le niveau avec une majuscule.</summary>
+    private static string EffortLabel(string level) => level.Length == 0 ? level
+        : SessionCommands.Efforts.FirstOrDefault(choice => choice.Value == level)?.Label ?? char.ToUpperInvariant(level[0]) + level[1..];
 
     /// <summary>
     /// Effort accepté par le modèle : le même s'il le propose, sinon le niveau proposé le plus proche (à égalité, le
@@ -167,5 +195,5 @@ public static class ModelCatalog
 
     private static bool IsSmall(string model) =>
         model.Contains("flash", StringComparison.OrdinalIgnoreCase) || model.Contains("small", StringComparison.OrdinalIgnoreCase)
-        || model.Contains("mini", StringComparison.OrdinalIgnoreCase);
+        || model.Contains("mini", StringComparison.OrdinalIgnoreCase) || model.Contains("luna", StringComparison.OrdinalIgnoreCase);
 }
